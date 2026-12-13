@@ -1,0 +1,18 @@
+[package]
+name = "barry-py"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Single-import Python superset bindings (PyO3 + Maturin abi3-py311) for barry"
+
+[lib]
+name = "barry_py"
+crate-type = ["cdylib"]
+
+[dependencies]
+amadeus-core = { path = "../../../amadeus/crates/amadeus-core" }
+amadeus-io = { path = "../../../amadeus/crates/amadeus-io" }
+amadeus-audio = { path = "../../../amadeus/crates/amadeus-audio" }
+amadeus-py = { path = "../../../amadeus/crates/amadeus-py" }
+barry-core = { path = "../barry-core" }
+pyo3 = { version = "0.24", features = ["abi3-py311"] }

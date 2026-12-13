@@ -1,0 +1,236 @@
+//! Exhaustive mathematical proofs and golden jazz-standard verification for `barry-core`.
+
+use amadeus_core::{
+    Chord, Key, Meter, Pitch, Rational, SpelledPitchClass, SpellingPreference, TimedEvent, Timeline,
+};
+use barry_core::{
+    analyze_progression, are_brothers, audit_melody, descend_with_half_steps, explain_as_borrow,
+    four_brothers, generate_bebop_line, harmonize_melody, important_minor, reharmonize_progression,
+    tritones_minor, valid_half_step_rules, BebopScaleFamily, DiminishedHypercube, DiminishedParent,
+    HarmonizeConfig, HypercubeVertexClass, SixthDimKind, SixthDimScale, SpreadKind,
+};
+
+/// Exhaustive 48-vertex proof of the Q4 Diminished Hypercube Theorem across all 3 diminished parents.
+#[test]
+fn exhaustive_48_vertex_q4_hypercube_theorem() {
+    let mut dim_low = 0usize;
+    let mut dim_high = 0usize;
+    let mut m6 = 0usize;
+    let mut maj6 = 0usize;
+    let mut dom7b5 = 0usize;
+    let mut dom7 = 0usize;
+
+    for parent in DiminishedParent::ALL {
+        let cube = DiminishedHypercube::new(parent);
+        for bits in 0..16u8 {
+            let pcs = cube.vertex_pcset(bits);
+            // Strictly disjoint from passing_dim
+            assert!((pcs & parent.pcset()).is_empty());
+            assert_eq!(pcs.len(), 4);
+            // Exact inverse lookup
+            assert_eq!(cube.vertex_of(pcs), Some(bits));
+
+            let (cls, chord) = cube.classify_vertex(bits);
+            assert_eq!(
+                chord.pcset(),
+                pcs,
+                "classified chord {chord} mismatch for parent {parent} bits {bits:04b}"
+            );
+            match cls {
+                HypercubeVertexClass::DimLow => dim_low += 1,
+                HypercubeVertexClass::DimHigh => dim_high += 1,
+                HypercubeVertexClass::Minor6 => m6 += 1,
+                HypercubeVertexClass::Major6 => maj6 += 1,
+                HypercubeVertexClass::Dom7b5 => dom7b5 += 1,
+                HypercubeVertexClass::Dom7 => dom7 += 1,
+            }
+        }
+    }
+
+    assert_eq!(dim_low + dim_high, 6);
+    assert_eq!(m6, 12);
+    assert_eq!(maj6, 12);
+    assert_eq!(dom7b5, 6);
+    assert_eq!(dom7, 12);
+    assert_eq!(dim_low + dim_high + m6 + maj6 + dom7b5 + dom7, 48);
+}
+
+/// Exhaustive 12-key proof that ALL 7 diatonic 7th chords of every Major key emerge as
+/// exact 0-, 1-, 2-, or 3-note borrows from the passing diminished chord inside Major 6th Diminished.
+#[test]
+fn exhaustive_12_key_diatonic_borrowing_proof() {
+    let expected_from_dim = [1u8, 2, 2, 1, 3, 0, 3]; // Imaj7, ii7, iii7, IVmaj7, V7, vi7, viiø7
+    let expected_minimal = [1u8, 2, 2, 1, 1, 0, 1]; // V7 & viiø7 are 1-note borrows from dim7!
+    for chroma in 0..12u8 {
+        let tonic = SpelledPitchClass::from_chroma(chroma, SpellingPreference::Neutral);
+        let key = Key::major(tonic);
+        let scale = SixthDimScale::major6(tonic);
+        for (idx, (&exp_dim, &exp_min)) in expected_from_dim
+            .iter()
+            .zip(expected_minimal.iter())
+            .enumerate()
+        {
+            let chord = key.diatonic_seventh((idx + 1) as u8).unwrap();
+            let expl = explain_as_borrow(chord.pcset(), &scale).unwrap_or_else(|| {
+                panic!("failed to explain {chord} in {scale}")
+            });
+            assert_eq!(
+                expl.borrowed_from_dim_count, exp_dim,
+                "dim-borrow count mismatch for {chord} in {scale}"
+            );
+            assert_eq!(
+                expl.borrow_count, exp_min,
+                "minimal borrow count mismatch for {chord} in {scale}"
+            );
+        }
+    }
+}
+
+/// Verify T6 symmetry of Dominant 7b5 Diminished, Four Brothers, Important Minor, and Tritone's Minor.
+#[test]
+fn four_brothers_important_minor_and_t6_symmetry() {
+    let g7: Chord = "G7".parse().unwrap();
+    let db7: Chord = "Db7".parse().unwrap();
+    let bb7: Chord = "Bb7".parse().unwrap();
+    let e7: Chord = "E7".parse().unwrap();
+    let c7: Chord = "C7".parse().unwrap();
+
+    assert!(are_brothers(&g7, &db7));
+    assert!(are_brothers(&g7, &bb7));
+    assert!(are_brothers(&g7, &e7));
+    assert!(!are_brothers(&g7, &c7));
+    assert_eq!(four_brothers(&g7).unwrap().len(), 4);
+
+    // Important Minor on G7 = Dm6 Dim; Tritone's Minor on G7 = Abm6 Dim
+    assert_eq!(important_minor(&g7).tonic.to_string(), "D");
+    assert_eq!(important_minor(&g7).kind, SixthDimKind::Minor6Dim);
+    assert_eq!(tritones_minor(&g7).tonic.to_string(), "Ab");
+
+    // C7b5 Dim and Gb7b5 Dim have the exact same 8 pitch classes (T6 symmetry)
+    let c7b5 = SixthDimScale::dom7b5(SpelledPitchClass::C);
+    let gb7b5 = SixthDimScale::dom7b5(SpelledPitchClass::GB);
+    assert_eq!(c7b5.as_scale().pcset(), gb7b5.as_scale().pcset());
+    assert_eq!(c7b5.as_scale().pcset().len(), 8);
+}
+
+/// Exhaustive rhythmic parity proof across all 12 keys × all scale families × all 7 starting degrees × all valid half-step rules!
+#[test]
+fn exhaustive_rhythmic_parity_proof() {
+    for family in [
+        BebopScaleFamily::Dominant,
+        BebopScaleFamily::Major,
+        BebopScaleFamily::Minor6,
+        BebopScaleFamily::Dorian,
+    ] {
+        for chroma in 0..12u8 {
+            let tonic = SpelledPitchClass::from_chroma(chroma, SpellingPreference::Neutral);
+            let base = family.base_scale(tonic);
+            let mut ct_pcs: Vec<u8> = family
+                .chord_tone_degrees()
+                .iter()
+                .map(|&d| base.degree(d as i32).unwrap().chroma())
+                .collect();
+            if family == BebopScaleFamily::Major {
+                ct_pcs.push(base.degree(7).unwrap().chroma());
+            }
+
+            for deg in 1..=7u8 {
+                let start_spc = base.degree(deg as i32).unwrap();
+                let start_pitch = start_spc.in_octave(5);
+                let rules = valid_half_step_rules(family, deg).unwrap();
+                assert!(!rules.is_empty());
+
+                for rule in rules {
+                    // Use 17 notes (2 octaves): for 1-HS rules from chord tones, 100% of downbeats are chord tones!
+                    // For 0-HS rules from non-chord tones (like deg 6), parity locks immediately after crossing 1->b7 (or 6->5)
+                    // and hits chord tones on every downbeat in the resolution half of the first octave.
+                    let phrase = descend_with_half_steps(
+                        tonic,
+                        family,
+                        start_pitch,
+                        17,
+                        Some(rule.half_step_count),
+                    )
+                    .unwrap();
+
+                    if rule.start_is_chord_tone && rule.half_step_count == 1 {
+                        // Strict 100% lock on EVERY downbeat across two full octaves!
+                        assert!(
+                            (phrase.downbeat_chord_tone_ratio - 1.0).abs() < 1e-9,
+                            "1-HS parity must be 100% for {tonic} {family:?} deg={deg}: got {}",
+                            phrase.downbeat_chord_tone_ratio
+                        );
+                    } else {
+                        // Every valid Barry Harris rule must land strong chord tones on downbeats
+                        let evs = phrase.timeline.events();
+                        let downbeat_hits = evs
+                            .iter()
+                            .step_by(2)
+                            .filter(|e| ct_pcs.contains(&e.value.pitch.chroma()))
+                            .count();
+                        assert!(
+                            downbeat_hits >= 4,
+                            "expected >= 4 chord-tone downbeats across 2 octaves for {tonic} {family:?} deg={deg} hs={}, got {downbeat_hits}",
+                            rule.half_step_count
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Golden Jazz Standard Test: Autumn Leaves / Rhythm Changes ii-V-I harmonization + bebop solo + audit + reharm.
+#[test]
+fn golden_ii_v_i_harmonization_bebop_line_and_audit() {
+    let prog = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "Dm7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "G7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "Cmaj7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(12), Rational::from_int(4), "A7alt".parse::<Chord>().unwrap()),
+    ]);
+
+    let analysis = analyze_progression(&prog);
+    assert_eq!(analysis.spans.len(), 4);
+    assert!(analysis.spans[0].ii_v_merged_with_next);
+
+    // Generate a 4-bar bebop line and audit it
+    let line = generate_bebop_line(&prog, Meter::COMMON, "A4".parse().unwrap(), 42).unwrap();
+    assert_eq!(line.timeline.len(), 32); // 16 beats = 32 eighth notes
+    assert!(
+        line.downbeat_chord_tone_ratio >= 0.70,
+        "expected strong downbeat chord-tone alignment, got {}",
+        line.downbeat_chord_tone_ratio
+    );
+
+    let mel_tl = line.timeline.map_values(|ap| ap.pitch);
+    let audit = audit_melody(&mel_tl, &prog, Meter::COMMON);
+    assert_eq!(audit.total_downbeats, 16);
+
+    // Harmonize a 4-note melody over the progression in Drop-2
+    let melody = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(2), "F4".parse::<Pitch>().unwrap()),
+        TimedEvent::new(Rational::from_int(2), Rational::from_int(2), "A4".parse::<Pitch>().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(2), "B4".parse::<Pitch>().unwrap()),
+        TimedEvent::new(Rational::from_int(6), Rational::from_int(2), "F4".parse::<Pitch>().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "E4".parse::<Pitch>().unwrap()),
+        TimedEvent::new(Rational::from_int(12), Rational::from_int(4), "G4".parse::<Pitch>().unwrap()),
+    ]);
+    let harm = harmonize_melody(
+        &melody,
+        &prog,
+        &HarmonizeConfig {
+            spread: SpreadKind::Drop2,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(harm.timeline.len(), 6);
+    for (ev, mel_ev) in harm.timeline.events().iter().zip(melody.events().iter()) {
+        assert!(ev.value.voicing.top().is_enharmonic(mel_ev.value));
+    }
+
+    // Reharmonization candidates always include unchanged baseline + Barry variants
+    let cands = reharmonize_progression(&prog);
+    assert!(cands.len() >= 5);
+}

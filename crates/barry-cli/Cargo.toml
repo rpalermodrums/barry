@@ -1,0 +1,17 @@
+[package]
+name = "barry-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Interactive Barry Harris 6th-diminished & bebop audition CLI"
+
+[[bin]]
+name = "barry"
+path = "src/main.rs"
+
+[dependencies]
+amadeus-audio.workspace = true
+amadeus-core.workspace = true
+amadeus-io.workspace = true
+barry-core.workspace = true
+clap.workspace = true
