@@ -8,12 +8,12 @@
 
 use amadeus_core::{
     Chord, ChordQuality, Interval, Meter, MetricPosition, Pitch, Rational, Scale,
-    SpelledPitchClass, TimedEvent, Timeline,
+    SpelledPitchClass, TimedEvent, Timeline, Voicing,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::error::BarryError;
-use crate::sixth_dim::{important_minor, tritones_minor};
+use crate::sixth_dim::{important_minor, map_chord_to_scales, tritones_minor, SpreadKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum BebopScaleFamily {
@@ -646,9 +646,49 @@ pub struct BebopLine {
     pub devices_used: Vec<String>,
 }
 
+/// Classic Barry Harris Dominant Device: outline the parent diminished 7th arpeggio
+/// (`3 - 5 - b7 - b9` of a dominant chord, e.g. `B - D - F - Ab` over `G7`).
+pub fn diminished_arpeggio_on_dom(
+    dom7: &Chord,
+    start_octave: i16,
+    ascending: bool,
+) -> BebopPhrase {
+    let root = dom7.root.in_octave(start_octave);
+    let mut tones = vec![
+        root + Interval::MAJOR_3,
+        root + Interval::P5,
+        root + Interval::MINOR_7,
+        (root + Interval::MINOR_9).simplify(),
+    ];
+    if !ascending {
+        tones.reverse();
+    }
+    let events = tones
+        .into_iter()
+        .enumerate()
+        .map(|(i, p)| {
+            TimedEvent::new(
+                Rational::from_int(i as i64) * Rational::EIGHTH,
+                Rational::EIGHTH,
+                AnnotatedPitch {
+                    pitch: p,
+                    role: ToneRole::ChordTone,
+                    provenance: format!("dim_arp_{dom7}[{i}]"),
+                },
+            )
+        })
+        .collect();
+    BebopPhrase {
+        timeline: Timeline::from_events(events),
+        downbeat_chord_tone_ratio: 1.0,
+        device: format!("diminished_arpeggio_on_dom({dom7}, asc={ascending})"),
+    }
+}
+
 /// Deterministic, seedable multi-bar bebop line generator strictly following Barry Harris's rules:
-/// weaves ascending arpeggios/pivots, descending half-step scales, Important/Tritone's Minor colors,
-/// and chromatic enclosures across chord changes while locking chord tones onto downbeats.
+/// weaves ascending arpeggios/pivots, parent diminished arpeggios, descending half-step scales,
+/// Important/Tritone's Minor colors, and **barline guide-tone enclosures** resolving dead-center
+/// onto the 3rd or 7th of each incoming chord!
 pub fn generate_bebop_line(
     progression: &Timeline<Chord>,
     meter: Meter,
@@ -659,9 +699,11 @@ pub fn generate_bebop_line(
         return Err(BarryError::InvalidHalfStepRule("empty progression".into()));
     }
 
+    let spans = progression.events();
     let mut events: Vec<TimedEvent<AnnotatedPitch>> = Vec::new();
     let mut devices_used = Vec::new();
     let mut cur_pitch = start_pitch;
+    let mut forced_next_beat1: Option<Pitch> = None;
     let mut state = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut next_rand = || -> u64 {
@@ -671,11 +713,11 @@ pub fn generate_bebop_line(
         state
     };
 
-    for (span_idx, span) in progression.events().iter().enumerate() {
+    for (span_idx, span) in spans.iter().enumerate() {
         let chord = &span.value;
         let num_eighths = ((span.duration / Rational::EIGHTH).to_f64().round() as usize).max(2);
 
-        // Choose scale context (using Important Minor or Tritone's Minor on dominants when selected!)
+        // Choose scale context (Important Minor / Tritone's Minor on dominants!)
         let (scale_tonic, family, tag) = match chord.quality {
             ChordQuality::Dominant7Alt => {
                 let tm = tritones_minor(chord);
@@ -689,48 +731,130 @@ pub fn generate_bebop_line(
         };
 
         let base_scale = family.base_scale(scale_tonic);
-        // Snap cur_pitch to nearest diatonic pitch of active scale inside comfortable solo register (C4..A5)
         let pool = base_scale.pitches_in_range("C4".parse().unwrap(), "A5".parse().unwrap());
-        let anchor = pool
-            .iter()
-            .copied()
-            .min_by_key(|p| (p.semitones() - cur_pitch.semitones()).abs())
-            .unwrap_or(cur_pitch);
-
-        // Alternate ascending arpeggio/pivot with descending half-step runs to maintain authentic bebop contour
-        let choose_asc = anchor.semitones() < 55 || (span_idx % 2 == 1 && anchor.semitones() < 64);
-        let phrase = if choose_asc && num_eighths >= 4 {
-            let deg = base_scale.degree_of(anchor.spc()).unwrap_or(1) as u8;
-            let p = chords_up_scale_down(scale_tonic, family, deg, anchor.octave().clamp(4, 4), None)?;
-            devices_used.push(format!("{tag}:{}", p.device));
-            p
+        let anchor = if let Some(target_b1) = forced_next_beat1.take() {
+            // Land directly on the enclosed guide tone from the previous bar!
+            if base_scale.degree_of(target_b1.spc()).is_some() {
+                target_b1
+            } else {
+                pool.iter()
+                    .copied()
+                    .min_by_key(|p| (p.semitones() - target_b1.semitones()).abs())
+                    .unwrap_or(target_b1)
+            }
         } else {
-            let p = descend_with_half_steps(scale_tonic, family, anchor, num_eighths, None)?;
-            devices_used.push(format!("{tag}:{}", p.device));
-            p
+            pool.iter()
+                .copied()
+                .min_by_key(|p| (p.semitones() - cur_pitch.semitones()).abs())
+                .unwrap_or(cur_pitch)
         };
 
-        let mut taken = 0usize;
-        for ev in phrase.timeline.events().iter().take(num_eighths) {
-            let onset = span.onset + Rational::from_int(taken as i64) * Rational::EIGHTH;
-            cur_pitch = ev.value.pitch;
-            events.push(TimedEvent::new(onset, Rational::EIGHTH, ev.value.clone()));
-            taken += 1;
-        }
-        // If phrase was shorter than span, finish with a descending half-step continuation
-        if taken < num_eighths {
-            let rem = num_eighths - taken;
-            let cont = descend_with_half_steps(scale_tonic, family, cur_pitch, rem + 1, None)?;
-            for (k, ev) in cont.timeline.events().iter().skip(1).take(rem).enumerate() {
-                let onset = span.onset + Rational::from_int((taken + k) as i64) * Rational::EIGHTH;
-                cur_pitch = ev.value.pitch;
-                events.push(TimedEvent::new(onset, Rational::EIGHTH, ev.value.clone()));
+        // Choose musical device: dim7 arpeggio on dominant, chords-up/scale-down when low, or half-step descent
+        let r = next_rand();
+        let mut span_notes: Vec<AnnotatedPitch> = Vec::with_capacity(num_eighths);
+        if matches!(chord.quality, ChordQuality::Dominant7 | ChordQuality::Dominant7Alt)
+            && num_eighths >= 4
+            && (r % 4) == 0
+        {
+            let dim_p = diminished_arpeggio_on_dom(chord, anchor.octave().clamp(4, 4), true);
+            devices_used.push(format!("bar{}:{}", span_idx + 1, dim_p.device));
+            for ev in dim_p.timeline.events().iter().take(num_eighths) {
+                span_notes.push(ev.value.clone());
             }
+        } else if (anchor.semitones() < 56 || (span_idx % 2 == 1 && anchor.semitones() < 64))
+            && num_eighths >= 4
+        {
+            let deg = base_scale.degree_of(anchor.spc()).unwrap_or(1) as u8;
+            let p = chords_up_scale_down(scale_tonic, family, deg, anchor.octave().clamp(4, 4), None)?;
+            devices_used.push(format!("bar{}:{tag}:{}", span_idx + 1, p.device));
+            for ev in p.timeline.events().iter().take(num_eighths) {
+                span_notes.push(ev.value.clone());
+            }
+        } else {
+            let p = descend_with_half_steps(scale_tonic, family, anchor, num_eighths, None)?;
+            devices_used.push(format!("bar{}:{tag}:{}", span_idx + 1, p.device));
+            for ev in p.timeline.events().iter().take(num_eighths) {
+                span_notes.push(ev.value.clone());
+            }
+        }
+
+        // Fill remaining eighth notes of the span smoothly with half-step descent
+        // (resolving chromatic tones like b9 down by half-step into the nearest diatonic scale tone!)
+        if span_notes.len() < num_eighths {
+            let last_p = span_notes.last().map(|a| a.pitch).unwrap_or(anchor);
+            let rem = num_eighths - span_notes.len();
+            let resolved_start = if base_scale.degree_of(last_p.spc()).is_some() {
+                last_p
+            } else {
+                pool.iter()
+                    .copied()
+                    .min_by_key(|p| {
+                        let d = last_p.semitones() - p.semitones();
+                        (d.abs(), if d > 0 { 0 } else { 1 })
+                    })
+                    .unwrap_or(anchor)
+            };
+            let need = if resolved_start == last_p { rem + 1 } else { rem };
+            let skip = if resolved_start == last_p { 1 } else { 0 };
+            if let Ok(cont) = descend_with_half_steps(scale_tonic, family, resolved_start, need, None) {
+                for ev in cont.timeline.events().iter().skip(skip).take(rem) {
+                    span_notes.push(ev.value.clone());
+                }
+            }
+        }
+
+        // Barline Guide-Tone Resolution: steer into the nearest 3rd or 7th of the NEXT chord on beat 1!
+        // - On 2-beat changes (4 eighth notes): place a crisp 1-note chromatic half-step approach on upbeat 2&
+        //   so beats 1 and 2 remain 100% locked to chord tones!
+        // - On >= 4-beat spans (8+ eighth notes): use a 3-note bebop enclosure (upbeat 3&, beat 4, upbeat 4&)
+        //   or 1-note half-step approach into the next bar's guide tone!
+        if span_idx + 1 < spans.len() && span_notes.len() >= 4 {
+            let next_chord = &spans[span_idx + 1].value;
+            let guides = next_chord.guide_tones();
+            if !guides.is_empty() {
+                let ref_p = span_notes[span_notes.len() - 2].pitch;
+                let mut best_target: Option<Pitch> = None;
+                for oct in 4..=5i16 {
+                    for &g in &guides {
+                        let cand = g.in_octave(oct);
+                        if cand.semitones() >= 48 && cand.semitones() <= 79 {
+                            let closer = match best_target {
+                                None => true,
+                                Some(b) => (cand.semitones() - ref_p.semitones()).abs()
+                                    < (b.semitones() - ref_p.semitones()).abs(),
+                            };
+                            if closer {
+                                best_target = Some(cand);
+                            }
+                        }
+                    }
+                }
+                if let Some(target) = best_target {
+                    let len = span_notes.len();
+                    let approach = if ref_p.semitones() >= target.semitones() {
+                        (target + Interval::MINOR_2).simplify()
+                    } else {
+                        (target - Interval::MINOR_2).simplify()
+                    };
+                    span_notes[len - 1] = AnnotatedPitch {
+                        pitch: approach,
+                        role: ToneRole::Enclosure,
+                        provenance: format!("guide_approach(->{target})"),
+                    };
+                    forced_next_beat1 = Some(target);
+                    devices_used.push(format!("bar{}:guide_approach(->{target})", span_idx + 1));
+                }
+            }
+        }
+
+        for (k, ap) in span_notes.into_iter().take(num_eighths).enumerate() {
+            let onset = span.onset + Rational::from_int(k as i64) * Rational::EIGHTH;
+            cur_pitch = ap.pitch;
+            events.push(TimedEvent::new(onset, Rational::EIGHTH, ap));
         }
     }
 
     let tl = Timeline::from_events(events);
-    // Score downbeat chord-tone alignment across the full progression
     let mut downbeats = 0usize;
     let mut hits = 0usize;
     for ev in tl.events() {
@@ -761,4 +885,82 @@ pub fn generate_bebop_line(
         downbeat_chord_tone_ratio: ratio,
         devices_used,
     })
+}
+
+/// Complete 3-part Barry Harris jazz trio arrangement:
+/// Walking bass (`bass`), Drop-2 6th-diminished comping (`comp`), and bebop solo (`melody`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrioArrangement {
+    pub bass: Timeline<Pitch>,
+    pub comp: Timeline<Voicing>,
+    pub melody: Timeline<AnnotatedPitch>,
+}
+
+/// Build an idiomatic 3-part jazz trio arrangement over `progression` (quarter-note walking bass
+/// with chromatic half-step approaches into every chord change + Barry Harris Drop-2 comping + bebop solo).
+pub fn build_trio_arrangement(
+    progression: &Timeline<Chord>,
+    bebop_line: &BebopLine,
+    spread: SpreadKind,
+) -> TrioArrangement {
+    let spans = progression.events();
+    let mut bass_evs: Vec<TimedEvent<Pitch>> = Vec::new();
+    let mut comp_evs: Vec<TimedEvent<Voicing>> = Vec::new();
+
+    for (i, span) in spans.iter().enumerate() {
+        let chord = &span.value;
+        let beats = (span.duration.to_f64().round() as usize).max(1);
+        let root_bass = chord.root.in_octave(2);
+        let next_root = spans
+            .get(i + 1)
+            .map(|s| s.value.root.in_octave(2))
+            .unwrap_or(root_bass);
+
+        // Walking bass: beat 1 = root, interior = 3rd/5th/6th, final beat = chromatic half-step approach to next root!
+        let tones = chord.default_voicing(2);
+        for b in 0..beats {
+            let onset = span.onset + Rational::from_int(b as i64);
+            let p = if b == 0 {
+                root_bass
+            } else if b + 1 == beats && beats >= 2 {
+                // Chromatic approach from half-step below or above next_root
+                if next_root.semitones() >= root_bass.semitones() {
+                    (next_root - Interval::MINOR_2).simplify()
+                } else {
+                    (next_root + Interval::MINOR_2).simplify()
+                }
+            } else {
+                tones[b % tones.len()]
+            };
+            bass_evs.push(TimedEvent::new(onset, Rational::ONE, p));
+        }
+
+        // Barry Harris 6th-diminished comping: Tonic -> Passing Dim7 movement on longer spans!
+        let mappings = map_chord_to_scales(chord);
+        let sc = mappings[0].scale;
+        let v_tonic = sc.chord_at(0, spread, 3);
+        let v_dim = sc.chord_at(1, spread, 3);
+        if beats >= 4 {
+            // Classic Charleston-inspired rhythmic comping: beat 1 (1.5 beats), beat 2& (1.5 beats dim passing), beat 4 (1 beat tonic)
+            comp_evs.push(TimedEvent::new(span.onset, Rational::new(3, 2).unwrap(), v_tonic.clone()));
+            comp_evs.push(TimedEvent::new(
+                span.onset + Rational::new(3, 2).unwrap(),
+                Rational::new(3, 2).unwrap(),
+                v_dim,
+            ));
+            comp_evs.push(TimedEvent::new(
+                span.onset + Rational::from_int(3),
+                Rational::ONE,
+                sc.chord_at(2, spread, 3),
+            ));
+        } else {
+            comp_evs.push(TimedEvent::new(span.onset, span.duration, v_tonic));
+        }
+    }
+
+    TrioArrangement {
+        bass: Timeline::from_events(bass_evs),
+        comp: Timeline::from_events(comp_evs),
+        melody: bebop_line.timeline.clone(),
+    }
 }

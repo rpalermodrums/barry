@@ -6,9 +6,10 @@ use amadeus_core::{
 };
 use amadeus_io::NoteEvent;
 use barry_core::{
-    all_borrows, analyze_progression, descend_with_half_steps, four_brothers, generate_bebop_line,
-    map_chord_to_scales, reharmonize_progression, BebopScaleFamily, SixthDimKind, SixthDimScale,
-    SpreadKind,
+    all_borrows, analyze_progression, build_trio_arrangement, builtin_standards,
+    contrary_motion_cycle, descend_with_half_steps, four_brothers, generate_bebop_line,
+    guitar_drop_cycle, lookup_standard, map_chord_to_scales, move_under_melody,
+    reharmonize_progression, BebopScaleFamily, SixthDimKind, SixthDimScale, SpreadKind,
 };
 use wasm_bindgen::prelude::*;
 
@@ -153,4 +154,114 @@ pub fn analyze_and_reharmonize_js(chords: Vec<String>, beats_per_chord: i32) -> 
     let analysis = analyze_progression(&prog);
     let reharms = reharmonize_progression(&prog);
     serde_wasm_bindgen::to_value(&(analysis, reharms)).map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "listStandards")]
+pub fn list_standards_js() -> Result<JsValue, JsValue> {
+    #[derive(serde::Serialize)]
+    struct StdSummary {
+        slug: String,
+        title: String,
+        key_name: String,
+        default_bpm: f64,
+        chords: Vec<String>,
+    }
+    let list: Vec<StdSummary> = builtin_standards()
+        .into_iter()
+        .map(|s| StdSummary {
+            slug: s.slug,
+            title: s.title,
+            key_name: s.key_name,
+            default_bpm: s.default_bpm,
+            chords: s.progression.events().iter().map(|e| e.value.to_string()).collect(),
+        })
+        .collect();
+    serde_wasm_bindgen::to_value(&list).map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "renderStandardTrioPcm")]
+pub fn render_standard_trio_pcm(
+    slug: &str,
+    solo_voice: &str,
+    bpm: f64,
+    swing: f64,
+    seed: u32,
+) -> Result<js_sys::Float32Array, JsValue> {
+    let std = lookup_standard(slug).ok_or_else(|| JsValue::from_str("unknown standard"))?;
+    let line = generate_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, seed as u64)
+        .map_err(to_js_err)?;
+    let trio = build_trio_arrangement(&std.progression, &line, SpreadKind::Drop2);
+    let mut combined = Vec::new();
+    let mode = solo_voice.to_ascii_lowercase();
+    if mode == "all" || mode == "melody" {
+        for ev in trio.melody.events() {
+            combined.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value.pitch, 108).with_voice(5)));
+        }
+    }
+    if mode == "all" || mode == "comp" {
+        for ev in trio.comp.events() {
+            for (vi, &p) in ev.value.pitches().iter().enumerate() {
+                combined.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(p, 64).with_voice(1 + vi)));
+            }
+        }
+    }
+    if mode == "all" || mode == "bass" {
+        for ev in trio.bass.events() {
+            combined.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value, 86).with_voice(0)));
+        }
+    }
+    let tl = Timeline::from_events(combined);
+    let cfg = AuditionConfig {
+        bpm,
+        swing_ratio: swing,
+        strum_ms: 0.0,
+        patch: SynthPatch::ElectricPiano,
+        ..Default::default()
+    };
+    let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+    Ok(js_sys::Float32Array::from(buf.samples.as_slice()))
+}
+
+#[wasm_bindgen(js_name = "guitarCycle")]
+pub fn guitar_cycle_js(tonic: &str, kind: &str, spread: &str, octave: i16) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let rows: Vec<(Vec<String>, Option<String>)> = guitar_drop_cycle(&sd, parse_spread(spread), octave, 4)
+        .into_iter()
+        .map(|(v, f)| (v.pitches().iter().map(|p| p.to_string()).collect(), f.map(|x| x.chord_box)))
+        .collect();
+    serde_wasm_bindgen::to_value(&rows).map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "renderContraryPcm")]
+pub fn render_contrary_pcm(tonic: &str, kind: &str, spread: &str, steps: usize, bpm: f64) -> Result<js_sys::Float32Array, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let seq = contrary_motion_cycle(&sd, parse_spread(spread), 4, steps, true);
+    let mut events = Vec::new();
+    for (i, v) in seq.into_iter().enumerate() {
+        let onset = Rational::from_int((i * 2) as i64);
+        for (vi, &p) in v.pitches().iter().enumerate() {
+            events.push(TimedEvent::new(onset, Rational::from_int(2), NoteEvent::new(p, 92).with_voice(vi)));
+        }
+    }
+    let buf = render_timeline(&Timeline::from_events(events), &AuditionConfig { bpm, ..Default::default() }, &EqualTemperament::default());
+    Ok(js_sys::Float32Array::from(buf.samples.as_slice()))
+}
+
+#[wasm_bindgen(js_name = "renderUnderMelodyPcm")]
+pub fn render_under_melody_pcm(tonic: &str, kind: &str, spread: &str, steps: usize, bpm: f64) -> Result<js_sys::Float32Array, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let start = sd.chord_at(0, parse_spread(spread), 4);
+    let seq = move_under_melody(&start, &sd, steps, -1);
+    let mut events = Vec::new();
+    for (i, v) in seq.into_iter().enumerate() {
+        let onset = Rational::from_int((i * 2) as i64);
+        for (vi, &p) in v.pitches().iter().enumerate() {
+            events.push(TimedEvent::new(onset, Rational::from_int(2), NoteEvent::new(p, 92).with_voice(vi)));
+        }
+    }
+    let buf = render_timeline(&Timeline::from_events(events), &AuditionConfig { bpm, ..Default::default() }, &EqualTemperament::default());
+    Ok(js_sys::Float32Array::from(buf.samples.as_slice()))
 }

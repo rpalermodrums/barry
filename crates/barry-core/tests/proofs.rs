@@ -4,10 +4,12 @@ use amadeus_core::{
     Chord, Key, Meter, Pitch, Rational, SpelledPitchClass, SpellingPreference, TimedEvent, Timeline,
 };
 use barry_core::{
-    analyze_progression, are_brothers, audit_melody, descend_with_half_steps, explain_as_borrow,
-    four_brothers, generate_bebop_line, harmonize_melody, important_minor, reharmonize_progression,
-    tritones_minor, valid_half_step_rules, BebopScaleFamily, DiminishedHypercube, DiminishedParent,
-    HarmonizeConfig, HypercubeVertexClass, SixthDimKind, SixthDimScale, SpreadKind,
+    analyze_progression, are_brothers, audit_melody, build_trio_arrangement, builtin_standards,
+    contrary_motion_cycle, descend_with_half_steps, diminished_arpeggio_on_dom, explain_as_borrow,
+    four_brothers, generate_bebop_line, guitar_drop_cycle, harmonize_melody, important_minor,
+    move_under_melody, reharmonize_progression, tritones_minor, valid_half_step_rules,
+    BebopScaleFamily, DiminishedHypercube, DiminishedParent, HarmonizeConfig,
+    HypercubeVertexClass, SixthDimKind, SixthDimScale, SpreadKind,
 };
 
 /// Exhaustive 48-vertex proof of the Q4 Diminished Hypercube Theorem across all 3 diminished parents.
@@ -233,4 +235,64 @@ fn golden_ii_v_i_harmonization_bebop_line_and_audit() {
     // Reharmonization candidates always include unchanged baseline + Barry variants
     let cands = reharmonize_progression(&prog);
     assert!(cands.len() >= 5);
+}
+
+#[test]
+fn static_melody_contrary_motion_and_guitar_drop2_cycle() {
+    let c_maj6 = SixthDimScale::major6(SpelledPitchClass::C);
+    let start = c_maj6.chord_at(0, SpreadKind::Drop2, 4);
+
+    // Move 3 lower voices downward while pinning top melody pitch A4
+    let under = move_under_melody(&start, &c_maj6, 4, -1);
+    assert!(under.len() >= 4);
+    for v in &under {
+        assert_eq!(v.top(), start.top(), "melody pitch must remain pinned");
+    }
+
+    // Contrary-motion expansion: outer span must strictly grow on each step
+    let contrary = contrary_motion_cycle(&c_maj6, SpreadKind::Drop2, 4, 3, true);
+    assert!(contrary.len() >= 3);
+    for w in contrary.windows(2) {
+        assert!(w[1].span_semitones() > w[0].span_semitones());
+    }
+
+    // Alan Kingstone guitar Drop-2 cycle across C major 6th diminished
+    let guitar = guitar_drop_cycle(&c_maj6, SpreadKind::Drop2, 3, 4);
+    let playable_count = guitar.iter().filter(|(_, f)| f.is_some()).count();
+    assert!(
+        playable_count >= 5,
+        "expected >= 5 playable Drop-2 guitar shapes in cycle, got {playable_count}"
+    );
+}
+
+#[test]
+fn all_five_builtin_standards_trio_and_melody_harmonization() {
+    let g7: Chord = "G7".parse().unwrap();
+    let dim_arp = diminished_arpeggio_on_dom(&g7, 4, true);
+    assert_eq!(dim_arp.timeline.len(), 4);
+
+    let standards = builtin_standards();
+    assert_eq!(standards.len(), 5);
+    for std in standards {
+        let line = generate_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, 7)
+            .unwrap_or_else(|e| panic!("bebop line failed on {}: {e}", std.slug));
+        assert!(!line.timeline.is_empty());
+        assert!(
+            line.downbeat_chord_tone_ratio >= 0.65,
+            "weak downbeat ratio on {}: {}",
+            std.slug,
+            line.downbeat_chord_tone_ratio
+        );
+
+        let trio = build_trio_arrangement(&std.progression, &line, SpreadKind::Drop2);
+        assert!(!trio.bass.is_empty());
+        assert!(!trio.comp.is_empty());
+        assert_eq!(trio.melody.len(), line.timeline.len());
+
+        if let Some(mel) = &std.melody {
+            let harm = harmonize_melody(mel, &std.progression, &HarmonizeConfig::default())
+                .unwrap_or_else(|e| panic!("harmonize failed on {}: {e}", std.slug));
+            assert_eq!(harm.timeline.len(), mel.len());
+        }
+    }
 }

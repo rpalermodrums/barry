@@ -3,10 +3,15 @@ import init, {
   analyzeAndReharmonize,
   descendHalfSteps,
   fourBrothers,
+  guitarCycle,
   harmonizedCycle,
+  listStandards,
   mapChordToScales,
   renderBebopLinePcm,
+  renderContraryPcm,
   renderCyclePcm,
+  renderStandardTrioPcm,
+  renderUnderMelodyPcm,
 } from "../pkg/barry_wasm.js";
 
 let initialized = false;
@@ -69,13 +74,33 @@ export async function playBebopLine(
   await playStereoPcm(pcm);
 }
 
+export async function playStandardTrio(
+  slug: string,
+  opts: { soloVoice?: "all" | "melody" | "comp" | "bass"; bpm?: number; swing?: number; seed?: number } = {},
+): Promise<void> {
+  await initBarry();
+  const pcm = renderStandardTrioPcm(
+    slug,
+    opts.soloVoice ?? "all",
+    opts.bpm ?? 164,
+    opts.swing ?? 0.62,
+    opts.seed ?? 1,
+  );
+  await playStereoPcm(pcm);
+}
+
 export {
   allBorrows,
   analyzeAndReharmonize,
   descendHalfSteps,
   fourBrothers,
+  guitarCycle,
   harmonizedCycle,
+  listStandards,
   mapChordToScales,
   renderBebopLinePcm,
+  renderContraryPcm,
   renderCyclePcm,
+  renderStandardTrioPcm,
+  renderUnderMelodyPcm,
 };

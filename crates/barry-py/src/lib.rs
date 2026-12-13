@@ -7,9 +7,11 @@ use amadeus_core::{
 };
 use amadeus_io::NoteEvent;
 use barry_core::{
-    all_borrows, descend_with_half_steps, explain_as_borrow, four_brothers as core_four_brothers,
-    generate_bebop_line, map_chord_to_scales, reharmonize_progression, BebopScaleFamily,
-    SixthDimKind, SixthDimScale, SpreadKind,
+    all_borrows, build_trio_arrangement, builtin_standards, contrary_motion_cycle,
+    descend_with_half_steps, explain_as_borrow, four_brothers as core_four_brothers,
+    generate_bebop_line, guitar_drop_cycle, lookup_standard, map_chord_to_scales,
+    move_under_melody, reharmonize_progression, BebopScaleFamily, SixthDimKind, SixthDimScale,
+    SpreadKind,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -187,6 +189,85 @@ fn reharmonize(chords: Vec<String>, beats_per_chord: i64) -> PyResult<Vec<(Strin
         .collect())
 }
 
+#[pyfunction]
+fn list_standards() -> Vec<(String, String, String, f64)> {
+    builtin_standards()
+        .into_iter()
+        .map(|s| (s.slug, s.title, s.key_name, s.default_bpm))
+        .collect()
+}
+
+#[pyfunction]
+#[pyo3(signature = (slug, solo_voice="all", bpm=None, swing=0.62, seed=1))]
+fn play_standard(slug: &str, solo_voice: &str, bpm: Option<f64>, swing: f64, seed: u64) -> PyResult<()> {
+    let std = lookup_standard(slug).ok_or_else(|| PyValueError::new_err("unknown standard"))?;
+    let line = generate_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, seed)
+        .map_err(to_py_err)?;
+    let trio = build_trio_arrangement(&std.progression, &line, SpreadKind::Drop2);
+    let mut combined = Vec::new();
+    let mode = solo_voice.to_ascii_lowercase();
+    if mode == "all" || mode == "melody" {
+        for ev in trio.melody.events() {
+            combined.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value.pitch, 108).with_voice(5)));
+        }
+    }
+    if mode == "all" || mode == "comp" {
+        for ev in trio.comp.events() {
+            for (vi, &p) in ev.value.pitches().iter().enumerate() {
+                combined.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(p, 64).with_voice(1 + vi)));
+            }
+        }
+    }
+    if mode == "all" || mode == "bass" {
+        for ev in trio.bass.events() {
+            combined.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value, 86).with_voice(0)));
+        }
+    }
+    let cfg = AuditionConfig {
+        bpm: bpm.unwrap_or(std.default_bpm),
+        swing_ratio: swing,
+        strum_ms: 0.0,
+        patch: SynthPatch::ElectricPiano,
+        ..Default::default()
+    };
+    let buf = render_timeline(&Timeline::from_events(combined), &cfg, &EqualTemperament::default());
+    play_buffer(&buf).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (tonic, kind="major6", spread="drop2", octave=3))]
+fn guitar_cycle(tonic: &str, kind: &str, spread: &str, octave: i16) -> PyResult<Vec<(Vec<String>, Option<String>)>> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_py_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    Ok(guitar_drop_cycle(&sd, parse_spread(spread), octave, 4)
+        .into_iter()
+        .map(|(v, f)| (v.pitches().iter().map(|p| p.to_string()).collect(), f.map(|x| x.chord_box)))
+        .collect())
+}
+
+#[pyfunction]
+#[pyo3(signature = (tonic, kind="major6", spread="drop2", steps=4))]
+fn contrary_cycle(tonic: &str, kind: &str, spread: &str, steps: usize) -> PyResult<Vec<Vec<String>>> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_py_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    Ok(contrary_motion_cycle(&sd, parse_spread(spread), 4, steps, true)
+        .into_iter()
+        .map(|v| v.pitches().iter().map(|p| p.to_string()).collect())
+        .collect())
+}
+
+#[pyfunction]
+#[pyo3(signature = (tonic, kind="major6", spread="drop2", steps=4))]
+fn under_melody(tonic: &str, kind: &str, spread: &str, steps: usize) -> PyResult<Vec<Vec<String>>> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_py_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let start = sd.chord_at(0, parse_spread(spread), 4);
+    Ok(move_under_melody(&start, &sd, steps, -1)
+        .into_iter()
+        .map(|v| v.pitches().iter().map(|p| p.to_string()).collect())
+        .collect())
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -200,5 +281,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(descend_half_steps, m)?)?;
     m.add_function(wrap_pyfunction!(play_bebop_line, m)?)?;
     m.add_function(wrap_pyfunction!(reharmonize, m)?)?;
+    m.add_function(wrap_pyfunction!(list_standards, m)?)?;
+    m.add_function(wrap_pyfunction!(play_standard, m)?)?;
+    m.add_function(wrap_pyfunction!(guitar_cycle, m)?)?;
+    m.add_function(wrap_pyfunction!(contrary_cycle, m)?)?;
+    m.add_function(wrap_pyfunction!(under_melody, m)?)?;
     Ok(())
 }

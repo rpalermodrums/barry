@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>barry — Interactive Barry Harris Studio (WASM)</title>
+  <style>
+    :root { color-scheme: dark; --bg: #0f1117; --card: #171b24; --accent: #f59e0b; --text: #e5e7eb; --muted: #9ca3af; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 24px; max-width: 1020px; margin-inline: auto; }
+    h1 { margin: 0 0 6px; font-size: 1.7rem; }
+    p.sub { margin: 0 0 24px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .card { background: var(--card); border: 1px solid #262c3a; border-radius: 12px; padding: 18px; }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--accent); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    select, input, button { background: #10141d; color: var(--text); border: 1px solid #2e3648; border-radius: 8px; padding: 7px 11px; font-size: 0.9rem; }
+    button { background: var(--accent); color: #111; font-weight: 600; border: none; cursor: pointer; }
+    button.sec { background: #262c3a; color: var(--text); }
+    button:hover { filter: brightness(1.08); }
+    pre { background: #0c0e14; border: 1px solid #232836; border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 0.82rem; line-height: 1.45; margin: 10px 0 0; }
+    label { font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <h1>barry — Interactive Barry Harris Studio</h1>
+  <p class="sub">Pure-Rust <code>barry-core</code> + <code>amadeus-audio</code> Rhodes synth compiled to WebAssembly. Serve this folder locally (e.g. <code>python3 -m http.server</code>) after running <code>npm run build:wasm</code>.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1. Four Scales of Chords &amp; Guitar Drop Voicings</h2>
+      <div class="row">
+        <select id="tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>Ab</option><option>G</option><option>D</option></select>
+        <select id="kind">
+          <option value="major6">Major 6th Dim</option>
+          <option value="minor6">Minor 6th Dim</option>
+          <option value="dom7">Dominant 7th Dim</option>
+          <option value="dom7b5">Dominant 7b5 Dim</option>
+        </select>
+        <select id="spread"><option value="drop2">Drop 2</option><option value="drop3">Drop 3</option><option value="close">Close</option><option value="drop24">Drop 2+4</option></select>
+      </div>
+      <div class="row">
+        <button id="playCycle">Play Cycle</button>
+        <button id="playContrary" class="sec">Contrary Motion</button>
+        <button id="playUnder" class="sec">Static Melody</button>
+      </div>
+      <pre id="cycleOut">Loading WASM…</pre>
+    </section>
+
+    <section class="card">
+      <h2>2. Jazz Standards Trio (Walking Bass + Drop-2 + Bebop)</h2>
+      <div class="row">
+        <select id="standard"></select>
+        <select id="soloVoice">
+          <option value="all">Full Trio</option>
+          <option value="melody">Solo Melody</option>
+          <option value="comp">Solo Comping</option>
+          <option value="bass">Solo Bass</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>BPM <input id="bpm" type="number" value="164" min="80" max="280" style="width:68px" /></label>
+        <label>Swing <input id="swing" type="range" min="0.50" max="0.67" step="0.01" value="0.62" /><span id="swingVal">0.62</span></label>
+        <label>Seed <input id="seed" type="number" value="1" min="1" max="999" style="width:60px" /></label>
+      </div>
+      <div class="row">
+        <button id="playStd">Play Swinging Trio</button>
+      </div>
+      <pre id="stdOut"></pre>
+    </section>
+  </div>
+
+  <script type="module">
+    import init, {
+      guitarCycle,
+      listStandards,
+      renderContraryPcm,
+      renderCyclePcm,
+      renderStandardTrioPcm,
+      renderUnderMelodyPcm,
+    } from "../pkg/barry_wasm.js";
+
+    let audioCtx = null;
+    let currentSource = null;
+
+    function playPcm(pcm) {
+      if (!audioCtx) audioCtx = new AudioContext({ sampleRate: 44100 });
+      if (currentSource) { try { currentSource.stop(); } catch {} }
+      const frames = Math.floor(pcm.length / 2);
+      const buf = audioCtx.createBuffer(2, frames, 44100);
+      const l = buf.getChannelData(0), r = buf.getChannelData(1);
+      for (let i = 0; i < frames; i++) { l[i] = pcm[i * 2]; r[i] = pcm[i * 2 + 1]; }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      src.start();
+      currentSource = src;
+    }
+
+    await init();
+    const standards = listStandards();
+    const stdSel = document.getElementById("standard");
+    for (const s of standards) {
+      const opt = document.createElement("option");
+      opt.value = s.slug;
+      opt.textContent = `${s.title} (${s.key_name})`;
+      stdSel.appendChild(opt);
+    }
+
+    function refreshCycle() {
+      const t = document.getElementById("tonic").value;
+      const k = document.getElementById("kind").value;
+      const sp = document.getElementById("spread").value;
+      const rows = guitarCycle(t, k, sp, 3);
+      document.getElementById("cycleOut").textContent = rows
+        .map(([notes, fret], i) => `step ${i} [${i % 2 === 0 ? "Tonic" : "Dim7 "}]: ${notes.join(" ").padEnd(18)} | guitar: ${fret ?? "—"}`)
+        .join("\n");
+    }
+
+    function refreshStd() {
+      const s = standards.find(x => x.slug === stdSel.value);
+      if (!s) return;
+      document.getElementById("bpm").value = Math.round(s.default_bpm);
+      document.getElementById("stdOut").textContent = `${s.title}\nKey: ${s.key_name}\nChanges: ${s.chords.join(" | ")}`;
+    }
+
+    ["tonic", "kind", "spread"].forEach(id => document.getElementById(id).addEventListener("change", refreshCycle));
+    stdSel.addEventListener("change", refreshStd);
+    document.getElementById("swing").addEventListener("input", e => { document.getElementById("swingVal").textContent = e.target.value; });
+
+    document.getElementById("playCycle").onclick = () => playPcm(renderCyclePcm(tonic.value, kind.value, spread.value, 4, 128));
+    document.getElementById("playContrary").onclick = () => playPcm(renderContraryPcm(tonic.value, kind.value, spread.value, 4, 112));
+    document.getElementById("playUnder").onclick = () => playPcm(renderUnderMelodyPcm(tonic.value, kind.value, spread.value, 4, 104));
+    document.getElementById("playStd").onclick = () => playPcm(renderStandardTrioPcm(stdSel.value, soloVoice.value, Number(bpm.value), Number(swing.value), Number(seed.value)));
+
+    refreshCycle();
+    refreshStd();
+  </script>
+</body>
+</html>

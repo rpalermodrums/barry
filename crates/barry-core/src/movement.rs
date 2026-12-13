@@ -2,7 +2,8 @@
 //! independent voice deltas, 2/3-voice reductions, and Viterbi DP melody harmonization.
 
 use amadeus_core::{
-    analyze_voice_leading, Chord, Interval, Pitch, TimedEvent, Timeline, Voicing,
+    analyze_voice_leading, Chord, Fretboard, FretboardVoicing, Interval, Pitch, TimedEvent,
+    Timeline, Voicing,
 };
 use serde::{Deserialize, Serialize};
 
@@ -101,6 +102,95 @@ pub fn reduce_voices(voicing: &Voicing, texture: Texture) -> Result<Voicing, Bar
         Texture::TriadTop => vec![p[n - 3], p[n - 2], p[n - 1]],
     };
     Ok(Voicing::new(subset)?)
+}
+
+/// Static-Melody Inner-Voice Movement: hold the top melody voice fixed while moving the 3 lower
+/// voices stepwise down (or up) through `scale` — classic Barry Harris ballad / comping counterpoint.
+pub fn move_under_melody(
+    start: &Voicing,
+    scale: &SixthDimScale,
+    num_steps: usize,
+    lower_direction: i32,
+) -> Vec<Voicing> {
+    let dir = if lower_direction >= 0 { 1 } else { -1 };
+    let mut seq = vec![start.clone()];
+    let mut cur = start.clone();
+    let n = start.len();
+    if n < 2 {
+        return seq;
+    }
+    let mut deltas = vec![dir; n];
+    deltas[n - 1] = 0; // Keep melody pinned!
+
+    for _ in 0..num_steps {
+        if let Ok(next) = move_voices(&cur, scale, &deltas) {
+            if next.top() == start.top() {
+                seq.push(next.clone());
+                cur = next;
+                continue;
+            }
+        }
+        // If inner voice hits melody ceiling, move bottom 2 voices only!
+        if n >= 3 {
+            let mut inner_deltas = vec![0; n];
+            inner_deltas[0] = dir;
+            inner_deltas[1] = dir;
+            if let Ok(next) = move_voices(&cur, scale, &inner_deltas) {
+                if next.top() == start.top() {
+                    seq.push(next.clone());
+                    cur = next;
+                    continue;
+                }
+            }
+        }
+        break;
+    }
+    seq
+}
+
+/// Automated multi-step contrary-motion harmonization inside `scale`:
+/// upper voices ascend while lower voices descend (expansion), or contract back inward.
+pub fn contrary_motion_cycle(
+    scale: &SixthDimScale,
+    spread: SpreadKind,
+    base_octave: i16,
+    steps: usize,
+    expanding: bool,
+) -> Vec<Voicing> {
+    let start = scale.chord_at(0, spread, base_octave);
+    let mut seq = vec![start.clone()];
+    let mut cur = start;
+    let (up_d, lo_d) = if expanding { (1, -1) } else { (-1, 1) };
+    let split = cur.len() / 2;
+    for _ in 0..steps {
+        match step_contrary(&cur, scale, up_d, lo_d, split) {
+            Ok(next) => {
+                seq.push(next.clone());
+                cur = next;
+            }
+            Err(_) => break,
+        }
+    }
+    seq
+}
+
+/// Map a complete Barry Harris 6th-diminished Drop-2/Drop-3 cycle onto standard 6-string guitar
+/// fingerings (Alan Kingstone style!).
+pub fn guitar_drop_cycle(
+    scale: &SixthDimScale,
+    spread: SpreadKind,
+    base_octave: i16,
+    max_span: u8,
+) -> Vec<(Voicing, Option<FretboardVoicing>)> {
+    let fb = Fretboard::guitar_standard();
+    scale
+        .harmonized_cycle(spread, base_octave)
+        .into_iter()
+        .map(|v| {
+            let best = fb.find_voicings(&v, max_span, false).into_iter().next();
+            (v, best)
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
