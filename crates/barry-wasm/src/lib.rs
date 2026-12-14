@@ -2657,7 +2657,7 @@ fn resolve_groove(groove_name: &str) -> DrumGroove {
 
 thread_local! {
     static JAM_SWING_OVERRIDE: Cell<f64> = const { Cell::new(0.0) };
-    /// `0` = AutoBuild across choruses, `1` = Inside, `2` = Develop, `3` = Stretch
+    /// `0` = AutoBuild across choruses, `1` = Inside, `2` = Develop, `3` = Stretch, `4` = GoHard
     static JAM_SOLO_STRETCH: Cell<u8> = const { Cell::new(0) };
     /// `0` = Auto Quartet (Sax/Guitar/Vibes), `1` = TenorSax, `2` = JazzGuitar, `3` = Vibraphone, `4` = PianoTrio
     static JAM_SOLO_INSTRUMENT: Cell<u8> = const { Cell::new(0) };
@@ -2675,7 +2675,7 @@ pub fn set_jam_swing_override_js(ratio: f64) {
 }
 
 /// Select soloist concept-extension level for Jam/Radio rendering:
-/// `"auto"` (Auto-Build across choruses), `"inside"`, `"develop"`, or `"stretch"`.
+/// `"auto"` (Auto-Build across choruses), `"inside"`, `"develop"`, `"stretch"`, or `"go-hard"`.
 #[wasm_bindgen(js_name = "setJamSoloStretch")]
 pub fn set_jam_solo_stretch_js(mode: &str) {
     let code = match SoloStretch::from_str_loose(mode) {
@@ -2683,6 +2683,7 @@ pub fn set_jam_solo_stretch_js(mode: &str) {
         SoloStretch::Inside => 1,
         SoloStretch::Develop => 2,
         SoloStretch::Stretch => 3,
+        SoloStretch::GoHard => 4,
     };
     JAM_SOLO_STRETCH.with(|c| c.set(code));
 }
@@ -2711,6 +2712,7 @@ fn current_jam_solo_stretch() -> SoloStretch {
         1 => SoloStretch::Inside,
         2 => SoloStretch::Develop,
         3 => SoloStretch::Stretch,
+        4 => SoloStretch::GoHard,
         _ => SoloStretch::AutoBuild,
     }
 }
@@ -2740,8 +2742,10 @@ fn resolve_solo_patch(style: CompingStyle, mode: SoloMode, chorus_index: u32) ->
     }
 }
 
-/// Interactive Guided-Tour Concert: hear the EXACT same standard stretched across 3 progressive levels:
-/// `"inside"` (Core Barry Throughline) -> `"develop"` (Motif Displacement & 4 Brothers) -> `"stretch"` (Double-Time 16ths, 3-vs-4 Hemiola & Outside Sideslip)!
+/// Interactive Guided-Tour Concert: hear the EXACT same standard stretched across 4 progressive levels:
+/// `"inside"` (Core Barry Throughline) -> `"develop"` (Motif Displacement & 4 Brothers) ->
+/// `"stretch"` (Double-Time 16ths, 3-vs-4 Hemiola & Outside Sideslip) ->
+/// `"go-hard"` (Coltrane Axis, Woody Shaw Quartals, Sheets of Sound & McCoy Polychords)!
 #[wasm_bindgen(js_name = "storyConceptStretch")]
 pub fn story_concept_stretch_js(
     slug: &str,
@@ -2756,7 +2760,9 @@ pub fn story_concept_stretch_js(
     let chorus_idx = match stretch {
         SoloStretch::Inside => 1,
         SoloStretch::Develop => 2,
-        _ => 3,
+        SoloStretch::Stretch => 3,
+        SoloStretch::GoHard => 4,
+        SoloStretch::AutoBuild => 3,
     };
     let req = JamRequest {
         song_slug: slug.into(),

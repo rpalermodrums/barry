@@ -217,6 +217,22 @@
       background: var(--sky-soft); border-color: var(--sky); color: #bfdbfe;
       box-shadow: 0 0 12px rgba(96, 165, 250, 0.22);
     }
+    .stretch-pill.gohard {
+      border-color: rgba(249, 115, 22, 0.52);
+      color: #fdba74;
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .stretch-pill.gohard:hover {
+      border-color: #fb923c;
+      color: #fef08a;
+      background: rgba(239, 68, 68, 0.16);
+    }
+    .stretch-pill.gohard.active {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.34), rgba(245, 158, 11, 0.30));
+      border-color: #f97316;
+      color: #fef08a;
+      box-shadow: 0 0 16px rgba(249, 115, 22, 0.42);
+    }
     .beat-strip {
       display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
     }
@@ -485,10 +501,11 @@
 
     <section class="solo-pills" id="stretchPillBar" style="margin-top:-6px">
       <span class="sp-lbl">Concept Stretch:</span>
-      <button class="stretch-pill active" data-stretch="auto" title="Chorus 1 Inside -> Chorus 2 Develop -> Chorus 3+ Full Stretch!">📈 Auto-Build (Ch 1→3)</button>
+      <button class="stretch-pill active" data-stretch="auto" title="Chorus 1 Inside -> Chorus 2 Develop -> Chorus 3 Stretch -> Chorus 4 GO HARD!">📈 Auto-Build (Ch 1→4)</button>
       <button class="stretch-pill" data-stretch="inside" title="Core Barry 6th-diminished guide-tone throughline & over-the-barline phrasing">🎯 Inside (Throughline)</button>
       <button class="stretch-pill" data-stretch="develop" title="Motif rhythmic displacement, harmonic anticipation & Four Brothers chains">🔄 Develop &amp; Displace</button>
       <button class="stretch-pill" data-stretch="stretch" title="Double-Time 16th flurries, 3-vs-4 Hemiola, Upper-Structure Triads & Chromatic Sideslipping!">🚀 Full Stretch (Double-Time &amp; Outside)</button>
+      <button class="stretch-pill gohard" data-stretch="go-hard" title="Extreme Post-Bop: Coltrane Major-3rd Axis, Woody Shaw Angular Quartals, Sheets-of-Sound 16th Cascades & McCoy Tyner Polychord Comping!">🔥 GO HARD (Extreme!)</button>
       <button id="pushStretchBtn" class="btn-sec rose-on" style="margin-left:auto; padding:6px 12px; font-size:0.78rem;">🔥 Stretch Solo Further!</button>
     </section>
 
@@ -584,7 +601,7 @@
           <div class="ctrl-label"><span>Song / Harmonic Form (10 Standards)</span></div>
           <select id="songSel"></select>
           <div class="chk-row">
-            <label><input type="checkbox" id="autoSongChk" checked /> Auto-rotate songs every 3 choruses (full Ch 1→3 arc!)</label>
+            <label><input type="checkbox" id="autoSongChk" checked /> Auto-rotate songs every 4 choruses (full Ch 1→4 arc!)</label>
           </div>
         </div>
 
@@ -990,7 +1007,7 @@
         state.chorusesOnSong += 1;
         state.seed = ((state.seed * 1664525 + 1013904223) >>> 0) % 100000;
 
-        if (autoSongChk.checked && state.chorusesOnSong > 3) {
+        if (autoSongChk.checked && state.chorusesOnSong > 4) {
           state.chorusesOnSong = 1;
           state.songIdx = (state.songIdx + 1) % stCfg.songs.length;
           songSel.value = stCfg.songs[state.songIdx];
@@ -1314,11 +1331,11 @@
             nowExtTag.textContent = extTxt;
             nowExtTag.classList.toggle(
               "hot",
-              extTxt.includes("Double-Time") || extTxt.includes("Sideslip") || extTxt.includes("Hemiola") || extTxt.includes("Brothers") || extTxt.includes("Triad")
+              extTxt.includes("Double-Time") || extTxt.includes("Sideslip") || extTxt.includes("Hemiola") || extTxt.includes("Brothers") || extTxt.includes("Triad") || extTxt.includes("Coltrane") || extTxt.includes("Quartal") || extTxt.includes("Sheets") || extTxt.includes("GO HARD") || extTxt.includes("🔥")
             );
             const convoText = cue.comp_activity || "🎷 Interactive Trio Pocket";
             nowBandConvo.textContent = convoText;
-            nowBandConvo.classList.toggle("answering", convoText.includes("Answering") || convoText.includes("Setup"));
+            nowBandConvo.classList.toggle("answering", convoText.includes("Answering") || convoText.includes("Setup") || convoText.includes("Polychord") || convoText.includes("Quartal") || convoText.includes("🔥"));
             if (cue.throughline_preview) {
               nowThroughline.textContent = `🧵 Forward-Motion Targets: ${cue.throughline_preview}`;
             }
@@ -1491,6 +1508,7 @@
         state.soloStretch = btn.dataset.stretch;
         if (state.soloStretch === "develop") state.chorusCounter = Math.max(state.chorusCounter, 2);
         if (state.soloStretch === "stretch") state.chorusCounter = Math.max(state.chorusCounter, 3);
+        if (state.soloStretch === "go-hard") state.chorusCounter = Math.max(state.chorusCounter, 4);
         if (modeSel.value === "comp") {
           modeSel.value = "bebop";
           state.solo = true;
@@ -1501,15 +1519,15 @@
     });
 
     pushStretchBtn.onclick = () => {
-      // Escalate one level further right now (Inside -> Develop -> Full Stretch -> Fresh Stretch Chorus!)
-      const order = ["inside", "develop", "stretch"];
+      // Escalate one level further right now (Inside -> Develop -> Full Stretch -> GO HARD!)
+      const order = ["inside", "develop", "stretch", "go-hard"];
       if (state.soloStretch === "auto") {
         state.soloStretch = "develop";
         state.chorusCounter = Math.max(state.chorusCounter, 2);
       } else {
         const idx = order.indexOf(state.soloStretch);
         state.soloStretch = order[Math.min(order.length - 1, idx + 1)];
-        state.chorusCounter = Math.max(state.chorusCounter + 1, 3);
+        state.chorusCounter = Math.max(state.chorusCounter + 1, state.soloStretch === "go-hard" ? 4 : 3);
       }
       state.seed = ((state.seed + 7919) >>> 0) % 100000;
       if (modeSel.value === "comp" || modeSel.value === "sampler") {

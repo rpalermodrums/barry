@@ -771,13 +771,14 @@
           <button id="playStretch1" class="play-btn">▶ Level 1 · Core Throughline &amp; Over-the-Barline</button>
           <button id="playStretch2" class="play-btn">▶ Level 2 · Displaced Motifs, Anticipation &amp; 4 Brothers</button>
           <button id="playStretch3" class="play-btn">▶ Level 3 · Full Stretch (Double-Time, Hemiola &amp; Sideslip!)</button>
+          <button id="playStretch4" class="play-btn" style="border-color:rgba(249,115,22,0.75); background:linear-gradient(135deg, rgba(239,68,68,0.22), rgba(245,158,11,0.2)); color:#fde68a;">🔥 Level 4 · GO HARD (Coltrane Axis, Quartals, Sheets of Sound &amp; Polychords!)</button>
         </div>
         <div id="stretchNote" style="margin-top:10px; font-size:0.85rem; color:#bfdbfe; background:rgba(96,165,250,0.09); border:1px solid rgba(96,165,250,0.3); border-radius:9px; padding:10px 12px;">
-          Listen to Level 1 → Level 2 → Level 3 back-to-back on the <strong>exact same chord changes</strong>. Notice how the guide-tone throughline &amp; over-the-barline phrasing stay rock solid while the soloist stretches rhythm, harmony, and double-time energy—and the comping pianist answers in every breathing rest!
+          Listen to Level 1 → Level 2 → Level 3 → <strong>🔥 Level 4 (GO HARD)</strong> back-to-back on the <strong>exact same chord changes</strong>. Watch Barry's guide-tone throughline &amp; diminished symmetry stretch all the way into Coltrane Major-3rd axes, Woody Shaw angular quartals, Sheets-of-Sound 16th cascades, and McCoy Tyner polychord comping!
         </div>
       </div>
       <p style="margin-top:20px; font-size:0.92rem; color:var(--muted); text-align:center">
-        Ready for endless multi-chorus development that automatically climbs from Level 1 → Level 2 → Level 3 across all 10 standards?
+        Ready for endless multi-chorus development that automatically climbs from Level 1 → Level 2 → Level 3 → 🔥 GO HARD across all 10 standards?
         <a href="./radio.html" style="color:var(--gold); font-weight:700">Launch Endless Radio &amp; Sampler →</a> ·
         <a href="./index.html" style="color:var(--sky); font-weight:700">Open Pro Studio →</a>
       </p>
@@ -1114,7 +1115,7 @@
           stageCaption.textContent = c.caption;
           stageBadge.textContent = c.badge;
           stageBadge.className = "cue-badge " + (
-            c.badge.includes("Crunch") || c.badge.includes("Missed") || c.badge.includes("½-Step") || c.badge.includes("Monk") || c.badge.includes("Skip")
+            c.badge.includes("Crunch") || c.badge.includes("Missed") || c.badge.includes("½-Step") || c.badge.includes("Monk") || c.badge.includes("Skip") || c.badge.includes("Coltrane") || c.badge.includes("Quartal") || c.badge.includes("Sheets") || c.badge.includes("🔥")
               ? "coral"
               : (c.badge.includes("GOLD") || c.badge.includes("Home") || c.badge.includes("Scale") ? "mint" : "")
           );
@@ -1261,6 +1262,7 @@
         case "stretch-inside": return storyConceptStretch(stretchSongSel.value, "inside", stretchSeed, p);
         case "stretch-develop": return storyConceptStretch(stretchSongSel.value, "develop", stretchSeed, p);
         case "stretch-stretch": return storyConceptStretch(stretchSongSel.value, "stretch", stretchSeed, p);
+        case "stretch-go-hard": return storyConceptStretch(stretchSongSel.value, "go-hard", stretchSeed, p);
         case "ch2-flat": return storyChapter2Breathing("flat", p);
         case "ch2-breathing": return storyChapter2Breathing("breathing", p);
         case "ch2-frozen": return storyChapter2Breathing("frozen", p);
@@ -1433,7 +1435,7 @@
     });
 
     // -------------------------------------------------------------------------
-    // Chapter 11: Interactive Concept-Extension Lab (Level 1 -> Level 2 -> Level 3)
+    // Chapter 11: Interactive Concept-Extension Lab (Level 1 -> Level 2 -> Level 3 -> GO HARD!)
     // -------------------------------------------------------------------------
     let stretchSeed = 42;
     const stretchSongSel = document.getElementById("stretchSongSel");
@@ -1444,6 +1446,7 @@
       inside: "Level 1 (Core Throughline): Smooth 3rd–7th guide-tone spine weaving across barlines with clean Barry 6th-diminished phrasing, internal speech commas & real breathing rests.",
       develop: "Level 2 (Develop & Displace): Displaces the opening motif by +1.5 beats across the barline, anticipates upcoming chords early, and arpeggiates Barry's Four Brothers!",
       stretch: "Level 3 (Full Concept Stretch): Unleashes silky 16th-note Double-Time flurries, 3-against-4 Hemiola cross-barline accents, Upper-Structure Triad Pairs & Chromatic Sideslipping (+1st Outside → Inside)!",
+      "go-hard": "🔥 Level 4 (GO HARD — Extreme Post-Bop!): Takes Barry's symmetry to the edge — Coltrane Major-3rd Augmented Axes, Woody Shaw Angular Fourths & Outside Pentatonic Sideslipping, blazing 8–12 note Sheets-of-Sound 16th Cascades up to altissimo F6, and McCoy Tyner Quartal Planing & Upper-Structure Polychord Comping (+7% tempo fire)!",
     };
     const bindStretchBtn = (id, level) => {
       const btn = document.getElementById(id);
@@ -1458,10 +1461,11 @@
     bindStretchBtn("playStretch1", "inside");
     bindStretchBtn("playStretch2", "develop");
     bindStretchBtn("playStretch3", "stretch");
+    bindStretchBtn("playStretch4", "go-hard");
     if (stretchSeedBtn) {
       stretchSeedBtn.onclick = () => {
         stretchSeed = (stretchSeed + 7919) % 99991;
-        stretchNote.textContent = `Fresh improvisation seed (#${stretchSeed}) ready — press Level 1, 2, or 3 to hear a brand-new solo arc!`;
+        stretchNote.textContent = `Fresh improvisation seed (#${stretchSeed}) ready — press Level 1, 2, 3, or 🔥 GO HARD to hear a brand-new solo arc!`;
       };
     }
 

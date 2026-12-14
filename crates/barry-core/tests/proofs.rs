@@ -737,13 +737,18 @@ fn barry_master_soloist_contour_and_barline_resolution_proof() {
 
     for std in builtin_standards() {
         for style in [SoloistStyle::Lyrical, SoloistStyle::Bebop, SoloistStyle::BluesSoul] {
-            for stretch in [SoloStretch::Inside, SoloStretch::Develop, SoloStretch::Stretch] {
+            for stretch in [
+                SoloStretch::Inside,
+                SoloStretch::Develop,
+                SoloStretch::Stretch,
+                SoloStretch::GoHard,
+            ] {
                 let chorus = improvise_barry_solo_extended(
                     &std.progression,
                     std.start_solo_pitch,
                     style,
                     stretch,
-                    3,
+                    if stretch == SoloStretch::GoHard { 4 } else { 3 },
                     77,
                 );
                 assert!(!chorus.notes.is_empty(), "empty solo on {} ({style:?}/{stretch:?})", std.slug);
@@ -810,25 +815,67 @@ fn barry_master_soloist_contour_and_barline_resolution_proof() {
                         std.slug
                     );
                 }
+                if stretch == SoloStretch::GoHard && std.progression.total_duration().to_f64() >= 128.0 {
+                    assert!(
+                        chorus.double_time_note_count >= 8,
+                        "GoHard mode on full standard {} must unleash Sheets-of-Sound double-time 16th cascades, got {}",
+                        std.slug,
+                        chorus.double_time_note_count
+                    );
+                    assert!(
+                        chorus.extension_techniques.iter().any(|t| {
+                            t.contains("Coltrane") || t.contains("Quartal") || t.contains("Sheets")
+                        }),
+                        "GoHard mode on {} must report extreme harmonic/melodic extension tags, got {:?}",
+                        std.slug,
+                        chorus.extension_techniques
+                    );
+                }
             }
         }
     }
 
-    // Verify AutoBuild progressive multi-chorus escalation (Ch 1 Inside -> Ch 2 Develop -> Ch 3 Stretch)
+    // Verify AutoBuild progressive multi-chorus escalation (Ch 1 Inside -> Ch 2 Develop -> Ch 3 Stretch -> Ch 4 GoHard)
     // plus genuine bebop dynamic articulation (ghosted passing tones + accented upbeat peaks!)
     {
         let al = barry_core::lookup_standard("autumn-leaves").unwrap();
         let c1 = improvise_barry_solo_extended(&al.progression, al.start_solo_pitch, SoloistStyle::Bebop, SoloStretch::AutoBuild, 1, 9);
         let c2 = improvise_barry_solo_extended(&al.progression, al.start_solo_pitch, SoloistStyle::Bebop, SoloStretch::AutoBuild, 2, 9);
         let c3 = improvise_barry_solo_extended(&al.progression, al.start_solo_pitch, SoloistStyle::Bebop, SoloStretch::AutoBuild, 3, 9);
+        let c4 = improvise_barry_solo_extended(&al.progression, al.start_solo_pitch, SoloistStyle::Bebop, SoloStretch::AutoBuild, 4, 9);
         assert_eq!(c1.effective_stretch, SoloStretch::Inside);
         assert_eq!(c2.effective_stretch, SoloStretch::Develop);
         assert_eq!(c3.effective_stretch, SoloStretch::Stretch);
+        assert_eq!(c4.effective_stretch, SoloStretch::GoHard);
         assert!(c3.double_time_note_count >= 4);
+        assert!(c4.double_time_note_count >= 12, "Ch 4 GoHard must unleash Sheets of Sound, got {}", c4.double_time_note_count);
         assert!(c3.extension_techniques.len() >= 3);
+        assert!(c4.extension_techniques.iter().any(|t| t.contains("Coltrane") || t.contains("Quartal") || t.contains("Sheets")));
         let has_ghost = c2.notes.iter().any(|n| n.velocity <= 78);
         let has_accent = c2.notes.iter().any(|n| n.velocity >= 98);
         assert!(has_ghost && has_accent, "bebop articulation must span ghosted passing notes and crisp accents");
+
+        // Verify GoHard Jam Chorus drives McCoy Quartal & Upper-Structure Polychord comping + +7% energy lift!
+        let gh_jam = barry_core::generate_jam_chorus(&barry_core::JamRequest {
+            song_slug: "autumn-leaves".into(),
+            comp_style: barry_core::CompingStyle::SwingSyncopated,
+            solo_mode: barry_core::SoloMode::BebopSolo,
+            solo_stretch: SoloStretch::GoHard,
+            chorus_index: 4,
+            seed: 42,
+            ..Default::default()
+        })
+        .unwrap();
+        assert!(
+            gh_jam.cues.iter().any(|c| c.comp_activity.contains("Polychord") || c.comp_activity.contains("Quartal")),
+            "GoHard jam chorus must report McCoy Quartal / Upper-Structure Polychord comping!"
+        );
+        assert!(
+            gh_jam.bpm > al.default_bpm,
+            "GoHard jam chorus must carry natural +7% post-bop energy lift ({} vs {})",
+            gh_jam.bpm,
+            al.default_bpm
+        );
 
         // Verify NO 4-bar dead-air holes on 32-bar standards & genuine 8-bar section boundary crossings!
         let max_gap = c2

@@ -482,6 +482,78 @@ fn build_comp_voicing(
     }
 }
 
+/// Fiery Post-Bop `"GO HARD"` comping voicings:
+/// - **Dominants**: Punchy LH tritone guide-tone shell (`3rd + b7th`) underneath screaming **Barry Four-Dominants
+///   Upper-Structure Major Triads** (`US bVI` `[b13, R, #9]` & `US bV` `[#11, b7, b9]` — Herbie / Chick / Trane energy!).
+/// - **Minor / Major / Modal**: **McCoy Tyner stacked-fourth quartals** (`[m, m+5, m+10, m+15]`) with
+///   chromatic `+1` semitone parallel planing on passing hits!
+fn build_go_hard_comp_voicing(
+    chord: &Chord,
+    step_offset: i32,
+    has_solo: bool,
+) -> (Vec<Pitch>, Vec<Pitch>) {
+    let root_pc = chord.root.chroma() as i32;
+    let is_dom = matches!(
+        chord.quality,
+        ChordQuality::Dominant7
+            | ChordQuality::Dominant7Alt
+            | ChordQuality::Augmented7
+            | ChordQuality::Dominant7Sus4
+    );
+    let max_top = if has_solo { 72 } else { 75 };
+
+    if is_dom {
+        // LH: crisp tritone guide-tone shell (3rd + b7th, or 4th + b7th for sus4)
+        let third_pc = if chord.quality == ChordQuality::Dominant7Sus4 {
+            (root_pc + 5) % 12
+        } else {
+            (root_pc + 4) % 12
+        };
+        let sev_pc = (root_pc + 10) % 12;
+        let mut lh1 = 48 + third_pc;
+        if lh1 > 56 { lh1 -= 12; }
+        let mut lh2 = 48 + sev_pc;
+        while lh2 <= lh1 + 2 { lh2 += 12; }
+        while lh2 - lh1 > 10 { lh2 -= 12; }
+        let (lh_lo, lh_hi) = if lh1 < lh2 { (lh1, lh2) } else { (lh2, lh1) };
+        let lh = vec![pitch_from_midi_flat(lh_lo), pitch_from_midi_flat(lh_hi)];
+
+        // RH: Upper-Structure Major Triad from Barry's Diminished Parent (Four Brothers!):
+        // Even steps: US bVI (root + 8 -> b13, R, #9)
+        // Odd steps:  US bV  (root + 6 -> #11, b7, b9 — tritone-sub polychord!)
+        let us_root_pc = if step_offset.rem_euclid(2) == 0 {
+            (root_pc + 8) % 12
+        } else {
+            (root_pc + 6) % 12
+        };
+        let mut r = 60 + us_root_pc;
+        while r < lh_hi + 3 { r += 12; }
+        while r + 7 > max_top { r -= 12; }
+        if r < lh_hi + 2 { r = lh_hi + 3; }
+        let rh = vec![
+            pitch_from_midi_flat(r),
+            pitch_from_midi_flat(r + 4),
+            pitch_from_midi_flat(r + 7),
+        ];
+        (lh, rh)
+    } else {
+        // McCoy Tyner stacked-fourth quartal voicing (`P4 + P4 + P4`) with chromatic parallel planing!
+        let anchor_iv: i32 = match chord.quality {
+            ChordQuality::Major7 | ChordQuality::Major6 | ChordQuality::Major => 4, // Start on 3rd -> 3, 6, 9, 5
+            ChordQuality::HalfDiminished7 | ChordQuality::Diminished7 => 3,         // Start on b3 -> b3, b6, b9, b5
+            _ => 3, // Minor/Dorian -> b3, 11, b7, 9 (classic "So What" / McCoy stack!)
+        };
+        let plane_shift: i32 = if step_offset.rem_euclid(2) == 1 { 1 } else { 0 };
+        let mut base = 48 + ((root_pc + anchor_iv) % 12) + plane_shift;
+        if base > 55 { base -= 12; }
+        if base + 15 > max_top { base -= 12; }
+        if base < 44 { base += 12; }
+        let lh = vec![pitch_from_midi_flat(base), pitch_from_midi_flat(base + 5)];
+        let rh = vec![pitch_from_midi_flat(base + 10), pitch_from_midi_flat(base + 15)];
+        (lh, rh)
+    }
+}
+
 /// Choose the smoothest Barry 6th-Diminished tonic inversion (step 0, 2, 4, or 6)
 /// minimizing actual voice-to-voice semitone motion from `prev_midis` (with smooth register anchor)!
 fn choose_smooth_step(
@@ -881,6 +953,7 @@ fn build_comping_for_span(
     bar_idx: usize,
     total_bars: usize,
     has_solo: bool,
+    go_hard: bool,
     anticipated_from_prev: bool,
     phrase_windows: &[PhraseWindow],
 ) -> (Vec<JamNote>, Vec<Pitch>, Vec<Pitch>, String, bool) {
@@ -895,8 +968,11 @@ fn build_comping_for_span(
         end_bar_1based > 0 && end_bar_1based % 8 == 0
     };
     let momentary_rub = is_period_setup;
-    let (first_lh, first_rh) =
-        build_comp_voicing(&span.value, scale, style, base_step, has_solo, momentary_rub);
+    let (first_lh, first_rh) = if go_hard {
+        build_go_hard_comp_voicing(&span.value, base_step, has_solo)
+    } else {
+        build_comp_voicing(&span.value, scale, style, base_step, has_solo, momentary_rub)
+    };
 
     let solo_cov = if has_solo {
         soloist_speaking_fraction(phrase_windows, span_start_b, span_end_b)
@@ -907,10 +983,17 @@ fn build_comping_for_span(
     let soloist_active = has_solo && solo_cov >= 0.35;
 
     // Interactive comping dynamics:
+    // - GO HARD -> fiery McCoy Tyner / Herbie polychord drive (74–90)!
     // - Soloist actively speaking -> velvety cushion (54–62)
     // - Soloist breathing -> responsive conversational fill (68–76)
     // - Comp-only practice band -> confident full band presence (72–84)
-    let (v_hi, v_lo): (u8, u8) = if soloist_active {
+    let (v_hi, v_lo): (u8, u8) = if go_hard {
+        if soloist_active {
+            (76, 66)
+        } else {
+            (90, 78)
+        }
+    } else if soloist_active {
         (62, 54)
     } else if in_solo_breath {
         (76, 68)
@@ -965,7 +1048,7 @@ fn build_comping_for_span(
                 match style {
                     CompingStyle::SwingSyncopated => {
                         let pick = (pattern_pick + (b as usize / 4) + bar_idx) % 5;
-                        if bar_is_active && pick == 4 && !is_last_bar_of_period && !skip_beat1 {
+                        if !go_hard && bar_is_active && pick == 4 && !is_last_bar_of_period && !skip_beat1 {
                             // Real jazz trio space: lay out completely for 1 bar while Bass + Drums + Soloist soar!
                         } else if skip_beat1 {
                             // Chord already entered on previous bar's "and of 4" — just a light crisp stab on "and of 2"!
@@ -1140,7 +1223,17 @@ fn build_comping_for_span(
         let onset = span.onset + Rational::new(off_8, 2).unwrap();
         let dur = Rational::new(dur_16, 4).unwrap();
         let rub_here = momentary_rub && hit_idx == 0;
-        let (lh, rh) = if use_next {
+        let (lh, rh) = if go_hard {
+            if use_next {
+                if let Some(ns) = next_span {
+                    build_go_hard_comp_voicing(&ns.value, base_step, has_solo)
+                } else {
+                    build_go_hard_comp_voicing(&span.value, base_step + step_d, has_solo)
+                }
+            } else {
+                build_go_hard_comp_voicing(&span.value, base_step + step_d, has_solo)
+            }
+        } else if use_next {
             if let Some(ns) = next_span {
                 let nsc = primary_scale(&ns.value);
                 build_comp_voicing(&ns.value, nsc, style, base_step, has_solo, false)
@@ -1177,7 +1270,17 @@ fn build_comping_for_span(
         }
     }
 
-    let comp_activity = if did_setup {
+    let comp_activity = if go_hard {
+        if did_setup {
+            "🔥 8-Bar Polychord & Quartal Band Kick!".into()
+        } else if did_fill {
+            "🔥 McCoy Quartal Planing & Polychord Fill!".into()
+        } else if did_anticipate_next {
+            "🔥 Upper-Structure Polychord Anticipation!".into()
+        } else {
+            "🔥 McCoy Quartal & Upper-Structure Comp Drive!".into()
+        }
+    } else if did_setup {
         "⚡ 8-Bar Section Setup · Band Kicks Together".into()
     } else if did_fill {
         "🎹 Comping Answering in Breath! (6th-Dim Fill)".into()
@@ -1362,13 +1465,21 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
     let total_beats = progression.total_duration().to_f64();
     let total_bars = (total_beats / 4.0).ceil() as usize;
 
-    // Style-aware natural groove tempo (relaxed & musical — never frantically rushed!)
-    let natural_bpm = match req.comp_style {
+    let (eff_stretch, default_arc_lbl) = req.solo_stretch.resolve_for_chorus(req.chorus_index);
+    let go_hard = eff_stretch == SoloStretch::GoHard;
+
+    // Style-aware natural groove tempo (relaxed & musical — with +7% post-bop fire in GO HARD!)
+    let base_natural_bpm = match req.comp_style {
         CompingStyle::BoomBapChops => std.default_bpm.clamp(84.0, 94.0),
         CompingStyle::OpenTenthRub => (std.default_bpm * 0.64).clamp(76.0, 108.0),
         CompingStyle::BossaClave => std.default_bpm.clamp(120.0, 136.0),
         CompingStyle::RootlessFloat => (std.default_bpm * 0.80).clamp(104.0, 140.0),
         _ => std.default_bpm.min(186.0),
+    };
+    let natural_bpm = if go_hard {
+        (base_natural_bpm * 1.07).min(212.0)
+    } else {
+        base_natural_bpm
     };
     let bpm = req.bpm_override.unwrap_or(natural_bpm).clamp(60.0, 260.0);
     let swing_ratio = req
@@ -1521,7 +1632,6 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
     let mut phrase_windows: Vec<PhraseWindow> = Vec::new();
     let mut solo_throughline: Vec<(f64, Pitch)> = Vec::new();
     let mut played_head = false;
-    let (_, default_arc_lbl) = req.solo_stretch.resolve_for_chorus(req.chorus_index);
     let mut chorus_arc_label = if req.solo_mode == SoloMode::CompOnly {
         "Practice Band · Interactive 6th-Diminished Rhythm Section".into()
     } else {
@@ -1736,6 +1846,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             bar_idx,
             total_bars,
             has_solo,
+            go_hard,
             anticipated_prev,
             &phrase_windows,
         );

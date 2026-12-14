@@ -64,6 +64,9 @@ pub enum SoloStretch {
     Develop,
     /// Full concept stretch: double-time 16th flurries, 3-vs-4 hemiola, upper-structure triad pairs & chromatic sideslipping!
     Stretch,
+    /// Extreme risk-taking ("GO HARD"): Coltrane Major-3rd axis (D0→D1→D2), Woody Shaw outside quartals,
+    /// 12-note Sheets of Sound 16th cascades, deep multi-bar sideslipping & McCoy Tyner polychord comping!
+    GoHard,
 }
 
 impl SoloStretch {
@@ -71,7 +74,8 @@ impl SoloStretch {
         match s.trim().to_ascii_lowercase().replace(['_', ' '], "-").as_str() {
             "inside" | "core" | "classic" | "level1" | "1" => Self::Inside,
             "develop" | "displace" | "extend" | "level2" | "2" => Self::Develop,
-            "stretch" | "outside" | "double-time" | "max" | "level3" | "3" => Self::Stretch,
+            "stretch" | "outside" | "double-time" | "level3" | "3" => Self::Stretch,
+            "go-hard" | "gohard" | "hard" | "extreme" | "wild" | "max" | "level4" | "4" => Self::GoHard,
             _ => Self::AutoBuild,
         }
     }
@@ -82,6 +86,7 @@ impl SoloStretch {
             Self::Inside => "Inside · Core Barry Throughline",
             Self::Develop => "Develop · Displace & 4 Brothers",
             Self::Stretch => "Stretch · Double-Time, Hemiola & Outside",
+            Self::GoHard => "🔥 GO HARD · Coltrane Axis, Quartals & Sheets of Sound",
         }
     }
 
@@ -102,8 +107,8 @@ impl SoloStretch {
                     "Chorus 3 · Double-Time 16ths, 3-vs-4 Hemiola & Outside Stretch".into(),
                 ),
                 n => (
-                    Self::Stretch,
-                    format!("Chorus {n} · Peak Concept Extension & Thematic Callback"),
+                    Self::GoHard,
+                    format!("Chorus {n} · 🔥 GO HARD — Coltrane Axis, Quartals & Sheets of Sound!"),
                 ),
             },
             Self::Inside => (
@@ -117,6 +122,10 @@ impl SoloStretch {
             Self::Stretch => (
                 Self::Stretch,
                 "Stretch · Double-Time 16ths, 3-vs-4 Hemiola & Outside Sideslip".into(),
+            ),
+            Self::GoHard => (
+                Self::GoHard,
+                "🔥 GO HARD · Coltrane Major-3rd Axis, Woody Shaw Quartals, Sheets of Sound & Polychords!".into(),
             ),
         }
     }
@@ -169,6 +178,12 @@ enum ExtensionMode {
     Hemiola3v4,
     DoubleTimeFlurry,
     ChromaticSideslip,
+    /// Coltrane Major-3rd Axis (`R -> R+4 -> R+8` jumping across all 3 Diminished Parents D0→D1→D2!)
+    ColtraneAxis,
+    /// Woody Shaw / McCoy Tyner stacked-4th angular outside pentatonic (`+1st` shifted fourths!)
+    QuartalOutside,
+    /// Blazing 8–12 note Coltrane / Barry Sheets-of-Sound 16th-note cascade!
+    SheetsOfSound,
 }
 
 impl ExtensionMode {
@@ -182,6 +197,9 @@ impl ExtensionMode {
             Self::Hemiola3v4 => "📐 3-vs-4 Hemiola Superimposition",
             Self::DoubleTimeFlurry => "⚡ Double-Time 16th Flurry",
             Self::ChromaticSideslip => "🌀 Chromatic Sideslip (Outside → Inside)",
+            Self::ColtraneAxis => "🔥 Coltrane Major-3rd Axis (D0→D1→D2)",
+            Self::QuartalOutside => "🔥 Woody Shaw Quartals (+1st Outside)",
+            Self::SheetsOfSound => "🔥 Sheets of Sound (12-Note 16th Cascade)",
         }
     }
 }
@@ -203,6 +221,10 @@ enum CellKind {
     ChordsUpScalesDown,
     /// Wynton Kelly / Red Garland blues-bebop gospel vocal cell (`b3->♮3->5->6->5`, `b7->6->5->b5->4->b3`)
     BluesBebop,
+    /// Woody Shaw / McCoy Tyner wide stacked-fourth angular cell (`R -> 4 -> b7 -> b3 -> 5 -> 9`)
+    QuartalAngular,
+    /// Coltrane / Barry 3-Parent Symmetric Augmented Hexatonic (`R -> b3 -> 3 -> 5 -> #5 -> 7`)
+    AugmentedSym,
 }
 
 fn lcg(state: &mut u64) -> u64 {
@@ -491,6 +513,14 @@ fn build_idiomatic_cell(
             // WYNTON KELLY / HANK MOBLEY SOUL-BEBOP: `b3 -> ♮3 -> 5 -> 6 -> b7 -> 6 -> 5 -> 3`!
             shift_near(&[3, 4, 7, 9, 10, 9, 7, third_iv])
         }
+        CellKind::QuartalAngular => {
+            // WOODY SHAW / McCOY TYNER WIDE FOURTHS (`+1st` outside-leaning stacked 4ths!)
+            shift_near(&[1, 6, 11, 8, 13, 10, 5])
+        }
+        CellKind::AugmentedSym => {
+            // COLTRANE / BARRY 3-PARENT SYMMETRIC AUGMENTED HEXATONIC (`D0 -> D1 -> D2` major-3rd portals!)
+            shift_near(&[0, 4, 3, 7, 8, 11, 12, 8])
+        }
     }
 }
 
@@ -544,6 +574,32 @@ fn extension_pool(chord: &Chord, ext: ExtensionMode, lo: i32, hi: i32) -> Option
                     .collect(),
             )
         }
+        ExtensionMode::ColtraneAxis | ExtensionMode::SheetsOfSound => {
+            // Symmetric Augmented Hexatonic (3 Major Triads a Major 3rd apart: R, R+4, R+8 -> D0, D1, D2!)
+            let pcs = [
+                r % 12,
+                (r + 3) % 12,
+                (r + 4) % 12,
+                (r + 7) % 12,
+                (r + 8) % 12,
+                (r + 11) % 12,
+            ];
+            Some(
+                (lo..=hi)
+                    .filter(|m| pcs.contains(&m.rem_euclid(12)))
+                    .collect(),
+            )
+        }
+        ExtensionMode::QuartalOutside => {
+            // Half-step-outside pentatonic (`r+1` minor/major pentatonic for Woody Shaw / McCoy fourths!)
+            let o = (r + 1) % 12;
+            let pcs = [o, (o + 2) % 12, (o + 5) % 12, (o + 7) % 12, (o + 10) % 12];
+            Some(
+                (lo..=hi)
+                    .filter(|m| pcs.contains(&m.rem_euclid(12)))
+                    .collect(),
+            )
+        }
         _ => None,
     }
 }
@@ -563,13 +619,19 @@ fn next_barry_step(
 
     if matches!(
         ext,
-        ExtensionMode::FourBrothersChain | ExtensionMode::UpperStructureTriads
+        ExtensionMode::FourBrothersChain
+            | ExtensionMode::UpperStructureTriads
+            | ExtensionMode::ColtraneAxis
+            | ExtensionMode::QuartalOutside
+            | ExtensionMode::SheetsOfSound
     ) || (ext == ExtensionMode::ChromaticSideslip && in_outside_window)
     {
         if let Some(pool) = extension_pool(chord, ext, lo, hi) {
             if !pool.is_empty() {
                 let dir = if diff >= 0 { 1 } else { -1 };
-                let step = if ext == ExtensionMode::UpperStructureTriads && diff.abs() > 3 {
+                let step = if matches!(ext, ExtensionMode::QuartalOutside | ExtensionMode::ColtraneAxis)
+                    || (ext == ExtensionMode::UpperStructureTriads && diff.abs() > 3)
+                {
                     dir * 2
                 } else {
                     dir
@@ -905,9 +967,15 @@ fn realize_phrase(
             )
         };
 
-        // Keep every interval vocal & connected (allow up to 9st for authentic Barry Octave-Drop Pivot!)
+        // Keep every interval vocal & connected (allow wider Woody Shaw / Eric Dolphy angular leaps in GoHard!)
         next_m = next_m.clamp(reg_lo, reg_hi);
-        let max_leap = if cell_kind == CellKind::TruePivotArp && i <= 2 { 10 } else { 9 };
+        let max_leap = if matches!(ext, ExtensionMode::QuartalOutside | ExtensionMode::ColtraneAxis) {
+            12
+        } else if cell_kind == CellKind::TruePivotArp && i <= 2 {
+            10
+        } else {
+            9
+        };
         if !is_bar_downbeat && !is_last && (next_m - local_m).abs() > max_leap {
             let dir = (next_m - local_m).signum();
             next_m = step_in_pool(&scale_pool, (local_m + dir * 5).clamp(reg_lo, reg_hi), 0);
@@ -918,8 +986,8 @@ fn realize_phrase(
         let is_ct = actual_chord.pcset().contains(pc)
             || (!is_dominant(actual_chord.quality) && pc == sixth);
 
-        let is_dt = ext == ExtensionMode::DoubleTimeFlurry
-            && !emitted_dt
+        let is_dt = matches!(ext, ExtensionMode::DoubleTimeFlurry | ExtensionMode::SheetsOfSound)
+            && (!emitted_dt || ext == ExtensionMode::SheetsOfSound)
             && !is_last
             && i >= 1
             && i + 1 < n_steps
@@ -1076,11 +1144,26 @@ fn realize_phrase(
             -4.0
         };
 
-        let vel = (83.0 + 18.0 * arch + art_vel).round().clamp(62.0, 118.0) as u8;
+        let vel = (83.0
+            + 18.0 * arch
+            + art_vel
+            + if matches!(
+                ext,
+                ExtensionMode::ColtraneAxis
+                    | ExtensionMode::QuartalOutside
+                    | ExtensionMode::SheetsOfSound
+            ) {
+                5.0
+            } else {
+                0.0
+            })
+        .round()
+        .clamp(62.0, 122.0) as u8;
 
-        // DOUBLE-TIME 16TH-NOTE FLURRY (Chords Up, Scales Down -> Target!)
+        // DOUBLE-TIME 16TH-NOTE FLURRY OR COLTRANE SHEETS-OF-SOUND CASCADE!
         if dn.is_double_time {
-            let n_16ths = (dn.d8 * 2).min(8) as usize;
+            let max_16 = if ext == ExtensionMode::SheetsOfSound { 12 } else { 8 };
+            let n_16ths = (dn.d8 * 2).min(max_16) as usize;
             let base_on = Rational::new(dn.pos_8, 2).unwrap();
             let mut dt_m = dn.midi;
             let dt_peak = n_16ths / 2;
@@ -1090,7 +1173,12 @@ fn realize_phrase(
                 let sub_chord = chord_at_beat(progression, sub_on.to_f64());
                 let (s_pool, c_pool) = barry_pools(sub_chord, reg_lo, reg_hi);
                 if k > 0 {
-                    dt_m = if k <= dt_peak {
+                    dt_m = if ext == ExtensionMode::SheetsOfSound && k <= dt_peak {
+                        // Blazing Coltrane Augmented / Diminished Symmetry climb!
+                        let sym_pool = extension_pool(sub_chord, ExtensionMode::ColtraneAxis, reg_lo, reg_hi)
+                            .unwrap_or_else(|| c_pool.clone());
+                        step_in_pool(&sym_pool, dt_m, 1).min(reg_hi)
+                    } else if k <= dt_peak {
                         step_in_pool(&c_pool, dt_m, 1).min(reg_hi)
                     } else {
                         next_barry_step(
@@ -1098,26 +1186,30 @@ fn realize_phrase(
                             dt_m,
                             next_target,
                             use_tritone_color,
-                            ExtensionMode::CoreThroughline,
+                            if ext == ExtensionMode::SheetsOfSound {
+                                ExtensionMode::FourBrothersChain
+                            } else {
+                                ExtensionMode::CoreThroughline
+                            },
                             false,
                             reg_lo,
                             reg_hi,
                         )
                     };
-                    if (dt_m - *cur_midi).abs() > 7 {
+                    if (dt_m - *cur_midi).abs() > 8 {
                         dt_m = step_in_pool(&s_pool, *cur_midi, (dt_m - *cur_midi).signum());
                     }
                 }
                 // Subtle off-16th bebop lift + peak bloom!
                 let sub_vel = (vel as i32
                     + if k == dt_peak {
-                        9
+                        10
                     } else if k % 2 == 1 {
-                        3
+                        4
                     } else {
                         -6
                     })
-                .clamp(68, 118) as u8;
+                .clamp(68, 122) as u8;
                 out_notes.push(SoloistNote {
                     onset: sub_on,
                     duration: r1_4,
@@ -1308,6 +1400,7 @@ pub fn improvise_barry_solo_extended(
         let has_next_period = p_idx + 1 < num_periods;
 
         let stretch_lift: i32 = match eff_stretch {
+            SoloStretch::GoHard => 5, // Fearless altissimo reach up to F6!
             SoloStretch::Stretch => 3,
             SoloStretch::Develop => 1,
             _ => 0,
@@ -1357,6 +1450,50 @@ pub fn improvise_barry_solo_extended(
             bool,
             bool,
         ) = match (eff_stretch, p_idx) {
+            // GO HARD Period 0: Immediate angular Woody Shaw Outside Quartals!
+            (SoloStretch::GoHard, 0) => (
+                vec![1, 1, 2, -1, 1, 1, 2, 1, 1, 3],
+                CellKind::QuartalAngular,
+                ExtensionMode::QuartalOutside,
+                "🔥 Woody Shaw Angular Quartals (+1st Outside)",
+                "Launches immediately into wide stacked-fourth outside pentatonic shapes before locking back onto the throughline!",
+                false,
+                true,
+                true,
+            ),
+            // GO HARD Period 1: Blazing Coltrane Major-3rd Axis (`D0 -> D1 -> D2` portals!)
+            (SoloStretch::GoHard, 1) => (
+                vec![1, 1, 1, 1, 2, -1, 1, 1, 1, 1, 1, 3],
+                CellKind::AugmentedSym,
+                ExtensionMode::ColtraneAxis,
+                "🔥 Coltrane Major-3rd Axis (D0→D1→D2)",
+                "Divides the octave into 3 major-third portals—jumping across all 3 Barry Diminished Parents over standard changes!",
+                false,
+                true,
+                true,
+            ),
+            // GO HARD Period 2 (Bridge): Blazing 12-Note Coltrane Sheets of Sound!
+            (SoloStretch::GoHard, 2) => (
+                vec![1, 1, 4, 4, 1, 1, 1, 3],
+                CellKind::AugmentedSym,
+                ExtensionMode::SheetsOfSound,
+                "🔥 Sheets of Sound · 12-Note Augmented 16th Cascade",
+                "Unleashes back-to-back Coltrane/Barry 16th-note cascades across symmetric augmented & Four Brothers geometry!",
+                false,
+                true,
+                true,
+            ),
+            // GO HARD Period 3+ (Final A/C): Fearless Outside Sideslip Callback + Quartal Climax!
+            (SoloStretch::GoHard, _) => (
+                vec![1, 1, 2, 4, -1, 1, 1, 1, 4],
+                CellKind::QuartalAngular,
+                ExtensionMode::SheetsOfSound,
+                "🔥 Extreme Climax · Outside Quartals → Sheets of Sound",
+                "Pushes angular fourths and 16th-note cascades right to the outer edge before snapping triumphantly home!",
+                false,
+                true,
+                true,
+            ),
             // Period 0: Spacious, memorable Vocal Riff / 1-2-3-5 Hook over the Guide-Tone Throughline!
             (_, 0) => (
                 motif.dur_eighths.clone(),
@@ -1551,6 +1688,22 @@ pub fn improvise_barry_solo_extended(
                     &str,
                     bool,
                 ) = match (eff_stretch, p_idx % 4) {
+                    (SoloStretch::GoHard, 0 | 2) => (
+                        vec![1, 1, 4, -1, 1, 1, 4, 1, 3],
+                        CellKind::AugmentedSym,
+                        ExtensionMode::SheetsOfSound,
+                        "🔥 Bars 5–7 Sheets of Sound · Four Brothers & Augmented",
+                        "Tears through the Bars 5–7 cadence with blazing 16th-note symmetric cascades before resolving into Bar 7!",
+                        false,
+                    ),
+                    (SoloStretch::GoHard, _) => (
+                        vec![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3],
+                        CellKind::QuartalAngular,
+                        ExtensionMode::Hemiola3v4,
+                        "🔥 Bars 5–7 Polyrhythmic 3-vs-4 Quartal Assault",
+                        "Drives accented 3-against-4 stacked-fourth cells straight across the barlines of Bars 5–7!",
+                        false,
+                    ),
                     (SoloStretch::Stretch, 0 | 2) => (
                         vec![1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 3],
                         CellKind::DimOnDom,
@@ -1658,6 +1811,30 @@ pub fn improvise_barry_solo_extended(
                 bool,
             ) = if has_next_period {
                 match (eff_stretch, p_idx % 3) {
+                    (SoloStretch::GoHard, 0) => (
+                        vec![1, 1, 4, 1, 1, 3],
+                        CellKind::AugmentedSym,
+                        ExtensionMode::ColtraneAxis,
+                        "🔥 Coltrane Axis Over-the-Barline Bridge",
+                        "Modulates across all 3 Diminished Parents right over Bar 8/16 into the next section's Beat 1!",
+                        false,
+                    ),
+                    (SoloStretch::GoHard, 1) => (
+                        vec![1, 1, 1, 1, 1, 1, 1, 1, 1, 3],
+                        CellKind::QuartalAngular,
+                        ExtensionMode::QuartalOutside,
+                        "🔥 Woody Shaw Outside Quartal Section Bridge",
+                        "Slides wide stacked-fourth shapes a half-step outside across Bar 16 before locking onto Beat 1!",
+                        false,
+                    ),
+                    (SoloStretch::GoHard, _) => (
+                        vec![1, 1, 4, 1, 1, 3],
+                        CellKind::AugmentedSym,
+                        ExtensionMode::SheetsOfSound,
+                        "🔥 Sheets-of-Sound 16th Bridge Across Bar 24→25",
+                        "Blazing double-time cascade launching over the barline straight into the final section!",
+                        false,
+                    ),
                     (SoloStretch::Stretch, 0) => (
                         vec![1, 1, 2, 4, 1, 1, 3],
                         CellKind::ChordsUpScalesDown,
@@ -1699,13 +1876,27 @@ pub fn improvise_barry_solo_extended(
                         style == SoloistStyle::Bebop,
                     ),
                 }
-            } else if eff_stretch == SoloStretch::Stretch && style != SoloistStyle::Lyrical {
+            } else if matches!(eff_stretch, SoloStretch::Stretch | SoloStretch::GoHard)
+                && style != SoloistStyle::Lyrical
+            {
                 (
-                    vec![1, 1, 2, 4, 1, 1, 4],
-                    CellKind::ChordsUpScalesDown,
-                    ExtensionMode::DoubleTimeFlurry,
-                    "⚡ Final Double-Time Coda → Tonic Guide Tone",
-                    "Triumphant double-time Barry cascade resolving squarely onto the final tonic 3rd/6th with room to ring!",
+                    vec![1, 1, 4, 4, 1, 4],
+                    if eff_stretch == SoloStretch::GoHard {
+                        CellKind::AugmentedSym
+                    } else {
+                        CellKind::ChordsUpScalesDown
+                    },
+                    if eff_stretch == SoloStretch::GoHard {
+                        ExtensionMode::SheetsOfSound
+                    } else {
+                        ExtensionMode::DoubleTimeFlurry
+                    },
+                    if eff_stretch == SoloStretch::GoHard {
+                        "🔥 Final Sheets-of-Sound Coda → Tonic Slam"
+                    } else {
+                        "⚡ Final Double-Time Coda → Tonic Guide Tone"
+                    },
+                    "Triumphant double-time cascade resolving squarely onto the final tonic guide tone!",
                     false,
                 )
             } else {
