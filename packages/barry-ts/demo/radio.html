@@ -342,9 +342,13 @@
       <span style="margin-left:auto; font-size:0.8rem; color:var(--muted)" id="clockInfo">Gapless double-buffered Rust/WASM audio</span>
     </section>
 
-    <!-- 4 One-Click Radio Stations -->
+    <!-- 5 One-Click Radio Stations -->
     <section class="stations" id="stationGrid">
-      <button class="station-card active" data-station="jazz-club">
+      <button class="station-card active" data-station="rhodes-lounge">
+        <span class="st-title">☕ Late-Night Rhodes Lounge</span>
+        <span class="st-desc">Velvety Fender Rhodes, walking upright bass, silky brushes &amp; bossa grooves, singing melodies, and relaxed voice-led chords—made to play all evening.</span>
+      </button>
+      <button class="station-card" data-station="jazz-club">
         <span class="st-title">🌙 All-Night Jazz Club</span>
         <span class="st-desc">Auto-cruises all 10 standards, evolving Swing / Rootless / Bossa / 4-Beat comping &amp; fresh Bebop, Locked-Hands, and Trading 4s solos.</span>
       </button>
@@ -683,6 +687,16 @@
     // Station Presets & Continuous Radio State
     // -------------------------------------------------------------------------
     const STATIONS = {
+      "rhodes-lounge": {
+        songs: ["autumn-leaves", "blue-bossa", "dusty-rhodes-loop", "all-the-things", "minor-blues", "so-what-modal"],
+        styles: ["rootless", "bossa", "boombap", "open-tenth"],
+        modes: ["bebop", "bebop", "trading"],
+        patch: "rhodes",
+        soloStem: true,
+        autoSong: true,
+        autoStyle: true,
+        autoMode: false,
+      },
       "jazz-club": {
         songs: catalog.songs.map(s => s.slug),
         styles: ["swing", "rootless", "four-beat", "bossa", "open-tenth", "swing"],
@@ -1241,9 +1255,9 @@
       }
     });
 
-    // Boot initial preview (shows Autumn Leaves lead sheet + 8 pads right away!)
+    // Boot initial preview (opens in Late-Night Rhodes Lounge — instant warm musicality!)
     updateLabels();
-    applyStation("jazz-club", false);
+    applyStation("rhodes-lounge", false);
   </script>
 </body>
 </html>
