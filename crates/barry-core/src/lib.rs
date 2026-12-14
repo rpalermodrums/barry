@@ -26,6 +26,7 @@ pub mod jam;
 pub mod lattice;
 pub mod melody;
 pub mod movement;
+pub mod practice;
 pub mod reharm;
 pub mod rosetta;
 pub mod sixth_dim;
@@ -77,6 +78,9 @@ pub use movement::{
     contrary_motion_cycle, guitar_drop_cycle, harmonize_melody, move_under_melody, move_voices,
     reduce_voices, step_contrary, step_parallel, HarmonizeConfig, HarmonizationResult,
     HarmonizedSlice, Texture,
+};
+pub use practice::{
+    respond_to_player_fours, PlayerNote, PlayerTakeAudit, ReactiveTradeResponse,
 };
 pub use reharm::{reharmonize_progression, ReharmCandidate, ReharmTechnique};
 pub use rosetta::{

@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>barry · Live Web MIDI Trading-4s Practice Partner &amp; Coach</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b10'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18'%3E%F0%9F%8E%B9%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0c0b10;
+      --soft: #14121c;
+      --card: #191625;
+      --card-hi: #221e33;
+      --border: #2e2842;
+      --text: #f3f0ea;
+      --muted: #9e97b3;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.14);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.16);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --sky: #38bdf8;
+      --sky-soft: rgba(56, 189, 248, 0.14);
+      --violet: #a78bfa;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 80% 45% at 20% 0%, rgba(52, 211, 153, 0.11), transparent 60%),
+        radial-gradient(ellipse 80% 45% at 85% 0%, rgba(251, 113, 133, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px); background: rgba(12, 11, 16, 0.88);
+      border-bottom: 1px solid var(--border); padding: 10px 20px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 850; }
+    .brand span.logo { color: var(--mint); font-size: 1.15rem; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    nav a {
+      color: var(--muted); text-decoration: none; font-size: 0.82rem; font-weight: 600;
+      padding: 5px 11px; border-radius: 999px; border: 1px solid transparent;
+    }
+    nav a:hover { color: var(--text); border-color: var(--border); background: var(--card); }
+    nav a.active { color: var(--mint); border-color: var(--mint); background: var(--mint-soft); }
+
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 20px 64px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card-hi); color: var(--text); padding: 8px 13px; font-size: 0.84rem; font-weight: 650;
+      transition: 0.14s;
+    }
+    button:hover { border-color: var(--mint); transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, #34d399, #10b981); color: #051711; border-color: transparent; font-weight: 850; }
+    .btn-primary.playing { background: linear-gradient(135deg, #fb7185, #e11d48); color: #fff; }
+    .btn-gold { background: var(--gold-soft); border-color: var(--gold); color: #fde68a; }
+    select {
+      background: var(--soft); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 9px; font-size: 0.82rem; font-family: inherit;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.75rem; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.mint { color: #a7f3d0; background: var(--mint-soft); border-color: rgba(52,211,153,0.45); }
+    .pill.rose { color: #fecdd3; background: var(--rose-soft); border-color: rgba(251,113,133,0.45); }
+    .pill.gold { color: #fde68a; background: var(--gold-soft); border-color: rgba(245,158,11,0.45); }
+    .pill.sky { color: #bae6fd; background: var(--sky-soft); border-color: rgba(56,189,248,0.45); }
+
+    /* Big Spotlight Banner: YOUR 4 BARS vs BARRY'S 4 BARS */
+    .spotlight {
+      border-radius: 14px; padding: 16px 20px; border: 2px solid var(--border);
+      background: var(--soft); display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+      transition: all 0.2s ease;
+    }
+    .spotlight.your-turn {
+      border-color: var(--mint);
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.18), rgba(16, 185, 129, 0.06));
+      box-shadow: 0 0 28px rgba(52, 211, 153, 0.16);
+    }
+    .spotlight.barry-turn {
+      border-color: var(--rose);
+      background: linear-gradient(135deg, rgba(251, 113, 133, 0.18), rgba(245, 158, 11, 0.08));
+      box-shadow: 0 0 28px rgba(251, 113, 133, 0.18);
+    }
+    .spot-title { font-size: 1.4rem; font-weight: 900; letter-spacing: -0.02em; }
+    .spot-chord { font-size: 1.25rem; font-weight: 850; color: var(--gold); }
+    .beat-row { display: flex; gap: 6px; }
+    .b-dot {
+      width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+      font-weight: 800; font-size: 0.78rem; background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    }
+    .b-dot.on { background: var(--gold); color: #120d06; border-color: var(--gold); transform: scale(1.08); }
+
+    /* Interactive Playable 3-Octave Piano */
+    .piano-wrap {
+      background: var(--soft); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; overflow-x: auto; user-select: none;
+    }
+    .piano-legend { display: flex; gap: 12px; font-size: 0.74rem; color: var(--muted); margin-bottom: 8px; flex-wrap: wrap; }
+
+    /* Coach Scorecard */
+    .coach-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+    @media (max-width: 880px) { .coach-grid { grid-template-columns: 1fr; } }
+    .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .st {
+      background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px;
+    }
+    .st .v { font-size: 1.25rem; font-weight: 850; }
+    .st .l { font-size: 0.71rem; color: var(--muted); }
+    .tip-list { margin: 0; padding-left: 18px; font-size: 0.82rem; color: var(--text); display: flex; flex-direction: column; gap: 5px; }
+    .chord-strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+    @media (max-width: 780px) { .chord-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .ch-cell {
+      background: var(--soft); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 7px; font-size: 0.74rem;
+    }
+    .ch-cell.you { border-left: 3px solid var(--mint); }
+    .ch-cell.barry { border-left: 3px solid var(--rose); }
+    .ch-cell.cur { background: var(--gold-soft); border-color: var(--gold); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">🎹 barry · Practice Partner</span>
+      <span class="pill mint" id="workletPill">AudioWorklet Rhodes Ready</span>
+    </div>
+    <nav>
+      <a href="./radio.html">📻 Endless Radio</a>
+      <a href="./practice.html" class="active">🎹 Trade 4s Practice</a>
+      <a href="./dual-lens.html">⚖️ Dual Lens</a>
+      <a href="./rosetta.html">🌌 Theory of Theories</a>
+      <a href="./story.html">✨ Guided Tour</a>
+      <a href="./index.html">🎛️ Pro Studio</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- Controls & Web MIDI Input -->
+    <section class="card">
+      <div class="row">
+        <button id="startPracticeBtn" class="btn-primary">▶ Start Trading 4s</button>
+        <button id="demoTradeBtn" class="btn-gold" title="Simulate a live 4-bar user solo right now to watch & hear Barry extract your motif, critique it, and answer back!">🎭 Demo Trade (Simulate 4-Bar Call → Barry Answer)</button>
+        <button id="connectMidiInBtn">🔌 Connect Web MIDI Keyboard</button>
+        <select id="midiInSel" disabled><option value="">QWERTY + Click Piano Active (A–K)</option></select>
+        <span class="pill sky" id="midiInStatus" style="margin-left:auto">Play with MIDI keyboard, mouse, or keys A W S E D F T G Y H U J K</span>
+      </div>
+      <div class="row">
+        <label style="font-size:0.78rem; color:var(--muted)">Tune: <select id="songSel"></select></label>
+        <label style="font-size:0.78rem; color:var(--muted)">Comping:
+          <select id="compSel">
+            <option value="swing" selected>Swing Upbeat Comp</option>
+            <option value="rootless">Rootless Watercolor</option>
+            <option value="four-beat">4-to-the-Bar Pulse</option>
+            <option value="bossa">Bossa Nova Clave</option>
+            <option value="open-tenth">Open-10th Halo</option>
+          </select>
+        </label>
+        <label style="font-size:0.78rem; color:var(--muted)">Barry Answers On:
+          <select id="instSel">
+            <option value="sax" selected>🎷 Tenor Sax</option>
+            <option value="trumpet">🎺 Muted Trumpet</option>
+            <option value="guitar">🎸 Archtop Guitar</option>
+            <option value="vibes">✨ Vibraphone</option>
+          </select>
+        </label>
+        <label style="font-size:0.78rem; color:var(--muted)">Tempo:
+          <select id="tempoSel">
+            <option value="0.78">Slow Practice (0.78×)</option>
+            <option value="0.90">Medium Groove (0.90×)</option>
+            <option value="1.0" selected>Standard Tempo (1.00×)</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <!-- Live Spotlight Stage -->
+    <section class="spotlight" id="spotlight">
+      <div>
+        <div class="spot-title" id="spotTitle">Ready to Trade 4s with Barry Harris</div>
+        <div style="font-size:0.84rem; color:var(--muted)" id="spotSub">Press Start — you solo for 4 bars, then Barry immediately echoes &amp; develops YOUR exact motif on Bars 5–8!</div>
+      </div>
+      <div style="text-align:right">
+        <div class="spot-chord" id="spotChord">—</div>
+        <div style="font-size:0.76rem; color:var(--sky)" id="spotScale">6th-Dim Scale: —</div>
+      </div>
+      <div class="beat-row" id="beatRow">
+        <div class="b-dot" data-b="0">1</div>
+        <div class="b-dot" data-b="1">2</div>
+        <div class="b-dot" data-b="2">3</div>
+        <div class="b-dot" data-b="3">4</div>
+      </div>
+    </section>
+
+    <!-- Interactive 3-Octave Playable Keyboard (C3 – C6) -->
+    <section class="card">
+      <div class="piano-legend">
+        <span><strong style="color:var(--mint)">■ Green</strong> = Your live notes (AudioWorklet Rhodes)</span>
+        <span><strong style="color:var(--rose)">■ Rose</strong> = Barry's reactive 4-bar answering solo</span>
+        <span><strong style="color:var(--gold)">■ Gold dot</strong> = Active chord tones</span>
+        <span style="margin-left:auto" id="takeCounterPill" class="pill mint">Recorded in this 4-bar turn: 0 notes</span>
+      </div>
+      <div class="piano-wrap" id="pianoWrap"></div>
+    </section>
+
+    <!-- Live Barry Coach Scorecard & Reactive Answer Breakdown -->
+    <section class="coach-grid">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0; font-size:0.98rem;">🎓 Live Barry Harris Coach Scorecard</h2>
+          <span class="pill gold" id="coachScorePill">Score: —</span>
+        </div>
+        <div class="stat-row">
+          <div class="st"><div class="v" style="color:var(--mint)" id="cParity">—</div><div class="l">Downbeat Parity</div></div>
+          <div class="st"><div class="v" style="color:var(--gold)" id="cSixthDim">—</div><div class="l">6th-Dim Fit</div></div>
+          <div class="st"><div class="v" style="color:var(--sky)" id="cGuides">—</div><div class="l">Guide-Tone Hits</div></div>
+          <div class="st"><div class="v" style="color:var(--violet)" id="cSpace">—</div><div class="l">Breathing Space</div></div>
+        </div>
+        <div style="font-size:0.8rem; color:#fde68a; background:var(--gold-soft); border:1px solid rgba(245,158,11,0.35); padding:8px 11px; border-radius:9px;" id="motifSummaryBox">
+          Play 4 bars (or click <strong>🎭 Demo Trade</strong>) to see Barry extract your melodic DNA and answer your exact motif!
+        </div>
+        <ul class="tip-list" id="coachTipsList">
+          <li>Tip: Start your phrase with 3–5 clear notes and leave space so Barry can quote &amp; develop your idea!</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0; font-size:0.98rem;">🎷 Barry's Reactive 4-Bar Answer</h2>
+          <span class="pill rose" id="answerStratPill">Waiting for your 4 bars…</span>
+        </div>
+        <div id="answerBarsList" style="display:flex; flex-direction:column; gap:6px; font-size:0.8rem; color:var(--muted);">
+          <div>Barry listens to your 4 bars in real time, extracts your pitch-contour intervals, and answers immediately on Beat 1 of Bar 5!</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Form Ribbon (Color-coded YOU 4 bars ↔ BARRY 4 bars) -->
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <strong style="font-size:0.88rem">📋 Chorus Lead Sheet (Green = YOUR 4 Bars · Rose = BARRY'S 4 Bars)</strong>
+        <span style="font-size:0.75rem; color:var(--muted)" id="bandStatusLbl">Gapless background rhythm section</span>
+      </div>
+      <div class="chord-strip" id="chordStrip"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import init, {
+      jamCatalog,
+      previewJamChorus,
+      setJamFrontline,
+      setJamSoloStretch,
+      setJamSoloTaste,
+      tradeFoursRespond,
+    } from "../pkg/barry_wasm.js";
+
+    await init();
+    const catalog = jamCatalog();
+
+    const startPracticeBtn = document.getElementById("startPracticeBtn");
+    const demoTradeBtn = document.getElementById("demoTradeBtn");
+    const connectMidiInBtn = document.getElementById("connectMidiInBtn");
+    const midiInSel = document.getElementById("midiInSel");
+    const midiInStatus = document.getElementById("midiInStatus");
+    const workletPill = document.getElementById("workletPill");
+    const songSel = document.getElementById("songSel");
+    const compSel = document.getElementById("compSel");
+    const instSel = document.getElementById("instSel");
+    const tempoSel = document.getElementById("tempoSel");
+    const spotlight = document.getElementById("spotlight");
+    const spotTitle = document.getElementById("spotTitle");
+    const spotSub = document.getElementById("spotSub");
+    const spotChord = document.getElementById("spotChord");
+    const spotScale = document.getElementById("spotScale");
+    const beatDots = [...document.querySelectorAll("#beatRow .b-dot")];
+    const pianoWrap = document.getElementById("pianoWrap");
+    const takeCounterPill = document.getElementById("takeCounterPill");
+    const coachScorePill = document.getElementById("coachScorePill");
+    const cParity = document.getElementById("cParity");
+    const cSixthDim = document.getElementById("cSixthDim");
+    const cGuides = document.getElementById("cGuides");
+    const cSpace = document.getElementById("cSpace");
+    const motifSummaryBox = document.getElementById("motifSummaryBox");
+    const coachTipsList = document.getElementById("coachTipsList");
+    const answerStratPill = document.getElementById("answerStratPill");
+    const answerBarsList = document.getElementById("answerBarsList");
+    const chordStrip = document.getElementById("chordStrip");
+    const bandStatusLbl = document.getElementById("bandStatusLbl");
+
+    for (const s of catalog.songs) {
+      const opt = document.createElement("option");
+      opt.value = s.slug;
+      opt.textContent = `${s.title} (${s.bars} bars · ${Math.round(s.default_bpm)} BPM)`;
+      songSel.appendChild(opt);
+    }
+
+    // -------------------------------------------------------------------------
+    // Real-Time AudioWorklet Rhodes Synth (with automatic WebAudio fallback)
+    // -------------------------------------------------------------------------
+    let audioCtx = null;
+    let rhodesNode = null;
+    let workletReady = false;
+    const fallbackOscs = new Map();
+
+    async function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+        if (audioCtx.audioWorklet) {
+          try {
+            await audioCtx.audioWorklet.addModule("./rhodes-worklet.js");
+            rhodesNode = new AudioWorkletNode(audioCtx, "rhodes-worklet-processor", {
+              numberOfInputs: 0,
+              numberOfOutputs: 1,
+              outputChannelCount: [2],
+            });
+            rhodesNode.connect(audioCtx.destination);
+            workletReady = true;
+            workletPill.textContent = "✓ AudioWorklet Rhodes Live";
+          } catch (e) {
+            workletPill.textContent = "WebAudio Rhodes Fallback";
+          }
+        }
+      }
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+    }
+
+    function synthNoteOn(midi, vel = 96) {
+      if (!audioCtx) return;
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "noteOn", midi, vel });
+        return;
+      }
+      const freq = 440 * Math.pow(2, (midi - 69) / 12);
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.05, (vel / 127) * 0.22), audioCtx.currentTime + 0.01);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start();
+      fallbackOscs.set(midi, { osc, g });
+    }
+
+    function synthNoteOff(midi) {
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "noteOff", midi });
+        return;
+      }
+      const entry = fallbackOscs.get(midi);
+      if (entry && audioCtx) {
+        entry.g.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
+        entry.osc.stop(audioCtx.currentTime + 0.22);
+        fallbackOscs.delete(midi);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Playable 3-Octave SVG Piano (C3 = 48 .. C6 = 84)
+    // -------------------------------------------------------------------------
+    const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
+    const keyEls = new Map();
+    const activeUserMidis = new Set();
+    const activeBarryMidis = new Set();
+
+    function buildPlayablePiano() {
+      const wW = 28, wH = 98, bW = 17, bH = 58;
+      let wx = 0;
+      const whites = [], blacks = [];
+      for (let m = 48; m <= 84; m++) {
+        const pc = m % 12;
+        if (!isBlack(pc)) {
+          whites.push(`<rect id="pk-${m}" data-m="${m}" data-b="0" x="${wx}" y="0" width="${wW - 1}" height="${wH}" rx="3" fill="#e6e2dc" stroke="#0c0b10" stroke-width="1" style="cursor:pointer"/>`);
+          wx += wW;
+        } else {
+          blacks.push(`<rect id="pk-${m}" data-m="${m}" data-b="1" x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="2.5" fill="#181622" stroke="#0c0b10" stroke-width="1" style="cursor:pointer"/>`);
+        }
+      }
+      pianoWrap.innerHTML = `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block; max-width:${wx}px; margin:0 auto">${whites.join("")}${blacks.join("")}</svg>`;
+      for (let m = 48; m <= 84; m++) {
+        const el = document.getElementById(`pk-${m}`);
+        keyEls.set(m, el);
+        el.onpointerdown = async () => { await ensureAudio(); handleUserNoteOn(m, 98); };
+        el.onpointerup = () => handleUserNoteOff(m);
+        el.onpointerleave = () => { if (activeUserMidis.has(m)) handleUserNoteOff(m); };
+      }
+    }
+
+    function repaintPiano() {
+      for (const [m, el] of keyEls.entries()) {
+        const black = el.dataset.b === "1";
+        if (activeUserMidis.has(m)) el.setAttribute("fill", "#34d399");
+        else if (activeBarryMidis.has(m)) el.setAttribute("fill", "#fb7185");
+        else el.setAttribute("fill", black ? "#181622" : "#e6e2dc");
+      }
+    }
+    buildPlayablePiano();
+
+    // -------------------------------------------------------------------------
+    // Live Recording & Trading-4s Engine
+    // -------------------------------------------------------------------------
+    const jamWorker = new Worker("./jam-worker.js", { type: "module" });
+    let wId = 0;
+    const wPending = new Map();
+    jamWorker.onmessage = (ev) => {
+      const { id, ok, data, error } = ev.data;
+      const p = wPending.get(id);
+      if (!p) return;
+      wPending.delete(id);
+      ok ? p.resolve(data) : p.reject(new Error(error));
+    };
+    function renderBackingAsync(spec) {
+      return new Promise((resolve, reject) => {
+        const id = ++wId;
+        wPending.set(id, { resolve, reject });
+        jamWorker.postMessage({ id, spec });
+      });
+    }
+
+    let playing = false;
+    let sessionGen = 0;
+    let backingQueue = [];
+    let activeAnswerSources = [];
+    let nextScheduleTime = 0;
+    let rafId = null;
+    let pumpInterval = null;
+    let workerBusy = false;
+    let chorusCounter = 0;
+    let seed = 101;
+    let currentPreview = null;
+
+    // Live user take capture inside the active 4-bar window
+    let activeWindowKey = "";
+    let currentTurnNotes = []; // { onset_beat, duration_beats, midi, velocity }
+    const openUserNotes = new Map(); // midi -> { onset_beat, velocity }
+    const triggeredAnswers = new Set(); // "chorusIndex:blockIdx"
+    let activeAnswerCues = []; // { absStartSec, absEndSec, midi }
+
+    function currentChorusAndBeat() {
+      if (!playing || !audioCtx) return null;
+      const now = audioCtx.currentTime;
+      const cur = backingQueue.find(e => now >= e.startTime - 0.05 && now < e.endTime);
+      if (!cur) return null;
+      const spb = 60.0 / (cur.data.bpm || 140);
+      const beat = Math.max(0, (now - cur.startTime) / spb);
+      return { cur, beat, spb, now };
+    }
+
+    function handleUserNoteOn(midi, vel) {
+      activeUserMidis.add(midi);
+      synthNoteOn(midi, vel);
+      repaintPiano();
+      const pos = currentChorusAndBeat();
+      if (!pos) return;
+      const blockIdx = Math.floor(pos.beat / 16);
+      if (blockIdx % 2 !== 0) return; // Only record during YOUR 4-bar turns (blocks 0, 2, 4, ...)
+      const localBeat = pos.beat - blockIdx * 16;
+      openUserNotes.set(midi, { onset_beat: localBeat, velocity: vel });
+    }
+
+    function handleUserNoteOff(midi) {
+      activeUserMidis.delete(midi);
+      synthNoteOff(midi);
+      repaintPiano();
+      const open = openUserNotes.get(midi);
+      if (!open) return;
+      openUserNotes.delete(midi);
+      const pos = currentChorusAndBeat();
+      const endLocal = pos ? (pos.beat - Math.floor(pos.beat / 16) * 16) : (open.onset_beat + 0.5);
+      const dur = Math.max(0.25, Math.min(4.0, endLocal - open.onset_beat));
+      currentTurnNotes.push({
+        onset_beat: open.onset_beat,
+        duration_beats: dur,
+        midi,
+        velocity: open.velocity,
+      });
+      takeCounterPill.textContent = `Recorded in this 4-bar turn: ${currentTurnNotes.length} notes`;
+    }
+
+    function renderCoachUI(resp) {
+      const a = resp.audit;
+      coachScorePill.textContent = a.note_count > 0 ? `Score: ★ ${Math.round(a.overall_score)}/100` : "Laid out (0 notes)";
+      cParity.textContent = a.note_count > 0 ? `${Math.round(a.downbeat_chord_tone_pct)}%` : "—";
+      cSixthDim.textContent = a.note_count > 0 ? `${Math.round(a.sixth_dim_fit_pct)}%` : "—";
+      cGuides.textContent = String(a.guide_tone_hits);
+      cSpace.textContent = `${Math.round(a.space_ratio * 100)}%`;
+      motifSummaryBox.textContent = a.motif_summary;
+      coachTipsList.innerHTML = a.coaching_tips.map(t => `<li>${t}</li>`).join("");
+      answerStratPill.textContent = resp.answerStrategy;
+      answerBarsList.innerHTML = resp.answerBarSummaries.map(s => `<div style="padding:5px 8px; border-radius:7px; background:var(--soft); border:1px solid var(--border); color:var(--text)">${s}</div>`).join("");
+    }
+
+    function pcmToBuf(pcm, sr) {
+      const frames = Math.floor(pcm.length / 2);
+      const buf = audioCtx.createBuffer(2, frames, sr);
+      const l = buf.getChannelData(0), r = buf.getChannelData(1);
+      for (let i = 0; i < frames; i++) { l[i] = pcm[i * 2]; r[i] = pcm[i * 2 + 1]; }
+      return buf;
+    }
+
+    function triggerBarryAnswer(cur, blockIdx, notesOverride = null) {
+      const key = `${cur.data.chorusIndex}:${blockIdx}`;
+      if (triggeredAnswers.has(key)) return;
+      triggeredAnswers.add(key);
+
+      // Flush any still-held user notes
+      const notes = notesOverride ? notesOverride : [...currentTurnNotes];
+      for (const [m, open] of openUserNotes.entries()) {
+        notes.push({ onset_beat: open.onset_beat, duration_beats: 0.75, midi: m, velocity: open.velocity });
+      }
+      openUserNotes.clear();
+      currentTurnNotes = [];
+      takeCounterPill.textContent = "Barry answering your motif now!";
+
+      const userStartBar = blockIdx * 4;
+      const resp = tradeFoursRespond(
+        cur.data.songSlug,
+        "",
+        notes,
+        userStartBar,
+        4,
+        cur.data.bpm,
+        cur.data.swingRatio || 0.62,
+        instSel.value,
+        (seed += 17)
+      );
+      renderCoachUI(resp);
+
+      // Schedule Barry's reactive 4-bar answer RIGHT ON BEAT 1 of the next 4-bar block!
+      const spb = 60.0 / cur.data.bpm;
+      const answerStartAudio = cur.startTime + (blockIdx + 1) * 16 * spb;
+      const src = audioCtx.createBufferSource();
+      src.buffer = pcmToBuf(resp.pcm, resp.sampleRate || 32000);
+      src.connect(audioCtx.destination);
+      const startAt = Math.max(audioCtx.currentTime + 0.01, answerStartAudio);
+      src.start(startAt);
+      activeAnswerSources.push(src);
+
+      activeAnswerCues = (resp.answerCues || []).map(c => ({
+        absStartSec: startAt + c.start_sec,
+        absEndSec: startAt + c.end_sec,
+        midi: c.midi,
+      }));
+    }
+
+    function renderChordRibbon(data) {
+      chordStrip.innerHTML = "";
+      (data.progressionBars || []).forEach((b, i) => {
+        const blockIdx = Math.floor(b.bar_index / 4);
+        const div = document.createElement("div");
+        div.className = `ch-cell ${blockIdx % 2 === 0 ? "you" : "barry"}`;
+        div.dataset.bar = String(b.bar_index);
+        div.innerHTML = `<strong>Bar ${b.bar_index + 1} · ${b.chord_symbol}</strong><div style="font-size:0.68rem; color:var(--muted)">${blockIdx % 2 === 0 ? "YOUR 4" : "BARRY 4"}</div>`;
+        chordStrip.appendChild(div);
+      });
+    }
+
+    function refreshPreview() {
+      setJamSoloStretch("inside");
+      setJamSoloTaste("storyteller");
+      setJamFrontline("single");
+      currentPreview = previewJamChorus(songSel.value, compSel.value, "comp", 1, seed, 0, Number(tempoSel.value));
+      renderChordRibbon(currentPreview);
+      if (currentPreview.progressionBars && currentPreview.progressionBars[0]) {
+        spotChord.textContent = currentPreview.progressionBars[0].chord_symbol;
+        spotScale.textContent = `6th-Dim Scale: ${currentPreview.progressionBars[0].scale_name}`;
+      }
+    }
+
+    async function pumpBacking(gen) {
+      if (!playing || gen !== sessionGen || workerBusy) return;
+      const now = audioCtx.currentTime;
+      const upcoming = backingQueue.filter(e => e.endTime > now);
+      if (upcoming.length >= 2) return;
+      workerBusy = true;
+      bandStatusLbl.textContent = "Synthesizing rhythm section in background worker…";
+      try {
+        chorusCounter += 1;
+        const data = await renderBackingAsync({
+          songSlug: songSel.value,
+          compStyle: compSel.value,
+          soloMode: "comp",
+          soloStretch: "inside",
+          soloTaste: "storyteller",
+          frontlineMode: "single",
+          soloInstrument: "piano",
+          chorusIndex: chorusCounter,
+          seed: seed + chorusCounter * 13,
+          transposeSemitones: 0,
+          tempoScale: Number(tempoSel.value),
+          swingOverride: 0,
+          patchMode: "auto",
+          drumsEnabled: true,
+          bassEnabled: true,
+          compEnabled: true,
+          soloEnabled: false,
+        });
+        if (!playing || gen !== sessionGen) { workerBusy = false; return; }
+        const src = audioCtx.createBufferSource();
+        src.buffer = pcmToBuf(data.pcm, data.sampleRate || 32000);
+        src.connect(audioCtx.destination);
+        const startTime = Math.max(nextScheduleTime, audioCtx.currentTime + 0.08);
+        src.start(startTime);
+        const endTime = startTime + data.musicalDurationSec;
+        nextScheduleTime = endTime;
+        backingQueue.push({ startTime, endTime, data, src });
+        if (backingQueue.length === 1) renderChordRibbon(data);
+        bandStatusLbl.textContent = `Live Rhythm Section · ${Math.round(data.bpm)} BPM · 0ms Gap`;
+      } finally {
+        workerBusy = false;
+      }
+      if (playing && gen === sessionGen && backingQueue.filter(e => e.endTime > audioCtx.currentTime).length < 2) {
+        pumpBacking(gen);
+      }
+    }
+
+    function visualTick() {
+      if (!playing || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      backingQueue = backingQueue.filter(e => now < e.endTime + 1.0);
+      const pos = currentChorusAndBeat();
+      if (pos) {
+        const { cur, beat } = pos;
+        const barIdx = Math.floor(beat / 4);
+        const beatInBar = Math.floor(beat) % 4;
+        const blockIdx = Math.floor(barIdx / 4);
+        const isYourTurn = blockIdx % 2 === 0;
+        const barIn4 = (barIdx % 4) + 1;
+
+        beatDots.forEach((d, i) => d.classList.toggle("on", i === beatInBar));
+        spotlight.classList.toggle("your-turn", isYourTurn);
+        spotlight.classList.toggle("barry-turn", !isYourTurn);
+
+        if (isYourTurn) {
+          const wKey = `${cur.data.chorusIndex}:${blockIdx}`;
+          if (wKey !== activeWindowKey) {
+            activeWindowKey = wKey;
+            currentTurnNotes = [];
+            takeCounterPill.textContent = "Recorded in this 4-bar turn: 0 notes";
+          }
+          spotTitle.textContent = `🟢 YOUR 4 BARS · Bar ${barIn4} of 4 — PLAY NOW!`;
+          spotSub.textContent = "Play on MIDI keyboard, mouse, or QWERTY (A–K) — Barry will quote & develop your exact motif next!";
+          // Trigger Barry's reactive WASM answer right before Beat 4 finishes (~0.45 beats ahead) for zero-gap Bar 5 entry!
+          if (beat - blockIdx * 16 >= 15.45) {
+            triggerBarryAnswer(cur, blockIdx);
+          }
+        } else {
+          spotTitle.textContent = `🔴 BARRY'S 4 BARS · Bar ${barIn4} of 4 — LISTENING`;
+          spotSub.textContent = "Barry is quoting & spinning out YOUR motif over the changes — get ready to jump back in!";
+        }
+
+        const bars = cur.data.progressionBars || [];
+        let activeBarObj = bars[0];
+        for (const b of bars) {
+          if (beat >= b.start_beat - 0.02) activeBarObj = b;
+        }
+        if (activeBarObj) {
+          spotChord.textContent = activeBarObj.chord_symbol;
+          spotScale.textContent = `6th-Dim Scale: ${activeBarObj.scale_name}`;
+        }
+        chordStrip.querySelectorAll(".ch-cell").forEach(el => {
+          el.classList.toggle("cur", Number(el.dataset.bar) === barIdx);
+        });
+      }
+
+      // Highlight Barry's live answering notes on the piano!
+      activeBarryMidis.clear();
+      for (const c of activeAnswerCues) {
+        if (now >= c.absStartSec && now <= c.absEndSec) activeBarryMidis.add(c.midi);
+      }
+      repaintPiano();
+      rafId = requestAnimationFrame(visualTick);
+    }
+
+    async function startPractice() {
+      await ensureAudio();
+      stopPractice();
+      sessionGen += 1;
+      playing = true;
+      chorusCounter = 0;
+      triggeredAnswers.clear();
+      nextScheduleTime = audioCtx.currentTime + 0.10;
+      startPracticeBtn.textContent = "■ Stop Practice";
+      startPracticeBtn.classList.add("playing");
+      pumpBacking(sessionGen);
+      pumpInterval = setInterval(() => pumpBacking(sessionGen), 400);
+      rafId = requestAnimationFrame(visualTick);
+    }
+
+    function stopPractice() {
+      playing = false;
+      sessionGen += 1;
+      workerBusy = false;
+      if (pumpInterval) clearInterval(pumpInterval);
+      if (rafId) cancelAnimationFrame(rafId);
+      for (const e of backingQueue) { try { e.src.stop(); } catch {} }
+      for (const s of activeAnswerSources) { try { s.stop(); } catch {} }
+      backingQueue = [];
+      activeAnswerSources = [];
+      activeAnswerCues = [];
+      activeBarryMidis.clear();
+      repaintPiano();
+      spotlight.classList.remove("your-turn", "barry-turn");
+      spotTitle.textContent = "Ready to Trade 4s with Barry Harris";
+      startPracticeBtn.textContent = "▶ Start Trading 4s";
+      startPracticeBtn.classList.remove("playing");
+    }
+
+    startPracticeBtn.onclick = () => (playing ? stopPractice() : startPractice());
+
+    // Instant 1-Click Demo Trade (simulates a musical 4-bar user solo & immediately plays Barry's reactive motif echo!)
+    demoTradeBtn.onclick = async () => {
+      await ensureAudio();
+      const simNotes = [
+        { onset_beat: 0.0, duration_beats: 1.0, midi: 63, velocity: 98 },
+        { onset_beat: 1.0, duration_beats: 0.5, midi: 67, velocity: 92 },
+        { onset_beat: 1.5, duration_beats: 1.0, midi: 70, velocity: 100 },
+        { onset_beat: 4.0, duration_beats: 1.0, midi: 69, velocity: 96 },
+        { onset_beat: 5.0, duration_beats: 0.5, midi: 68, velocity: 88 },
+        { onset_beat: 5.5, duration_beats: 0.5, midi: 67, velocity: 92 },
+        { onset_beat: 8.0, duration_beats: 2.0, midi: 62, velocity: 95 },
+        { onset_beat: 12.0, duration_beats: 2.0, midi: 67, velocity: 92 },
+      ];
+      const bpm = currentPreview ? currentPreview.bpm : 148;
+      const resp = tradeFoursRespond(songSel.value, "", simNotes, 0, 4, bpm, 0.62, instSel.value, (seed += 19));
+      renderCoachUI(resp);
+      takeCounterPill.textContent = `Simulated 4-bar call (${simNotes.length} notes) → Barry answered!`;
+      spotlight.classList.remove("your-turn");
+      spotlight.classList.add("barry-turn");
+      spotTitle.textContent = "🎷 BARRY'S REACTIVE ANSWER (Quoting Your Exact Motif!)";
+      spotSub.textContent = resp.answerStrategy;
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = pcmToBuf(resp.pcm, resp.sampleRate || 32000);
+      src.connect(audioCtx.destination);
+      const t0 = audioCtx.currentTime + 0.03;
+      src.start(t0);
+      activeAnswerSources.push(src);
+      activeAnswerCues = (resp.answerCues || []).map(c => ({ absStartSec: t0 + c.start_sec, absEndSec: t0 + c.end_sec, midi: c.midi }));
+      if (!playing) {
+        const endT = t0 + resp.durationSec + 0.5;
+        const anim = () => {
+          const now = audioCtx.currentTime;
+          activeBarryMidis.clear();
+          for (const c of activeAnswerCues) if (now >= c.absStartSec && now <= c.absEndSec) activeBarryMidis.add(c.midi);
+          repaintPiano();
+          if (now < endT) requestAnimationFrame(anim);
+        };
+        requestAnimationFrame(anim);
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // Web MIDI Input + QWERTY Keyboard Support
+    // -------------------------------------------------------------------------
+    let midiAccess = null;
+    function bindMidiInputs() {
+      if (!midiAccess) return;
+      const ins = [...midiAccess.inputs.values()];
+      midiInSel.innerHTML = "";
+      if (ins.length === 0) {
+        midiInSel.innerHTML = `<option value="">No MIDI Keyboards Found (QWERTY Active)</option>`;
+        midiInSel.disabled = true;
+        midiInStatus.textContent = "Web MIDI ready · Plug in any keyboard or use QWERTY A–K";
+        return;
+      }
+      midiInSel.disabled = false;
+      for (const inp of ins) {
+        const opt = document.createElement("option");
+        opt.value = inp.id;
+        opt.textContent = inp.name || inp.id;
+        midiInSel.appendChild(opt);
+        inp.onmidimessage = async (msg) => {
+          const [st, d1, d2] = msg.data;
+          const cmd = st & 0xf0;
+          await ensureAudio();
+          if (cmd === 0x90 && d2 > 0) handleUserNoteOn(d1, d2);
+          else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) handleUserNoteOff(d1);
+          else if (cmd === 0xb0 && d1 === 64 && rhodesNode) {
+            rhodesNode.port.postMessage({ type: "sustain", down: d2 >= 64 });
+          }
+        };
+      }
+      midiInStatus.textContent = `● Connected: ${ins.map(i => i.name).join(", ")}`;
+    }
+
+    connectMidiInBtn.onclick = async () => {
+      await ensureAudio();
+      if (!navigator.requestMIDIAccess) {
+        midiInStatus.textContent = "Web MIDI unavailable (use Chrome/Edge/Brave) — QWERTY active!";
+        return;
+      }
+      try {
+        midiAccess = await navigator.requestMIDIAccess();
+        midiAccess.onstatechange = bindMidiInputs;
+        bindMidiInputs();
+      } catch (e) {
+        midiInStatus.textContent = `MIDI Input denied: ${e}`;
+      }
+    };
+
+    const QWERTY = { a:60, w:61, s:62, e:63, d:64, f:65, t:66, g:67, y:68, h:69, u:70, j:71, k:72, o:73, l:74 };
+    const heldKeys = new Set();
+    window.addEventListener("keydown", async (e) => {
+      if (e.repeat || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target?.tagName)) return;
+      const m = QWERTY[e.key.toLowerCase()];
+      if (m != null) {
+        heldKeys.add(e.key.toLowerCase());
+        await ensureAudio();
+        handleUserNoteOn(m, 96);
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (heldKeys.has(k)) {
+        heldKeys.delete(k);
+        handleUserNoteOff(QWERTY[k]);
+      }
+    });
+
+    songSel.onchange = () => { if (playing) stopPractice(); refreshPreview(); };
+    compSel.onchange = () => { if (!playing) refreshPreview(); };
+    refreshPreview();
+  </script>
+</body>
+</html>

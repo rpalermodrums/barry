@@ -1499,3 +1499,32 @@ fn dual_lens_amadeus_vs_barry_cross_genre_and_score_proof() {
     assert!(score_rep.amadeus_report.nct_summary.is_some());
     assert!(score_rep.barry_melody_audit.is_some());
 }
+
+#[test]
+fn interactive_trading_fours_motif_echo_and_coach_proof() {
+    use barry_core::{lookup_standard, respond_to_player_fours, PlayerNote};
+
+    let std = lookup_standard("autumn-leaves").unwrap();
+    // Simulate a live user playing a 4-bar melodic phrase over Cm7 -> F7 -> Bbmaj7 -> Ebmaj7!
+    let user_take = vec![
+        PlayerNote { onset_beat: 0.0, duration_beats: 1.0, midi: 63, velocity: 96 }, // Eb4 (b3 of Cm7)
+        PlayerNote { onset_beat: 1.0, duration_beats: 0.5, midi: 67, velocity: 92 }, // G4 (5 of Cm7)
+        PlayerNote { onset_beat: 1.5, duration_beats: 1.0, midi: 70, velocity: 98 }, // Bb4 (b7 of Cm7)
+        PlayerNote { onset_beat: 4.0, duration_beats: 1.0, midi: 69, velocity: 96 }, // A4 (3 of F7)
+        PlayerNote { onset_beat: 5.0, duration_beats: 0.5, midi: 68, velocity: 88 }, // Ab4 (chromatic)
+        PlayerNote { onset_beat: 5.5, duration_beats: 0.5, midi: 67, velocity: 90 }, // G4
+        PlayerNote { onset_beat: 8.0, duration_beats: 2.0, midi: 62, velocity: 95 }, // D4 (3 of Bbmaj7)
+        PlayerNote { onset_beat: 12.0, duration_beats: 2.0, midi: 67, velocity: 92 }, // G4 (3 of Ebmaj7)
+    ];
+
+    let resp = respond_to_player_fours(&user_take, &std.progression, 0, 4, 7);
+    assert_eq!(resp.answer_start_bar, 4);
+    assert_eq!(resp.answer_bar_count, 4);
+    assert_eq!(resp.audit.note_count, user_take.len());
+    assert!(resp.audit.downbeat_chord_tone_pct >= 80.0, "user landed cleanly on guide tones!");
+    assert!(resp.audit.guide_tone_hits >= 4);
+    assert_eq!(resp.audit.extracted_motif_intervals.len(), 5);
+    assert!(resp.answer_notes.len() >= 8, "Barry reactive answer must generate a full 4-bar phrase");
+    assert_eq!(resp.answer_bar_summaries.len(), 4);
+    assert!(!resp.audit.coaching_tips.is_empty());
+}

@@ -21,11 +21,11 @@ use barry_core::{
     insert_diminished_bridges, lookup_solo_piece, lookup_standard, map_chord_to_scales,
     modal_rosetta_catalog, monk_voicing_corpus, move_under_melody, parse_custom_chart,
     pretty_chord_waterfall, put_minor_in_front_of_dominants, reharmonize_progression,
-    rhythm_before_notes_demo, sixth_dim_triads, sixth_dim_two_voice, AugmentedParent,
-    BebopScaleFamily, BipolarMove, ChromaticSkipStyle, CompingStyle, ContrarySplit,
-    DiminishedParent, FrontlineMode, JamChorus, JamRequest, MetricStart, MotionMode, RhythmLabMode,
-    SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle, SpreadKind, TasteProfile,
-    TwoVoiceMode,
+    respond_to_player_fours, rhythm_before_notes_demo, sixth_dim_triads, sixth_dim_two_voice,
+    AugmentedParent, BebopScaleFamily, BipolarMove, ChromaticSkipStyle, CompingStyle,
+    ContrarySplit, DiminishedParent, FrontlineMode, JamChorus, JamRequest, MetricStart,
+    MotionMode, PlayerNote, RhythmLabMode, SixthDimKind, SixthDimScale, SoloMode, SoloStretch,
+    SoloStyle, SpreadKind, TasteProfile, TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
 
@@ -4109,5 +4109,120 @@ pub fn compare_musicxml_dual_lens_js(
     set("durationSec", JsValue::from_f64(render_tl.total_duration().to_f64() * spb))?;
     set("noteCount", JsValue::from_f64(decoded.timeline.len() as f64))?;
     set("report", serde_wasm_bindgen::to_value(&report).map_err(to_js_err)?)?;
+    Ok(obj.into())
+}
+
+// ============================================================================
+// Interactive Trading-4s Practice Partner & Live Barry Coach API
+// ============================================================================
+
+/// Audit the player's live 4-bar MIDI/keyboard solo and render Barry's reactive 4-bar
+/// answering solo (quoting & developing the player's own motif!) ready for instant playback!
+#[wasm_bindgen(js_name = "tradeFoursRespond")]
+#[allow(clippy::too_many_arguments)]
+pub fn trade_fours_respond_js(
+    song_slug: &str,
+    custom_chart: &str,
+    player_notes_js: JsValue,
+    user_start_bar: u32,
+    trade_bars: u32,
+    bpm: f64,
+    swing_ratio: f64,
+    solo_instrument: &str,
+    seed: u32,
+) -> Result<JsValue, JsValue> {
+    let player_notes: Vec<PlayerNote> =
+        serde_wasm_bindgen::from_value(player_notes_js).map_err(to_js_err)?;
+
+    let progression = if song_slug == "__custom__" && !custom_chart.trim().is_empty() {
+        parse_custom_chart(custom_chart)
+            .map_err(to_js_err)?
+            .progression
+    } else {
+        lookup_standard(song_slug)
+            .or_else(|| builtin_standards().into_iter().next())
+            .ok_or_else(|| JsValue::from_str("no standard found"))?
+            .progression
+    };
+
+    let resp = respond_to_player_fours(
+        &player_notes,
+        &progression,
+        user_start_bar as usize,
+        (trade_bars as usize).clamp(2, 8),
+        seed as u64,
+    );
+
+    let eff_bpm = bpm.clamp(60.0, 240.0);
+    let eff_swing = swing_ratio.clamp(0.50, 0.70);
+    let spb = 60.0 / eff_bpm;
+
+    let solo_patch = match solo_instrument.trim().to_ascii_lowercase().as_str() {
+        "trumpet" | "muted-trumpet" => Some(SynthPatch::MutedTrumpet),
+        "guitar" => Some(SynthPatch::JazzGuitar),
+        "vibes" => Some(SynthPatch::Vibraphone),
+        "piano" => None,
+        _ => Some(SynthPatch::TenorSax),
+    };
+
+    let evs: Vec<TimedEvent<NoteEvent>> = resp
+        .answer_notes
+        .iter()
+        .map(|n| {
+            TimedEvent::new(
+                n.onset,
+                n.duration,
+                NoteEvent::new(n.pitch, n.velocity).with_voice(5),
+            )
+        })
+        .collect();
+    let tl = Timeline::from_events(evs);
+    let cfg = AuditionConfig {
+        bpm: eff_bpm,
+        swing_ratio: eff_swing,
+        strum_ms: 0.0,
+        melody_boost_db: 3.0,
+        sample_rate: 32_000,
+        patch: SynthPatch::WarmPiano,
+        solo_patch,
+        tail_seconds: 0.55,
+        swing_drums: false,
+        min_total_beats: Some((resp.answer_bar_count as f64) * 4.0),
+        room_ambience: true,
+        ..Default::default()
+    };
+    let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+
+    #[derive(serde::Serialize)]
+    struct AnsCue {
+        start_sec: f64,
+        end_sec: f64,
+        pitch: String,
+        midi: u8,
+    }
+    let answer_cues: Vec<AnsCue> = resp
+        .answer_notes
+        .iter()
+        .map(|n| AnsCue {
+            start_sec: swing_warp_beat(n.onset.to_f64(), eff_swing) * spb,
+            end_sec: swing_warp_beat((n.onset + n.duration).to_f64(), eff_swing) * spb,
+            pitch: n.pitch.to_string(),
+            midi: (n.pitch.semitones() as i32 + 12).clamp(21, 108) as u8,
+        })
+        .collect();
+
+    let obj = js_sys::Object::new();
+    let set = |k: &str, v: JsValue| -> Result<(), JsValue> {
+        js_sys::Reflect::set(&obj, &JsValue::from_str(k), &v).map(|_| ())
+    };
+    set("pcm", js_sys::Float32Array::from(buf.samples.as_slice()).into())?;
+    set("sampleRate", JsValue::from_f64(buf.sample_rate as f64))?;
+    set("durationSec", JsValue::from_f64((resp.answer_bar_count as f64 * 4.0) * spb))?;
+    set("audit", serde_wasm_bindgen::to_value(&resp.audit).map_err(to_js_err)?)?;
+    set("answerStartBar", JsValue::from_f64(resp.answer_start_bar as f64))?;
+    set("answerBarCount", JsValue::from_f64(resp.answer_bar_count as f64))?;
+    set("answerStrategy", JsValue::from_str(&resp.answer_strategy))?;
+    set("answerBarSummaries", serde_wasm_bindgen::to_value(&resp.answer_bar_summaries).map_err(to_js_err)?)?;
+    set("answerCues", serde_wasm_bindgen::to_value(&answer_cues).map_err(to_js_err)?)?;
     Ok(obj.into())
 }
