@@ -197,6 +197,26 @@
       font-size: 0.76rem; font-weight: 700;
       background: var(--violet-soft); border: 1px solid rgba(167, 139, 250, 0.45); color: #ddd6fe;
     }
+    .ext-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700;
+      background: var(--sky-soft); border: 1px solid rgba(96, 165, 250, 0.45); color: #bfdbfe;
+      transition: all 0.16s;
+    }
+    .ext-pill.hot {
+      background: var(--rose-soft); border-color: rgba(251, 113, 133, 0.62); color: #fecdd3;
+      box-shadow: 0 0 12px rgba(251, 113, 133, 0.25);
+    }
+    .stretch-pill {
+      padding: 6px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 999px;
+      background: var(--bg-soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .stretch-pill:hover { color: var(--text); border-color: var(--sky); }
+    .stretch-pill.active {
+      background: var(--sky-soft); border-color: var(--sky); color: #bfdbfe;
+      box-shadow: 0 0 12px rgba(96, 165, 250, 0.22);
+    }
     .beat-strip {
       display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
     }
@@ -451,7 +471,7 @@
       </button>
     </section>
 
-    <!-- One-Click Soloist Vibe Strip (Effortless Switching!) -->
+    <!-- One-Click Soloist Vibe Strip + Concept Extension Stretch Controls -->
     <section class="solo-pills" id="soloPillBar">
       <span class="sp-lbl">Soloist:</span>
       <button class="solo-pill active" data-solo-mode="lyrical">🎵 Lyrical Singing</button>
@@ -461,6 +481,15 @@
       <button class="solo-pill" data-solo-mode="trading">🔁 Trading 4s</button>
       <button class="solo-pill" data-solo-mode="sampler">🎛️ 8-Pad MPC Chop</button>
       <button class="solo-pill" data-solo-mode="comp">🔇 Comp Only</button>
+    </section>
+
+    <section class="solo-pills" id="stretchPillBar" style="margin-top:-6px">
+      <span class="sp-lbl">Concept Stretch:</span>
+      <button class="stretch-pill active" data-stretch="auto" title="Chorus 1 Inside -> Chorus 2 Develop -> Chorus 3+ Full Stretch!">📈 Auto-Build (Ch 1→3)</button>
+      <button class="stretch-pill" data-stretch="inside" title="Core Barry 6th-diminished guide-tone throughline & over-the-barline phrasing">🎯 Inside (Throughline)</button>
+      <button class="stretch-pill" data-stretch="develop" title="Motif rhythmic displacement, harmonic anticipation & Four Brothers chains">🔄 Develop &amp; Displace</button>
+      <button class="stretch-pill" data-stretch="stretch" title="Double-Time 16th flurries, 3-vs-4 Hemiola, Upper-Structure Triads & Chromatic Sideslipping!">🚀 Full Stretch (Double-Time &amp; Outside)</button>
+      <button id="pushStretchBtn" class="btn-sec rose-on" style="margin-left:auto; padding:6px 12px; font-size:0.78rem;">🔥 Stretch Solo Further!</button>
     </section>
 
     <section class="grid-main">
@@ -487,10 +516,12 @@
             <span class="device-pill" id="nowDevice">🎵 Ready · Barry Harris Soloist</span>
           </div>
           <div class="convo-strip">
-            <span class="period-pill" id="nowPeriodArc">📖 Period: A1 · Opening Statement</span>
+            <span class="period-pill" id="nowPeriodArc">📖 Period: A1 · Opening Throughline Statement</span>
+            <span class="ext-pill" id="nowExtTag">🧵 Guide-Tone Throughline</span>
             <span class="convo-pill" id="nowBandConvo">🎷 Interactive Trio · Ready to Converse</span>
           </div>
-          <div class="now-detail" id="nowDetail">Press ▶ Start Endless Jam to hear sample-locked rhythm section sync, 8-bar period solos &amp; interactive Barry 6th-diminished comping.</div>
+          <div style="font-size:0.76rem; color:var(--sky); margin:-4px 0 6px; font-weight:650;" id="nowChorusArc">Arc: Chorus 1 · Throughline Statement &amp; Over-the-Barline Phrasing</div>
+          <div class="now-detail" id="nowDetail">Press ▶ Start Endless Jam to hear baked-in guide-tone throughlines, over-the-barline phrasing, double-time stretches &amp; interactive comping.</div>
 
           <div class="up-next" id="upNextBox">
             <span><strong>Up Next (Queued):</strong> <span id="upNextText">Press ▶ Start Endless Jam to spin up the gapless engine</span></span>
@@ -552,7 +583,7 @@
           <div class="ctrl-label"><span>Song / Harmonic Form (10 Standards)</span></div>
           <select id="songSel"></select>
           <div class="chk-row">
-            <label><input type="checkbox" id="autoSongChk" checked /> Auto-rotate songs every 2 choruses</label>
+            <label><input type="checkbox" id="autoSongChk" checked /> Auto-rotate songs every 3 choruses (full Ch 1→3 arc!)</label>
           </div>
         </div>
 
@@ -638,6 +669,7 @@
       jamCatalog,
       previewJamChorus,
       renderSamplerPad,
+      setJamSoloStretch,
       setJamSwingOverride,
     } from "../pkg/barry_wasm.js";
 
@@ -680,8 +712,11 @@
     const nowBar = document.getElementById("nowBar");
     const nowDevice = document.getElementById("nowDevice");
     const nowPeriodArc = document.getElementById("nowPeriodArc");
+    const nowExtTag = document.getElementById("nowExtTag");
+    const nowChorusArc = document.getElementById("nowChorusArc");
     const nowBandConvo = document.getElementById("nowBandConvo");
     const nowDetail = document.getElementById("nowDetail");
+    const pushStretchBtn = document.getElementById("pushStretchBtn");
     const nowScale = document.getElementById("nowScale");
     const liveApplyChk = document.getElementById("liveApplyChk");
     const beatDots = [...document.querySelectorAll("#beatStrip .beat-dot")];
@@ -881,6 +916,7 @@
     const state = {
       station: "jazz-club",
       playing: false,
+      soloStretch: "auto",
       drums: true,
       bass: true,
       comp: true,
@@ -939,7 +975,7 @@
         state.chorusesOnSong += 1;
         state.seed = ((state.seed * 1664525 + 1013904223) >>> 0) % 100000;
 
-        if (autoSongChk.checked && state.chorusesOnSong > 2) {
+        if (autoSongChk.checked && state.chorusesOnSong > 3) {
           state.chorusesOnSong = 1;
           state.songIdx = (state.songIdx + 1) % stCfg.songs.length;
           songSel.value = stCfg.songs[state.songIdx];
@@ -963,6 +999,7 @@
         songSlug: songSel.value,
         compStyle: styleSel.value,
         soloMode: modeSel.value,
+        soloStretch: state.soloStretch,
         chorusIndex: Math.max(1, state.chorusCounter),
         seed: state.seed,
         transposeSemitones: Number(transposeRng.value),
@@ -978,6 +1015,7 @@
 
     function previewSpec(spec) {
       setJamSwingOverride(Number(spec.swingOverride || 0));
+      setJamSoloStretch(spec.soloStretch || "auto");
       return previewJamChorus(
         spec.songSlug,
         spec.compStyle,
@@ -1101,6 +1139,9 @@
       bGroove.textContent = `${data.grooveName} · ${Math.round(data.bpm)} BPM${swTag}`;
       nowSongTitle.textContent = data.songTitle;
       nowKey.textContent = `Key: ${data.keyLabel}`;
+      if (data.chorusArcLabel) {
+        nowChorusArc.textContent = `Arc: ${data.chorusArcLabel}`;
+      }
       renderChordGrid(data);
       renderPadsUi(data);
     }
@@ -1250,6 +1291,12 @@
             nowBar.textContent = `Bar ${cue.bar_index + 1} / ${cur.data.totalBars}${sec}`;
             nowDevice.textContent = cue.solo_device || cue.role_label;
             nowPeriodArc.textContent = `📖 ${cue.period_arc || (cue.section_label + " · Form")}`;
+            const extTxt = cue.extension_tag || "🧵 Guide-Tone Throughline";
+            nowExtTag.textContent = extTxt;
+            nowExtTag.classList.toggle(
+              "hot",
+              extTxt.includes("Double-Time") || extTxt.includes("Sideslip") || extTxt.includes("Hemiola") || extTxt.includes("Brothers") || extTxt.includes("Triad")
+            );
             const convoText = cue.comp_activity || "🎷 Interactive Trio Pocket";
             nowBandConvo.textContent = convoText;
             nowBandConvo.classList.toggle("answering", convoText.includes("Answering") || convoText.includes("Setup"));
@@ -1354,6 +1401,9 @@
       document.querySelectorAll(".solo-pill").forEach(el => {
         el.classList.toggle("active", el.dataset.soloMode === m);
       });
+      document.querySelectorAll(".stretch-pill").forEach(el => {
+        el.classList.toggle("active", el.dataset.stretch === state.soloStretch);
+      });
     }
 
     function applyControlChange(forceJump = false) {
@@ -1413,6 +1463,40 @@
         applyControlChange(true);
       };
     });
+
+    document.querySelectorAll(".stretch-pill").forEach(btn => {
+      btn.onclick = () => {
+        state.soloStretch = btn.dataset.stretch;
+        if (state.soloStretch === "develop") state.chorusCounter = Math.max(state.chorusCounter, 2);
+        if (state.soloStretch === "stretch") state.chorusCounter = Math.max(state.chorusCounter, 3);
+        if (modeSel.value === "comp") {
+          modeSel.value = "bebop";
+          state.solo = true;
+          refreshStemBtns();
+        }
+        applyControlChange(true);
+      };
+    });
+
+    pushStretchBtn.onclick = () => {
+      // Escalate one level further right now (Inside -> Develop -> Full Stretch -> Fresh Stretch Chorus!)
+      const order = ["inside", "develop", "stretch"];
+      if (state.soloStretch === "auto") {
+        state.soloStretch = "develop";
+        state.chorusCounter = Math.max(state.chorusCounter, 2);
+      } else {
+        const idx = order.indexOf(state.soloStretch);
+        state.soloStretch = order[Math.min(order.length - 1, idx + 1)];
+        state.chorusCounter = Math.max(state.chorusCounter + 1, 3);
+      }
+      state.seed = ((state.seed + 7919) >>> 0) % 100000;
+      if (modeSel.value === "comp" || modeSel.value === "sampler") {
+        modeSel.value = "bebop";
+        state.solo = true;
+        refreshStemBtns();
+      }
+      applyControlChange(true);
+    };
 
     togglePlayBtn.onclick = () => (state.playing ? stopRadio() : startRadio());
     skipNowBtn.onclick = () => {

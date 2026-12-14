@@ -690,6 +690,7 @@ fn continuous_jam_comping_soloing_and_sampler_proof() {
             song_slug: std.slug.clone(),
             comp_style: style,
             solo_mode: mode,
+            solo_stretch: barry_core::SoloStretch::AutoBuild,
             chorus_index: (idx as u32) + 1,
             seed: 42 + idx as u64,
             transpose_semitones: shift,
@@ -732,59 +733,98 @@ fn continuous_jam_comping_soloing_and_sampler_proof() {
 
 #[test]
 fn barry_master_soloist_contour_and_barline_resolution_proof() {
-    use barry_core::{improvise_barry_solo, SoloistStyle};
+    use barry_core::{improvise_barry_solo_extended, SoloStretch, SoloistStyle};
 
     for std in builtin_standards() {
         for style in [SoloistStyle::Lyrical, SoloistStyle::Bebop, SoloistStyle::BluesSoul] {
-            let chorus = improvise_barry_solo(&std.progression, std.start_solo_pitch, style, 77);
-            assert!(!chorus.notes.is_empty(), "empty solo on {} ({style:?})", std.slug);
-            assert!(!chorus.devices_used.is_empty());
+            for stretch in [SoloStretch::Inside, SoloStretch::Develop, SoloStretch::Stretch] {
+                let chorus = improvise_barry_solo_extended(
+                    &std.progression,
+                    std.start_solo_pitch,
+                    style,
+                    stretch,
+                    3,
+                    77,
+                );
+                assert!(!chorus.notes.is_empty(), "empty solo on {} ({style:?}/{stretch:?})", std.slug);
+                assert!(!chorus.devices_used.is_empty());
+                assert_eq!(
+                    chorus.throughline_pitches.len(),
+                    std.progression.len(),
+                    "baked-in guide-tone throughline must span every chord on {}",
+                    std.slug
+                );
+                assert!(
+                    chorus.over_barline_phrase_count >= 2,
+                    "over-the-barline phrasing must be baked into every solo on {} ({style:?}/{stretch:?}), got {}",
+                    std.slug,
+                    chorus.over_barline_phrase_count
+                );
 
-            // Verify genuine bidirectional melodic arches (both ascending & descending motion)
-            let mut asc = 0usize;
-            let mut desc = 0usize;
-            for w in chorus.notes.windows(2) {
-                let diff = w[1].pitch.semitones() as i32 - w[0].pitch.semitones() as i32;
-                if diff > 0 { asc += 1; }
-                if diff < 0 { desc += 1; }
-                // No broken octave-teleport artifacts (>12 semitones mid-line)
+                // Verify genuine bidirectional melodic arches (both ascending & descending motion)
+                let mut asc = 0usize;
+                let mut desc = 0usize;
+                for w in chorus.notes.windows(2) {
+                    let diff = w[1].pitch.semitones() as i32 - w[0].pitch.semitones() as i32;
+                    if diff > 0 { asc += 1; }
+                    if diff < 0 { desc += 1; }
+                    assert!(
+                        diff.abs() <= 14,
+                        "jagged leap of {diff} semitones on {} ({style:?}/{stretch:?})",
+                        std.slug
+                    );
+                }
                 assert!(
-                    diff.abs() <= 14,
-                    "jagged leap of {diff} semitones on {} ({style:?})",
+                    asc >= 3 && desc >= 3,
+                    "solo must form true ascending/descending arches on {} ({style:?}/{stretch:?}), got asc={asc} desc={desc}",
                     std.slug
                 );
-            }
-            assert!(
-                asc >= 3 && desc >= 3,
-                "solo must form true ascending/descending arches on {} ({style:?}), got asc={asc} desc={desc}",
-                std.slug
-            );
-            assert!(
-                chorus.barline_resolution_rate >= 0.70,
-                "barline guide-tone resolution must be >= 70% on {} ({style:?}), got {}",
-                std.slug,
-                chorus.barline_resolution_rate
-            );
-            // Verify real Period & Phrase construction (multi-bar speaking windows + real breathing rests!)
-            assert!(
-                chorus.phrase_windows.len() >= 2,
-                "solo must organize into multiple phrasing windows on {} ({style:?}), got {}",
-                std.slug,
-                chorus.phrase_windows.len()
-            );
-            if std.progression.total_duration().to_f64() >= 64.0 {
-                let breathing_gaps = chorus
-                    .phrase_windows
-                    .windows(2)
-                    .filter(|w| (w[1].start_beat - w[0].end_beat) >= 1.5)
-                    .count();
                 assert!(
-                    breathing_gaps >= 2,
-                    "full-form solo must include real >= 1.5-beat breathing rests on {} ({style:?}), got {breathing_gaps}",
-                    std.slug
+                    chorus.barline_resolution_rate >= 0.70,
+                    "barline guide-tone resolution must be >= 70% on {} ({style:?}/{stretch:?}), got {}",
+                    std.slug,
+                    chorus.barline_resolution_rate
                 );
+                assert!(
+                    chorus.phrase_windows.len() >= 2,
+                    "solo must organize into multiple phrasing windows on {} ({style:?}/{stretch:?}), got {}",
+                    std.slug,
+                    chorus.phrase_windows.len()
+                );
+                if std.progression.total_duration().to_f64() >= 64.0 {
+                    let breathing_gaps = chorus
+                        .phrase_windows
+                        .windows(2)
+                        .filter(|w| (w[1].start_beat - w[0].end_beat) >= 1.5)
+                        .count();
+                    assert!(
+                        breathing_gaps >= 2,
+                        "full-form solo must include real >= 1.5-beat breathing rests on {} ({style:?}/{stretch:?}), got {breathing_gaps}",
+                        std.slug
+                    );
+                }
+                if stretch == SoloStretch::Stretch && std.progression.total_duration().to_f64() >= 128.0 {
+                    assert!(
+                        chorus.double_time_note_count >= 4,
+                        "Stretch mode on full standard {} must include real double-time 16th flurries",
+                        std.slug
+                    );
+                }
             }
         }
+    }
+
+    // Verify AutoBuild progressive multi-chorus escalation (Ch 1 Inside -> Ch 2 Develop -> Ch 3 Stretch)
+    {
+        let al = barry_core::lookup_standard("autumn-leaves").unwrap();
+        let c1 = improvise_barry_solo_extended(&al.progression, al.start_solo_pitch, SoloistStyle::Bebop, SoloStretch::AutoBuild, 1, 9);
+        let c2 = improvise_barry_solo_extended(&al.progression, al.start_solo_pitch, SoloistStyle::Bebop, SoloStretch::AutoBuild, 2, 9);
+        let c3 = improvise_barry_solo_extended(&al.progression, al.start_solo_pitch, SoloistStyle::Bebop, SoloStretch::AutoBuild, 3, 9);
+        assert_eq!(c1.effective_stretch, SoloStretch::Inside);
+        assert_eq!(c2.effective_stretch, SoloStretch::Develop);
+        assert_eq!(c3.effective_stretch, SoloStretch::Stretch);
+        assert!(c3.double_time_note_count >= 4);
+        assert!(c3.extension_techniques.len() >= 3);
     }
 
     // Verify interactive comping listens to soloist breathing space & sets up 8-bar periods!

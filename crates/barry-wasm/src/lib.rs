@@ -18,7 +18,8 @@ use barry_core::{
     map_chord_to_scales, monk_voicing_corpus, move_under_melody, put_minor_in_front_of_dominants,
     reharmonize_progression, sixth_dim_triads, sixth_dim_two_voice, BebopScaleFamily, BipolarMove,
     ChromaticSkipStyle, CompingStyle, ContrarySplit, DiminishedParent, JamRequest, MetricStart,
-    MotionMode, SixthDimKind, SixthDimScale, SoloMode, SoloStyle, SpreadKind, TwoVoiceMode,
+    MotionMode, SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle, SpreadKind,
+    TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
 
@@ -2640,6 +2641,8 @@ fn resolve_groove(groove_name: &str) -> DrumGroove {
 
 thread_local! {
     static JAM_SWING_OVERRIDE: Cell<f64> = const { Cell::new(0.0) };
+    /// `0` = AutoBuild across choruses, `1` = Inside, `2` = Develop, `3` = Stretch
+    static JAM_SOLO_STRETCH: Cell<u8> = const { Cell::new(0) };
 }
 
 /// Optional swing pocket override for Jam/Radio rendering:
@@ -2653,9 +2656,106 @@ pub fn set_jam_swing_override_js(ratio: f64) {
     }
 }
 
+/// Select soloist concept-extension level for Jam/Radio rendering:
+/// `"auto"` (Auto-Build across choruses), `"inside"`, `"develop"`, or `"stretch"`.
+#[wasm_bindgen(js_name = "setJamSoloStretch")]
+pub fn set_jam_solo_stretch_js(mode: &str) {
+    let code = match SoloStretch::from_str_loose(mode) {
+        SoloStretch::AutoBuild => 0,
+        SoloStretch::Inside => 1,
+        SoloStretch::Develop => 2,
+        SoloStretch::Stretch => 3,
+    };
+    JAM_SOLO_STRETCH.with(|c| c.set(code));
+}
+
 fn current_jam_swing_override() -> Option<f64> {
     let v = JAM_SWING_OVERRIDE.with(|c| c.get());
     if v >= 0.50 { Some(v) } else { None }
+}
+
+fn current_jam_solo_stretch() -> SoloStretch {
+    match JAM_SOLO_STRETCH.with(|c| c.get()) {
+        1 => SoloStretch::Inside,
+        2 => SoloStretch::Develop,
+        3 => SoloStretch::Stretch,
+        _ => SoloStretch::AutoBuild,
+    }
+}
+
+/// Interactive Guided-Tour Concert: hear the EXACT same standard stretched across 3 progressive levels:
+/// `"inside"` (Core Barry Throughline) -> `"develop"` (Motif Displacement & 4 Brothers) -> `"stretch"` (Double-Time 16ths, 3-vs-4 Hemiola & Outside Sideslip)!
+#[wasm_bindgen(js_name = "storyConceptStretch")]
+pub fn story_concept_stretch_js(
+    slug: &str,
+    level: &str,
+    seed: u32,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let stretch = match SoloStretch::from_str_loose(level) {
+        SoloStretch::AutoBuild => SoloStretch::Stretch,
+        other => other,
+    };
+    let chorus_idx = match stretch {
+        SoloStretch::Inside => 1,
+        SoloStretch::Develop => 2,
+        _ => 3,
+    };
+    let req = JamRequest {
+        song_slug: slug.into(),
+        comp_style: CompingStyle::SwingSyncopated,
+        solo_mode: SoloMode::BebopSolo,
+        solo_stretch: stretch,
+        chorus_index: chorus_idx,
+        seed: seed as u64,
+        transpose_semitones: 0,
+        bpm_override: None,
+        swing_override: None,
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+    };
+    let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
+    let bpm = chorus.bpm;
+    let spb = 60.0 / bpm;
+
+    let evs: Vec<TimedEvent<NoteEvent>> = chorus
+        .notes
+        .iter()
+        .map(|n| {
+            TimedEvent::new(
+                n.onset,
+                n.duration,
+                NoteEvent::new(n.pitch, n.velocity).with_voice(n.voice_index),
+            )
+        })
+        .collect();
+
+    let cues: Vec<StoryCue> = chorus
+        .cues
+        .into_iter()
+        .map(|c| StoryCue {
+            start_sec: c.start_beat * spb,
+            end_sec: c.end_beat * spb,
+            title: format!(
+                "Bar {} ({}) · {} · {}",
+                c.bar_index + 1,
+                c.section_label,
+                c.chord_symbol,
+                c.solo_device
+            ),
+            caption: format!(
+                "{} | {} — {}",
+                c.extension_tag, c.comp_activity, c.solo_detail
+            ),
+            lh_pitches: c.lh_pitches,
+            rh_pitches: c.rh_pitches,
+            accent_pitches: c.solo_pitches,
+            badge: c.extension_tag,
+        })
+        .collect();
+
+    build_story_response_ex(evs, cues, bpm, chorus.swing_ratio, 10.0, piano, true, true)
 }
 
 #[derive(serde::Serialize)]
@@ -2668,6 +2768,7 @@ struct JamCueJs {
     section_label: String,
     period_arc: String,
     comp_activity: String,
+    extension_tag: String,
     chord_symbol: String,
     scale_name: String,
     role_label: String,
@@ -2711,6 +2812,7 @@ pub fn render_jam_chorus_js(
         song_slug: song_slug.into(),
         comp_style: style,
         solo_mode: mode,
+        solo_stretch: current_jam_solo_stretch(),
         chorus_index: chorus_index.max(1),
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
@@ -2781,6 +2883,7 @@ pub fn render_jam_chorus_js(
             section_label: c.section_label,
             period_arc: c.period_arc,
             comp_activity: c.comp_activity,
+            extension_tag: c.extension_tag,
             chord_symbol: c.chord_symbol,
             scale_name: c.scale_name,
             role_label: c.role_label,
@@ -2828,6 +2931,11 @@ pub fn render_jam_chorus_js(
     set("totalBeats", JsValue::from_f64(chorus.total_beats))?;
     set("totalBars", JsValue::from_f64(chorus.total_bars as f64))?;
     set("chorusIndex", JsValue::from_f64(chorus.chorus_index as f64))?;
+    set("chorusArcLabel", JsValue::from_str(&chorus.chorus_arc_label))?;
+    set(
+        "extensionTechniques",
+        serde_wasm_bindgen::to_value(&chorus.extension_techniques).map_err(to_js_err)?,
+    )?;
     set("seed", JsValue::from_f64(chorus.seed as f64))?;
     set("cues", serde_wasm_bindgen::to_value(&cues).map_err(to_js_err)?)?;
     set(
@@ -2860,6 +2968,7 @@ pub fn render_sampler_pad_js(
         song_slug: song_slug.into(),
         comp_style: style,
         solo_mode: SoloMode::SamplerChop,
+        solo_stretch: SoloStretch::AutoBuild,
         chorus_index: 1,
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
@@ -2963,6 +3072,7 @@ pub fn preview_jam_chorus_js(
         song_slug: song_slug.into(),
         comp_style: style,
         solo_mode: mode,
+        solo_stretch: current_jam_solo_stretch(),
         chorus_index: chorus_index.max(1),
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
@@ -3001,6 +3111,11 @@ pub fn preview_jam_chorus_js(
     set("totalBeats", JsValue::from_f64(chorus.total_beats))?;
     set("totalBars", JsValue::from_f64(chorus.total_bars as f64))?;
     set("chorusIndex", JsValue::from_f64(chorus.chorus_index as f64))?;
+    set("chorusArcLabel", JsValue::from_str(&chorus.chorus_arc_label))?;
+    set(
+        "extensionTechniques",
+        serde_wasm_bindgen::to_value(&chorus.extension_techniques).map_err(to_js_err)?,
+    )?;
     set("seed", JsValue::from_f64(chorus.seed as f64))?;
     set(
         "progressionBars",

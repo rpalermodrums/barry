@@ -732,8 +732,45 @@
         </div>
       </div>
       <p style="margin-top:20px; font-size:0.92rem; color:var(--muted); text-align:center">
-        Want the full technical workbench (guitar fretboards, bipolar morph matrix, 4 minors &amp; 8 triads wheel, LilyPond/MusicXML export)?
-        <a href="/barry/packages/barry-ts/demo/" style="color:var(--gold); font-weight:700">Launch the Full Pro Studio →</a>
+        Scroll one last step to hear how a master soloist <strong>extends</strong> Barry's rules far beyond the textbook!
+      </p>
+    </article>
+
+    <!-- =================================================================== -->
+    <!-- CHAPTER 11: BEYOND THE RULES — EXTENDING THE CONCEPT LIKE A MASTER! -->
+    <!-- =================================================================== -->
+    <article class="chapter" id="ch11">
+      <div class="chap-num">Chapter 11 · Beyond the Textbook</div>
+      <h2>How a Master Soloist Extends the Concept (Throughlines, Over-the-Barline &amp; Stretch)</h2>
+      <p>
+        Knowing the 6th-diminished scale and guide tones is only the <em>starting line</em>. Great jazz soloists bake in two invisible threads—a continuous <strong>Guide-Tone Throughline</strong> (3rds &amp; 7ths flowing smoothly across the whole 32-bar form) and <strong>Over-the-Barline Phrasing</strong> (sentences that cross barlines and 8-bar section seams)—and then <strong>stretch the concept further</strong> with motif displacement, Four Brothers chains, double-time 16th flurries, 3-vs-4 hemiola, upper-structure triad pairs, and chromatic sideslipping!
+      </p>
+      <div class="interactive-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <label style="font-size:0.84rem; color:var(--muted); display:inline-flex; align-items:center; gap:8px;">
+            <span>Standard Form:</span>
+            <select id="stretchSongSel" style="padding:6px 10px; border-radius:8px; background:#1c1927; color:var(--text); border:1px solid #393352;">
+              <option value="autumn-leaves">Autumn Leaves (Full 32-Bar AABC)</option>
+              <option value="rhythm-changes">I Got Rhythm Changes (Full 32-Bar AABA)</option>
+              <option value="jazz-blues">12-Bar Jazz Blues (Full 12 Bars)</option>
+              <option value="so-what-modal">So What Modal (Full 32-Bar AABA)</option>
+            </select>
+          </label>
+          <button id="stretchSeedBtn" class="mini-btn">🎲 Fresh Solo Idea</button>
+        </div>
+        <div class="play-row" style="flex-wrap:wrap;">
+          <button id="playStretch1" class="play-btn">▶ Level 1 · Core Throughline &amp; Over-the-Barline</button>
+          <button id="playStretch2" class="play-btn">▶ Level 2 · Displaced Motifs, Anticipation &amp; 4 Brothers</button>
+          <button id="playStretch3" class="play-btn">▶ Level 3 · Full Stretch (Double-Time, Hemiola &amp; Sideslip!)</button>
+        </div>
+        <div id="stretchNote" style="margin-top:10px; font-size:0.85rem; color:#bfdbfe; background:rgba(96,165,250,0.09); border:1px solid rgba(96,165,250,0.3); border-radius:9px; padding:10px 12px;">
+          Listen to Level 1 → Level 2 → Level 3 back-to-back on the <strong>exact same chord changes</strong>. Notice how the guide-tone throughline &amp; over-the-barline phrasing stay rock solid while the soloist stretches rhythm, harmony, and double-time energy—and the comping pianist answers in every breathing rest!
+        </div>
+      </div>
+      <p style="margin-top:20px; font-size:0.92rem; color:var(--muted); text-align:center">
+        Ready for endless multi-chorus development that automatically climbs from Level 1 → Level 2 → Level 3 across all 10 standards?
+        <a href="./radio.html" style="color:var(--gold); font-weight:700">Launch Endless Radio &amp; Sampler →</a> ·
+        <a href="./index.html" style="color:var(--sky); font-weight:700">Open Pro Studio →</a>
       </p>
     </article>
   </main>
@@ -784,6 +821,7 @@
       storyChapter2Breathing,
       storyChapter3MonkZoom,
       storyChapter4SwingParity,
+      storyConceptStretch,
       storyFullBluesConcert,
       storyMonkDial,
       storyPhrasedBebop,
@@ -1210,6 +1248,9 @@
       const p = usePiano();
       switch (id) {
         case "ch1": return storyChapter1Genesis(p);
+        case "stretch-inside": return storyConceptStretch(stretchSongSel.value, "inside", stretchSeed, p);
+        case "stretch-develop": return storyConceptStretch(stretchSongSel.value, "develop", stretchSeed, p);
+        case "stretch-stretch": return storyConceptStretch(stretchSongSel.value, "stretch", stretchSeed, p);
         case "ch2-flat": return storyChapter2Breathing("flat", p);
         case "ch2-breathing": return storyChapter2Breathing("breathing", p);
         case "ch2-frozen": return storyChapter2Breathing("frozen", p);
@@ -1380,6 +1421,37 @@
         renderUserPiano(true);
       }
     });
+
+    // -------------------------------------------------------------------------
+    // Chapter 11: Interactive Concept-Extension Lab (Level 1 -> Level 2 -> Level 3)
+    // -------------------------------------------------------------------------
+    let stretchSeed = 42;
+    const stretchSongSel = document.getElementById("stretchSongSel");
+    const stretchSeedBtn = document.getElementById("stretchSeedBtn");
+    const stretchNote = document.getElementById("stretchNote");
+    const stretchExplain = {
+      inside: "Level 1 (Core Throughline): Smooth 3rd–7th guide-tone spine weaving across barlines with clean Barry 6th-diminished phrasing and real breathing rests.",
+      develop: "Level 2 (Develop & Displace): Displaces the opening motif by +1.5 beats across the barline, anticipates upcoming chords early, and arpeggiates Barry's Four Brothers!",
+      stretch: "Level 3 (Full Concept Stretch): Unleashes silky 16th-note Double-Time flurries, 3-against-4 Hemiola cross-barline accents, Upper-Structure Triad Pairs & Chromatic Sideslipping (+1st Outside → Inside)!",
+    };
+    const bindStretchBtn = (id, level) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.onclick = () => {
+        stretchNote.textContent = stretchExplain[level];
+        const res = storyConceptStretch(stretchSongSel.value, level, stretchSeed, usePiano());
+        playStory(res, btn, `stretch-${level}`);
+      };
+    };
+    bindStretchBtn("playStretch1", "inside");
+    bindStretchBtn("playStretch2", "develop");
+    bindStretchBtn("playStretch3", "stretch");
+    if (stretchSeedBtn) {
+      stretchSeedBtn.onclick = () => {
+        stretchSeed = (stretchSeed + 7919) % 99991;
+        stretchNote.textContent = `Fresh improvisation seed (#${stretchSeed}) ready — press Level 1, 2, or 3 to hear a brand-new solo arc!`;
+      };
+    }
 
     // Optional live Web MIDI Controller support!
     midiConnectBtn.onclick = async () => {

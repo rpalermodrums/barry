@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::BarryError;
 use crate::sixth_dim::{map_chord_to_scales, SixthDimScale, SpreadKind};
-use crate::soloist::{improvise_barry_solo, PhraseWindow, SoloistStyle};
+use crate::soloist::{improvise_barry_solo_extended, PhraseWindow, SoloStretch, SoloistStyle};
 use crate::standards::{builtin_standards, lookup_standard, JazzStandard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -112,6 +112,7 @@ pub struct JamRequest {
     pub song_slug: String,
     pub comp_style: CompingStyle,
     pub solo_mode: SoloMode,
+    pub solo_stretch: SoloStretch,
     pub chorus_index: u32,
     pub seed: u64,
     pub transpose_semitones: i8,
@@ -128,6 +129,7 @@ impl Default for JamRequest {
             song_slug: "autumn-leaves".into(),
             comp_style: CompingStyle::SwingSyncopated,
             solo_mode: SoloMode::BebopSolo,
+            solo_stretch: SoloStretch::AutoBuild,
             chorus_index: 1,
             seed: 1,
             transpose_semitones: 0,
@@ -158,6 +160,7 @@ pub struct JamCue {
     pub section_label: String,
     pub period_arc: String,
     pub comp_activity: String,
+    pub extension_tag: String,
     pub chord_symbol: String,
     pub scale_name: String,
     pub role_label: String,
@@ -197,6 +200,8 @@ pub struct JamChorus {
     pub comp_style: CompingStyle,
     pub solo_mode: SoloMode,
     pub chorus_index: u32,
+    pub chorus_arc_label: String,
+    pub extension_techniques: Vec<String>,
     pub seed: u64,
     pub bpm: f64,
     pub swing_ratio: f64,
@@ -1248,6 +1253,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                     "MPC Chop B · Flip & Turnaround".into()
                 },
                 comp_activity: "🎛️ Dusty Rhodes MPC Chop · Boom-Bap Lock".into(),
+                extension_tag: "🎛️ 8-Pad Crate-Dig Chop Flip".into(),
                 chord_symbol: if tape_shift != 0 {
                     format!("{} (+{}st Flip)", pad.chord_symbol, tape_shift)
                 } else {
@@ -1276,6 +1282,8 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             comp_style: req.comp_style,
             solo_mode: req.solo_mode,
             chorus_index: req.chorus_index,
+            chorus_arc_label: "MPC Crate-Dig Flip · 8-Pad Sequence".into(),
+            extension_techniques: vec!["🎛️ 8-Pad 6th-Dim MPC Chop Flip".into()],
             seed: req.seed,
             bpm: req.bpm_override.unwrap_or(bpm.clamp(84.0, 96.0)),
             swing_ratio: req.swing_override.map(|s| s.clamp(0.50, 0.72)).unwrap_or(0.60),
@@ -1297,18 +1305,28 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         all_notes.extend(build_bassline(&progression, req.comp_style, &mut rng));
     }
 
-    // 5. Generate Singing Head Melody OR Barry Harris Period & Phrase Soloist FIRST
+    // 5. Generate Singing Head Melody OR Barry Harris Throughline & Concept-Extension Soloist FIRST
     //    so the comping pianist receives exact `phrase_windows` and listens/answers in real time!
     let solo_seed = req.seed.wrapping_add(req.chorus_index as u64 * 37 + 11);
-    // (beat, pitch, device, detail, period_role)
-    let mut solo_notes_for_cues: Vec<(f64, Pitch, String, String, String)> = Vec::new();
+    // (beat, pitch, device, detail, period_role, extension_tag)
+    let mut solo_notes_for_cues: Vec<(f64, Pitch, String, String, String, String)> = Vec::new();
     let mut phrase_windows: Vec<PhraseWindow> = Vec::new();
     let mut played_head = false;
+    let (_, default_arc_lbl) = req.solo_stretch.resolve_for_chorus(req.chorus_index);
+    let mut chorus_arc_label = if req.solo_mode == SoloMode::CompOnly {
+        "Practice Band · Interactive 6th-Diminished Rhythm Section".into()
+    } else {
+        default_arc_lbl
+    };
+    let mut extension_techniques: Vec<String> = Vec::new();
 
     if has_solo {
-        if req.chorus_index == 1 && req.solo_mode == SoloMode::LyricalSolo {
+        let allow_head = matches!(req.solo_stretch, SoloStretch::AutoBuild | SoloStretch::Inside);
+        if allow_head && req.chorus_index == 1 && req.solo_mode == SoloMode::LyricalSolo {
             if let Some(ref mel_tl) = std.melody {
                 played_head = true;
+                chorus_arc_label = "Chorus 1 · Head Melody Statement (Builds Into Extended Solo on Ch 2–3!)".into();
+                extension_techniques.push("🎵 Theme Melody · Head Statement".into());
                 let mut cur_win: Option<(f64, f64, String)> = None;
                 for (mi, ev) in mel_tl.events().iter().enumerate() {
                     let p = transpose_pitch_clean(ev.value, req.transpose_semitones);
@@ -1349,6 +1367,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                         "🎵 Theme Melody · Head Statement".into(),
                         "Playing the full-form singing melody over interactive voice-led 6th-diminished comping.".into(),
                         p_role,
+                        "🧵 Theme Statement".into(),
                     ));
                     all_notes.push(JamNote {
                         onset: ev.onset,
@@ -1374,7 +1393,16 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 SoloMode::BluesSolo => SoloistStyle::BluesSoul,
                 _ => SoloistStyle::Bebop,
             };
-            let solo = improvise_barry_solo(&progression, start_pitch, soloist_style, solo_seed);
+            let solo = improvise_barry_solo_extended(
+                &progression,
+                start_pitch,
+                soloist_style,
+                req.solo_stretch,
+                req.chorus_index,
+                solo_seed,
+            );
+            chorus_arc_label = solo.chorus_arc_label;
+            extension_techniques = solo.extension_techniques;
             match req.solo_mode {
                 SoloMode::LockedHands => {
                     phrase_windows = solo.phrase_windows;
@@ -1394,6 +1422,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                             format!("🎹 Locked-Hands · {}", n.device),
                             n.detail.clone(),
                             n.period_role.clone(),
+                            n.extension_tag.clone(),
                         ));
                         for (vi, &p) in ps.iter().enumerate() {
                             all_notes.push(JamNote {
@@ -1423,6 +1452,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                                 n.device.clone(),
                                 n.detail.clone(),
                                 n.period_role.clone(),
+                                n.extension_tag.clone(),
                             ));
                             all_notes.push(JamNote {
                                 onset: n.onset,
@@ -1444,6 +1474,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                             n.device.clone(),
                             n.detail.clone(),
                             n.period_role.clone(),
+                            n.extension_tag.clone(),
                         ));
                         all_notes.push(JamNote {
                             onset: n.onset,
@@ -1486,7 +1517,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         }
     }
 
-    // 7. Synchronized bar cues (Period Narrative Arc + Band Conversation + Soloist Device!)
+    // 7. Synchronized bar cues (Period Narrative Arc + Band Conversation + Extension Tag!)
     let mut cues: Vec<JamCue> = Vec::new();
     for (idx, ev) in progression.events().iter().enumerate() {
         let start_b = ev.onset.to_f64();
@@ -1494,19 +1525,19 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         let bar_idx = (start_b / 4.0).floor() as usize;
         let sc = primary_scale(&ev.value);
         let (lh, rh, comp_act) = &span_voicings[idx];
-        let bar_solos: Vec<&(f64, Pitch, String, String, String)> = solo_notes_for_cues
+        let bar_solos: Vec<&(f64, Pitch, String, String, String, String)> = solo_notes_for_cues
             .iter()
-            .filter(|(t, _, _, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
+            .filter(|(t, _, _, _, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
             .collect();
         let solo_p: Vec<String> = bar_solos
             .iter()
-            .map(|(_, p, _, _, _)| p.to_string())
+            .map(|(_, p, _, _, _, _)| p.to_string())
             .take(5)
             .collect();
         let sec_lbl = section_label_for(&std.slug, bar_idx, total_bars);
         let period_arc = bar_solos
             .first()
-            .map(|(_, _, _, _, pr)| pr.clone())
+            .map(|(_, _, _, _, pr, _)| pr.clone())
             .or_else(|| {
                 phrase_windows
                     .iter()
@@ -1514,9 +1545,19 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                     .map(|w| w.period_role.clone())
             })
             .unwrap_or_else(|| format!("{sec_lbl} · Rhythm Section Groove"));
+        let ext_tag = bar_solos
+            .first()
+            .map(|(_, _, _, _, _, et)| et.clone())
+            .unwrap_or_else(|| {
+                if req.solo_mode == SoloMode::CompOnly {
+                    "🎹 Drop-2 6th-Dim Comping".into()
+                } else {
+                    "🌬️ Breathing Space · Comp Fill".into()
+                }
+            });
         let (solo_dev, solo_det) = bar_solos
             .first()
-            .map(|(_, _, d, det, _)| (d.clone(), det.clone()))
+            .map(|(_, _, d, det, _, _)| (d.clone(), det.clone()))
             .unwrap_or_else(|| {
                 if req.solo_mode == SoloMode::CompOnly {
                     (
@@ -1558,6 +1599,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             section_label: sec_lbl,
             period_arc,
             comp_activity: comp_act.clone(),
+            extension_tag: ext_tag,
             chord_symbol: ev.value.format(SymbolStyle::Ascii),
             scale_name: format!("{} {}", sc.tonic, sc.kind.name()),
             role_label: role.into(),
@@ -1579,6 +1621,8 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         comp_style: req.comp_style,
         solo_mode: req.solo_mode,
         chorus_index: req.chorus_index,
+        chorus_arc_label,
+        extension_techniques,
         seed: req.seed,
         bpm,
         swing_ratio,
