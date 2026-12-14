@@ -638,7 +638,18 @@
         </div>
 
         <div class="ctrl-group">
-          <div class="ctrl-label"><span>Keyboard Instrument</span></div>
+          <div class="ctrl-label"><span>Front-Line Soloist (Quartet vs. Trio)</span></div>
+          <select id="soloInstSel">
+            <option value="auto" selected>Auto Quartet (Sax · Archtop Guitar · Vibes)</option>
+            <option value="sax">🎷 Warm Tenor Saxophone Quartet</option>
+            <option value="guitar">🎸 Hollow-Body Archtop Guitar Quartet</option>
+            <option value="vibes">✨ Felt-Mallet Vibraphone Quartet</option>
+            <option value="piano">🎹 Classic Piano Trio (Piano Solo + Comp)</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Comping Keyboard Instrument</span></div>
           <select id="patchSel">
             <option value="auto" selected>Auto-Match Style (Piano for Swing · Rhodes for Bossa/Boom-Bap)</option>
             <option value="piano">Concert Grand Piano</option>
@@ -670,6 +681,7 @@
       jamCatalog,
       previewJamChorus,
       renderSamplerPad,
+      setJamSoloInstrument,
       setJamSoloStretch,
       setJamSwingOverride,
     } from "../pkg/barry_wasm.js";
@@ -689,6 +701,7 @@
     const styleSel = document.getElementById("styleSel");
     const modeSel = document.getElementById("modeSel");
     const swingSel = document.getElementById("swingSel");
+    const soloInstSel = document.getElementById("soloInstSel");
     const patchSel = document.getElementById("patchSel");
     const autoSongChk = document.getElementById("autoSongChk");
     const autoStyleChk = document.getElementById("autoStyleChk");
@@ -1002,6 +1015,7 @@
         compStyle: styleSel.value,
         soloMode: modeSel.value,
         soloStretch: state.soloStretch,
+        soloInstrument: soloInstSel.value,
         chorusIndex: Math.max(1, state.chorusCounter),
         seed: state.seed,
         transposeSemitones: Number(transposeRng.value),
@@ -1018,6 +1032,7 @@
     function previewSpec(spec) {
       setJamSwingOverride(Number(spec.swingOverride || 0));
       setJamSoloStretch(spec.soloStretch || "auto");
+      setJamSoloInstrument(spec.soloInstrument || "auto");
       return previewJamChorus(
         spec.songSlug,
         spec.compStyle,
@@ -1135,7 +1150,9 @@
       state.currentDisplay = data;
       bChorus.textContent = `Chorus #${data.chorusIndex}`;
       bStyle.textContent = data.compStyleLabel;
-      bMode.textContent = data.soloModeLabel;
+      bMode.textContent = data.soloInstrumentLabel
+        ? `${data.soloInstrumentLabel} · ${data.soloModeLabel}`
+        : data.soloModeLabel;
       const swPct = data.swingRatio ? Math.round(data.swingRatio * 100) : 0;
       const swTag = swPct >= 52 ? ` · ${swPct}% swing` : (swPct > 0 ? " · straight" : "");
       bGroove.textContent = `${data.grooveName} · ${Math.round(data.bpm)} BPM${swTag}`;
@@ -1530,8 +1547,8 @@
     stemCompBtn.onclick = () => { state.comp = !state.comp; refreshStemBtns(); applyControlChange(false); };
     stemSoloBtn.onclick = () => { state.solo = !state.solo; refreshStemBtns(); applyControlChange(false); };
 
-    // Live apply or instant preview whenever Song, Comping Style, Solo Mode, Swing Feel, or Patch changes!
-    for (const sel of [songSel, styleSel, modeSel, swingSel, patchSel]) {
+    // Live apply or instant preview whenever Song, Comping Style, Solo Mode, Swing Feel, Front-Line, or Patch changes!
+    for (const sel of [songSel, styleSel, modeSel, swingSel, soloInstSel, patchSel]) {
       sel.onchange = () => {
         if (sel === songSel) state.chorusCounter = 0;
         applyControlChange(false);

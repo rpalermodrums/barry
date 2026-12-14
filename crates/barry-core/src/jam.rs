@@ -873,6 +873,7 @@ fn soloist_speaking_fraction(windows: &[PhraseWindow], start_b: f64, end_b: f64)
 #[allow(clippy::too_many_arguments)]
 fn build_comping_for_span(
     span: &TimedEvent<Chord>,
+    next_span: Option<&TimedEvent<Chord>>,
     scale: SixthDimScale,
     style: CompingStyle,
     base_step: i32,
@@ -880,8 +881,9 @@ fn build_comping_for_span(
     bar_idx: usize,
     total_bars: usize,
     has_solo: bool,
+    anticipated_from_prev: bool,
     phrase_windows: &[PhraseWindow],
-) -> (Vec<JamNote>, Vec<Pitch>, Vec<Pitch>, String) {
+) -> (Vec<JamNote>, Vec<Pitch>, Vec<Pitch>, String, bool) {
     let mut notes = Vec::new();
     let span_beats = span.duration.to_f64().round() as i64;
     let span_start_b = span.onset.to_f64();
@@ -916,11 +918,12 @@ fn build_comping_for_span(
         (82, 70)
     };
 
-    // (onset_offset_eighths, dur_eighths, step_delta, velocity, chromatic_slide)
-    let mut hits: Vec<(i64, i64, i32, u8, bool)> = Vec::new();
-    let pattern_pick = (lcg_next(rng) % 4) as usize;
+    // (onset_offset_eighths, dur_quarters_x4 [in 1/4-beat units!], step_delta, velocity, chromatic_slide, use_next_chord)
+    let mut hits: Vec<(i64, i64, i32, u8, bool, bool)> = Vec::new();
+    let pattern_pick = (lcg_next(rng) % 5) as usize;
     let mut did_fill = false;
     let mut did_setup = false;
+    let mut did_anticipate_next = false;
 
     let mut b = 0_i64;
     while b < span_beats {
@@ -935,7 +938,9 @@ fn build_comping_for_span(
         };
         let bar_is_breath = has_solo && bar_cov < 0.32;
         let bar_is_active = has_solo && bar_cov >= 0.45;
-        let is_last_bar_of_period = is_period_setup && (b + rem.min(4) >= span_beats);
+        let is_last_bar_of_span = b + rem.min(4) >= span_beats;
+        let is_last_bar_of_period = is_period_setup && is_last_bar_of_span;
+        let skip_beat1 = b == 0 && anticipated_from_prev;
 
         if rem >= 4 {
             // On multi-bar static chords (2+ bars), gently breathe across Barry's 6th-diminished inversions!
@@ -949,102 +954,150 @@ fn build_comping_for_span(
                 )
             {
                 // Interactive Barry 6th-Diminished Movement Fill inside the soloist's breathing rest!
-                // Steps smoothly I6 (0) -> passing dim (+1) -> inverted I6 (+2) to converse with the soloist.
+                // Mix crisp staccato stab -> passing dim -> warm ringing I6 answer!
                 did_fill = true;
-                hits.push((off + 1, 2, bar_shift, v_lo, false));
-                hits.push((off + 3, 2, bar_shift + 1, v_hi, false));
-                hits.push((off + 5, 3, bar_shift + 2, v_hi.saturating_sub(2), false));
+                if !skip_beat1 {
+                    hits.push((off + 1, 3, bar_shift, v_lo, false, false));
+                }
+                hits.push((off + 3, 2, bar_shift + 1, v_hi, false, false));
+                hits.push((off + 5, 6, bar_shift + 2, v_hi.saturating_sub(2), false, false));
             } else {
                 match style {
                     CompingStyle::SwingSyncopated => {
-                        if bar_is_active {
-                            // Ultra-clean sparse pocket under active soloist: Charleston or single cushion!
-                            match (pattern_pick + (b as usize / 4)) % 3 {
+                        let pick = (pattern_pick + (b as usize / 4) + bar_idx) % 5;
+                        if bar_is_active && pick == 4 && !is_last_bar_of_period && !skip_beat1 {
+                            // Real jazz trio space: lay out completely for 1 bar while Bass + Drums + Soloist soar!
+                        } else if skip_beat1 {
+                            // Chord already entered on previous bar's "and of 4" — just a light crisp stab on "and of 2"!
+                            if pick % 2 == 0 {
+                                hits.push((off + 3, 2, bar_shift + 1, v_lo, false, false));
+                            }
+                        } else if bar_is_active {
+                            // Authentic Wynton Kelly / Red Garland syncopated comping:
+                            // Mixes crisp staccato stabs (dur_16=2) with warm cushions (dur_16=8..10)!
+                            match pick {
+                                // Classic Charleston: warm Beat 1 + short crisp "and of 2" stab!
                                 0 => {
-                                    hits.push((off + 0, 3, bar_shift, v_hi, false));
-                                    hits.push((off + 3, 2, bar_shift + 1, v_lo, false));
+                                    hits.push((off + 0, 5, bar_shift, v_hi, false, false));
+                                    hits.push((off + 3, 2, bar_shift + 1, v_lo, false, false));
                                 }
+                                // Floating Red Garland cushion on "and of 2" (no Beat 1 hammer!)
                                 1 => {
-                                    hits.push((off + 3, 4, bar_shift, v_hi, false));
+                                    hits.push((off + 3, 8, bar_shift, v_hi, false, false));
                                 }
+                                // Upbeat "and of 1" staccato stab -> airy space!
+                                2 => {
+                                    hits.push((off + 1, 3, bar_shift, v_hi, false, false));
+                                }
+                                // Crisp Beat 2 & "and of 3" backbeat bounce!
                                 _ => {
-                                    hits.push((off + 1, 3, bar_shift, v_hi, false));
+                                    hits.push((off + 2, 2, bar_shift, v_lo, false, false));
+                                    hits.push((off + 5, 5, bar_shift + 1, v_hi, false, false));
                                 }
                             }
                         } else {
-                            match (pattern_pick + (b as usize / 4)) % 4 {
+                            match pick {
                                 0 => {
-                                    hits.push((off + 0, 3, bar_shift, v_hi, false));
-                                    hits.push((off + 3, 2, bar_shift + 1, v_lo, false));
+                                    hits.push((off + 0, 5, bar_shift, v_hi, false, false));
+                                    hits.push((off + 3, 2, bar_shift + 1, v_lo, false, false));
                                 }
                                 1 => {
-                                    hits.push((off + 1, 3, bar_shift, v_hi, false));
-                                    hits.push((off + 7, 1, bar_shift + 1, v_lo, false));
+                                    hits.push((off + 1, 4, bar_shift, v_hi, false, false));
+                                    hits.push((off + 5, 5, bar_shift + 1, v_lo, false, false));
                                 }
                                 2 => {
-                                    hits.push((off + 0, 4, bar_shift, v_hi, false));
-                                    hits.push((off + 4, 2, bar_shift + 1, v_lo, false));
+                                    hits.push((off + 0, 7, bar_shift, v_hi, false, false));
+                                    hits.push((off + 4, 2, bar_shift + 1, v_lo, false, false));
                                 }
                                 _ => {
-                                    hits.push((off + 3, 4, bar_shift, v_hi, false));
+                                    hits.push((off + 3, 8, bar_shift, v_hi, false, false));
                                 }
                             }
                         }
                     }
                     CompingStyle::FourBeatPulse => {
-                        // Bouncy 1-2-3-4 left-hand pulse climbing gently through 6th-diminished!
-                        hits.push((off + 0, 2, bar_shift, v_hi, false));
-                        hits.push((off + 2, 2, bar_shift + 1, v_lo, false));
-                        hits.push((off + 4, 2, bar_shift + 2, v_hi.saturating_sub(2), false));
-                        hits.push((off + 6, 2, bar_shift + 1, v_lo, false));
+                        hits.push((off + 0, 3, bar_shift, v_hi, false, false));
+                        hits.push((off + 2, 3, bar_shift + 1, v_lo, false, false));
+                        hits.push((off + 4, 3, bar_shift + 2, v_hi.saturating_sub(2), false, false));
+                        hits.push((off + 6, 3, bar_shift + 1, v_lo, false, false));
                     }
                     CompingStyle::RootlessFloat => {
-                        // Velvety watercolor chords with generous sustain & space
-                        if bar_is_active || pattern_pick % 2 == 0 {
-                            hits.push((off + 0, 6, bar_shift, v_hi.saturating_sub(3), false));
+                        // Velvety Bill Evans watercolor chords: either held pad or syncopated "and of 1" float
+                        if skip_beat1 {
+                            if (bar_idx + pattern_pick) % 2 == 0 {
+                                hits.push((off + 4, 6, bar_shift + 2, v_lo, false, false));
+                            }
+                        } else if bar_is_active && (bar_idx + pattern_pick) % 4 == 3 && !is_last_bar_of_period {
+                            // Airy 1-bar breath for bass + soloist!
+                        } else if pattern_pick % 2 == 0 {
+                            hits.push((off + 0, 12, bar_shift, v_hi.saturating_sub(3), false, false));
                         } else {
-                            hits.push((off + 0, 4, bar_shift, v_hi.saturating_sub(3), false));
-                            hits.push((off + 5, 3, bar_shift + 2, v_lo, false));
+                            hits.push((off + 1, 7, bar_shift, v_hi.saturating_sub(3), false, false));
+                            hits.push((off + 5, 6, bar_shift + 2, v_lo, false, false));
                         }
                     }
                     CompingStyle::BossaClave => {
-                        // Silky 3-2 Bossa Clave rhythm
                         if (bar_idx + (b as usize / 4)) % 2 == 0 {
-                            hits.push((off + 0, 3, bar_shift, v_hi, false));
-                            hits.push((off + 3, 3, bar_shift + 1, v_lo, false));
-                            hits.push((off + 6, 2, bar_shift, v_lo, false));
+                            hits.push((off + 0, 5, bar_shift, v_hi, false, false));
+                            hits.push((off + 3, 5, bar_shift + 1, v_lo, false, false));
+                            hits.push((off + 6, 3, bar_shift, v_lo, false, false));
                         } else {
-                            hits.push((off + 2, 3, bar_shift, v_hi, false));
-                            hits.push((off + 5, 3, bar_shift + 1, v_lo, false));
+                            hits.push((off + 2, 5, bar_shift, v_hi, false, false));
+                            hits.push((off + 5, 5, bar_shift + 1, v_lo, false, false));
                         }
                     }
                     CompingStyle::BoomBapChops => {
-                        // Lush Neo-Soul / Dusty Rhodes chords with half-step chromatic slide-in!
-                        hits.push((off + 0, 4, bar_shift, v_hi.saturating_add(6), false));
-                        hits.push((off + 5, 3, bar_shift + 2, v_hi, true));
+                        hits.push((off + 0, 7, bar_shift, v_hi.saturating_add(6), false, false));
+                        hits.push((off + 5, 5, bar_shift + 2, v_hi, true, false));
                     }
                     CompingStyle::OpenTenthRub => {
-                        // Spacious nocturnal open-10th + delicate shimmer answer
-                        hits.push((off + 0, 6, bar_shift, v_hi, false));
+                        if !skip_beat1 {
+                            hits.push((off + 0, 11, bar_shift, v_hi, false, false));
+                        }
                         if !bar_is_active && pattern_pick % 2 == 0 {
-                            hits.push((off + 6, 2, bar_shift + 1, v_lo, false));
+                            hits.push((off + 6, 4, bar_shift + 1, v_lo, false, false));
                         }
                     }
                 }
             }
 
-            // Crisp 8-bar section setup hit on "and" of 4 — locked with the drummer's 8-bar setup!
-            if is_last_bar_of_period
+            // Authentic "and of 4" CHORD ANTICIPATION (or 8-bar section setup!):
+            // Roughly 1 in 3 bars in Swing / Rootless, anticipate the NEXT bar's chord a half-beat
+            // early on "and of 4" and tie it smoothly across Beat 1 — pure Wynton Kelly / Red Garland feel!
+            let want_anticipate = is_last_bar_of_span
+                && next_span.is_some()
+                && matches!(style, CompingStyle::SwingSyncopated | CompingStyle::RootlessFloat)
+                && (is_last_bar_of_period || ((bar_idx + pattern_pick) % 3 == 1));
+
+            if want_anticipate && hits.iter().all(|h| h.0 != off + 7) {
+                if let Some(last) = hits.last_mut() {
+                    let max_16 = ((off + 7) - last.0) * 2;
+                    if last.1 > max_16 {
+                        last.1 = max_16.max(2);
+                    }
+                }
+                let ant_dur_16 = if is_last_bar_of_period { 4 } else { 9 }; // Crisp setup kick OR lush tied anticipation!
+                let ant_vel = if is_last_bar_of_period {
+                    v_hi.saturating_add(7).min(88)
+                } else {
+                    v_hi.saturating_add(2).min(82)
+                };
+                hits.push((off + 7, ant_dur_16, 0, ant_vel, false, true));
+                did_anticipate_next = !is_last_bar_of_period;
+                if is_last_bar_of_period {
+                    did_setup = true;
+                }
+            } else if is_last_bar_of_period
                 && style != CompingStyle::BossaClave
                 && hits.iter().all(|h| h.0 != off + 7)
             {
-                // Trim any overlapping prior hit cleanly so voices never double-stack
                 if let Some(last) = hits.last_mut() {
-                    if last.0 + last.1 > off + 7 {
-                        last.1 = (off + 7 - last.0).max(1);
+                    let max_16 = ((off + 7) - last.0) * 2;
+                    if last.1 > max_16 {
+                        last.1 = max_16.max(2);
                     }
                 }
-                hits.push((off + 7, 1, 1, v_hi.saturating_add(6).min(88), false));
+                hits.push((off + 7, 2, 1, v_hi.saturating_add(6).min(88), false, false));
                 did_setup = true;
             }
             b += 4;
@@ -1052,14 +1105,18 @@ fn build_comping_for_span(
             // 2-beat harmonic rhythm (Rhythm Changes, Giant Steps, Turnarounds!)
             match style {
                 CompingStyle::FourBeatPulse => {
-                    hits.push((off + 0, 2, 0, v_hi, false));
-                    hits.push((off + 2, 2, 1, v_lo, false));
+                    hits.push((off + 0, 3, 0, v_hi, false, false));
+                    hits.push((off + 2, 3, 1, v_lo, false, false));
                 }
                 CompingStyle::BoomBapChops => {
-                    hits.push((off + 0, 4, 0, v_hi.saturating_add(6), bar_idx % 2 == 1));
+                    hits.push((off + 0, 7, 0, v_hi.saturating_add(6), bar_idx % 2 == 1, false));
                 }
                 _ => {
-                    hits.push((off + 0, 3, 0, v_hi, false));
+                    if !skip_beat1 {
+                        hits.push((off + 0, 5, 0, v_hi, false, false));
+                    } else {
+                        hits.push((off + 1, 4, 0, v_lo, false, false));
+                    }
                 }
             }
             if is_last_bar_of_period
@@ -1067,23 +1124,32 @@ fn build_comping_for_span(
                 && hits.iter().all(|h| h.0 != off + 3)
             {
                 if let Some(last) = hits.last_mut() {
-                    if last.0 + last.1 > off + 3 {
-                        last.1 = (off + 3 - last.0).max(1);
+                    let max_16 = ((off + 3) - last.0) * 2;
+                    if last.1 > max_16 {
+                        last.1 = max_16.max(2);
                     }
                 }
-                hits.push((off + 3, 1, 1, v_hi.saturating_add(5).min(86), false));
+                hits.push((off + 3, 2, 1, v_hi.saturating_add(5).min(86), false, false));
                 did_setup = true;
             }
             b += 2;
         }
     }
 
-    for (hit_idx, (off_8, dur_8, step_d, vel, slide)) in hits.into_iter().enumerate() {
+    for (hit_idx, (off_8, dur_16, step_d, vel, slide, use_next)) in hits.into_iter().enumerate() {
         let onset = span.onset + Rational::new(off_8, 2).unwrap();
-        let dur = Rational::new(dur_8, 2).unwrap();
+        let dur = Rational::new(dur_16, 4).unwrap();
         let rub_here = momentary_rub && hit_idx == 0;
-        let (lh, rh) =
-            build_comp_voicing(&span.value, scale, style, base_step + step_d, has_solo, rub_here);
+        let (lh, rh) = if use_next {
+            if let Some(ns) = next_span {
+                let nsc = primary_scale(&ns.value);
+                build_comp_voicing(&ns.value, nsc, style, base_step, has_solo, false)
+            } else {
+                build_comp_voicing(&span.value, scale, style, base_step + step_d, has_solo, rub_here)
+            }
+        } else {
+            build_comp_voicing(&span.value, scale, style, base_step + step_d, has_solo, rub_here)
+        };
         let mut combined: Vec<Pitch> = lh.into_iter().chain(rh).collect();
         if slide {
             let pre_on = (onset - Rational::new(1, 4).unwrap()).max(span.onset);
@@ -1115,6 +1181,8 @@ fn build_comping_for_span(
         "⚡ 8-Bar Section Setup · Band Kicks Together".into()
     } else if did_fill {
         "🎹 Comping Answering in Breath! (6th-Dim Fill)".into()
+    } else if did_anticipate_next {
+        "✨ Syncopated &4 Anticipation Across Barline".into()
     } else if !has_solo {
         "🎹 Open Drop-2 Rhythm Section Groove".into()
     } else if soloist_active {
@@ -1123,7 +1191,7 @@ fn build_comping_for_span(
         "🌬️ Open Pocket Conversation".into()
     };
 
-    (notes, first_lh, first_rh, comp_activity)
+    (notes, first_lh, first_rh, comp_activity, did_anticipate_next)
 }
 
 /// Build a clean, open 5-voice Barry Harris / Shearing locked-hands chord beneath `melody_pitch`
@@ -1632,11 +1700,19 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         }
     }
 
-    // 6. Interactive, Phrase-Aware Voice-Led Comping listening directly to `phrase_windows`!
+    // 6. Interactive, Phrase-Aware Voice-Led Comping listening directly to `phrase_windows`
+    //    with authentic "and of 4" chord anticipations, staccato Charleston stabs & breathing space!
     let mut span_voicings: Vec<(Vec<Pitch>, Vec<Pitch>, String)> = Vec::new();
     let mut prev_comp_midis: Vec<i32> = Vec::new();
     let mut prev_comp_center = 58.0; // Warm jazz piano sweet spot (Bb3)
-    for ev in progression.events() {
+    let mut anticipated_prev = false;
+    let spans_slice = progression.events();
+    for (s_idx, ev) in spans_slice.iter().enumerate() {
+        let next_ev = if s_idx + 1 < spans_slice.len() {
+            Some(&spans_slice[s_idx + 1])
+        } else {
+            None
+        };
         let sc = primary_scale(&ev.value);
         let bar_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
         let (smooth_step, next_midis, next_center) = choose_smooth_step(
@@ -1650,8 +1726,9 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         prev_comp_midis = next_midis;
         prev_comp_center = next_center;
 
-        let (comp_notes, lh, rh, comp_act) = build_comping_for_span(
+        let (comp_notes, lh, rh, comp_act, ant_next) = build_comping_for_span(
             ev,
+            next_ev,
             sc,
             req.comp_style,
             smooth_step,
@@ -1659,8 +1736,10 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             bar_idx,
             total_bars,
             has_solo,
+            anticipated_prev,
             &phrase_windows,
         );
+        anticipated_prev = ant_next;
         span_voicings.push((lh, rh, comp_act));
         if req.comp_enabled {
             all_notes.extend(comp_notes);

@@ -854,11 +854,26 @@ pub fn set_story_playback_options(tempo_scale: f64, drums_enabled: bool) {
 #[allow(clippy::too_many_arguments)]
 fn build_story_response_ex(
     evs: Vec<TimedEvent<NoteEvent>>,
+    cues: Vec<StoryCue>,
+    bpm: f64,
+    swing: f64,
+    strum_ms: f64,
+    piano: bool,
+    swing_drums: bool,
+    upright_bass: bool,
+) -> Result<JsValue, JsValue> {
+    build_story_response_with_solo(evs, cues, bpm, swing, strum_ms, piano, None, swing_drums, upright_bass)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_story_response_with_solo(
+    evs: Vec<TimedEvent<NoteEvent>>,
     mut cues: Vec<StoryCue>,
     bpm: f64,
     swing: f64,
     strum_ms: f64,
     piano: bool,
+    solo_patch: Option<SynthPatch>,
     swing_drums: bool,
     upright_bass: bool,
 ) -> Result<JsValue, JsValue> {
@@ -877,6 +892,7 @@ fn build_story_response_ex(
         swing_ratio: swing,
         strum_ms,
         patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
+        solo_patch,
         swing_drums: swing_drums && drums_ok,
         upright_bass_voice0: upright_bass,
         room_ambience: true,
@@ -2643,6 +2659,8 @@ thread_local! {
     static JAM_SWING_OVERRIDE: Cell<f64> = const { Cell::new(0.0) };
     /// `0` = AutoBuild across choruses, `1` = Inside, `2` = Develop, `3` = Stretch
     static JAM_SOLO_STRETCH: Cell<u8> = const { Cell::new(0) };
+    /// `0` = Auto Quartet (Sax/Guitar/Vibes), `1` = TenorSax, `2` = JazzGuitar, `3` = Vibraphone, `4` = PianoTrio
+    static JAM_SOLO_INSTRUMENT: Cell<u8> = const { Cell::new(0) };
 }
 
 /// Optional swing pocket override for Jam/Radio rendering:
@@ -2669,6 +2687,20 @@ pub fn set_jam_solo_stretch_js(mode: &str) {
     JAM_SOLO_STRETCH.with(|c| c.set(code));
 }
 
+/// Select front-line soloist instrument for Quartet vs Trio timbre separation:
+/// `"auto"` (Auto Quartet: Sax/Guitar/Vibes), `"sax"`, `"guitar"`, `"vibes"`, or `"piano"` (Piano Trio).
+#[wasm_bindgen(js_name = "setJamSoloInstrument")]
+pub fn set_jam_solo_instrument_js(name: &str) {
+    let code = match name.trim().to_ascii_lowercase().as_str() {
+        "sax" | "tenor" | "tenor-sax" | "horn" => 1,
+        "guitar" | "archtop" | "jazz-guitar" => 2,
+        "vibes" | "vibraphone" | "milt" => 3,
+        "piano" | "trio" | "keys" => 4,
+        _ => 0,
+    };
+    JAM_SOLO_INSTRUMENT.with(|c| c.set(code));
+}
+
 fn current_jam_swing_override() -> Option<f64> {
     let v = JAM_SWING_OVERRIDE.with(|c| c.get());
     if v >= 0.50 { Some(v) } else { None }
@@ -2680,6 +2712,31 @@ fn current_jam_solo_stretch() -> SoloStretch {
         2 => SoloStretch::Develop,
         3 => SoloStretch::Stretch,
         _ => SoloStretch::AutoBuild,
+    }
+}
+
+fn resolve_solo_patch(style: CompingStyle, mode: SoloMode, chorus_index: u32) -> (Option<SynthPatch>, &'static str) {
+    if matches!(mode, SoloMode::LockedHands | SoloMode::SamplerChop | SoloMode::CompOnly) {
+        return (None, "🎹 Keyboard Ensemble");
+    }
+    match JAM_SOLO_INSTRUMENT.with(|c| c.get()) {
+        1 => (Some(SynthPatch::TenorSax), "🎷 Tenor Sax Quartet"),
+        2 => (Some(SynthPatch::JazzGuitar), "🎸 Archtop Guitar Quartet"),
+        3 => (Some(SynthPatch::Vibraphone), "✨ Vibraphone Quartet"),
+        4 => (None, "🎹 Piano Trio"),
+        _ => match style {
+            CompingStyle::BossaClave | CompingStyle::BoomBapChops => {
+                (Some(SynthPatch::JazzGuitar), "🎸 Archtop Guitar Quartet")
+            }
+            CompingStyle::OpenTenthRub | CompingStyle::RootlessFloat => {
+                (Some(SynthPatch::TenorSax), "🎷 Tenor Sax Quartet")
+            }
+            _ => match chorus_index % 3 {
+                1 => (Some(SynthPatch::TenorSax), "🎷 Tenor Sax Quartet"),
+                2 => (Some(SynthPatch::JazzGuitar), "🎸 Archtop Guitar Quartet"),
+                _ => (Some(SynthPatch::Vibraphone), "✨ Vibraphone Quartet"),
+            },
+        },
     }
 }
 
@@ -2755,7 +2812,8 @@ pub fn story_concept_stretch_js(
         })
         .collect();
 
-    build_story_response_ex(evs, cues, bpm, chorus.swing_ratio, 10.0, piano, true, true)
+    let (solo_patch, _) = resolve_solo_patch(CompingStyle::SwingSyncopated, SoloMode::BebopSolo, chorus_idx);
+    build_story_response_with_solo(evs, cues, bpm, chorus.swing_ratio, 10.0, piano, solo_patch, true, true)
 }
 
 #[derive(serde::Serialize)]
@@ -2828,6 +2886,7 @@ pub fn render_jam_chorus_js(
     let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
     let spb = 60.0 / bpm;
     let patch = resolve_patch(patch_mode, style, mode);
+    let (solo_patch, solo_inst_label) = resolve_solo_patch(style, mode, chorus.chorus_index);
     let groove = resolve_groove(&chorus.groove_name);
 
     let evs: Vec<TimedEvent<NoteEvent>> = chorus
@@ -2850,6 +2909,7 @@ pub fn render_jam_chorus_js(
         melody_boost_db: 2.8,
         sample_rate: 32_000,
         patch,
+        solo_patch,
         tail_seconds: 0.72,
         swing_drums: drums_enabled,
         drum_groove: groove,
@@ -2927,6 +2987,7 @@ pub fn render_jam_chorus_js(
     set("keyLabel", JsValue::from_str(&chorus.key_label))?;
     set("compStyleLabel", JsValue::from_str(style.label()))?;
     set("soloModeLabel", JsValue::from_str(mode.label()))?;
+    set("soloInstrumentLabel", JsValue::from_str(solo_inst_label))?;
     set("grooveName", JsValue::from_str(&chorus.groove_name))?;
     set("bpm", JsValue::from_f64(bpm))?;
     set("swingRatio", JsValue::from_f64(chorus.swing_ratio))?;
@@ -3085,6 +3146,7 @@ pub fn preview_jam_chorus_js(
         solo_enabled: true,
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
+    let (_, solo_inst_label) = resolve_solo_patch(style, mode, chorus.chorus_index);
     let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
     let pads: Vec<SamplerPadJs> = chorus
         .sampler_pads
@@ -3107,6 +3169,7 @@ pub fn preview_jam_chorus_js(
     set("keyLabel", JsValue::from_str(&chorus.key_label))?;
     set("compStyleLabel", JsValue::from_str(style.label()))?;
     set("soloModeLabel", JsValue::from_str(mode.label()))?;
+    set("soloInstrumentLabel", JsValue::from_str(solo_inst_label))?;
     set("grooveName", JsValue::from_str(&chorus.groove_name))?;
     set("bpm", JsValue::from_f64(bpm))?;
     set("swingRatio", JsValue::from_f64(chorus.swing_ratio))?;

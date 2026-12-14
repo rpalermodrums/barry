@@ -756,6 +756,15 @@
               <option value="so-what-modal">So What Modal (Full 32-Bar AABA)</option>
             </select>
           </label>
+          <label style="font-size:0.84rem; color:var(--muted); display:inline-flex; align-items:center; gap:8px;">
+            <span>Front-Line Soloist:</span>
+            <select id="stretchInstSel" style="padding:6px 10px; border-radius:8px; background:#1c1927; color:var(--text); border:1px solid #393352;">
+              <option value="sax" selected>🎷 Warm Tenor Sax</option>
+              <option value="guitar">🎸 Archtop Jazz Guitar</option>
+              <option value="vibes">✨ Vibraphone</option>
+              <option value="piano">🎹 Piano Trio</option>
+            </select>
+          </label>
           <button id="stretchSeedBtn" class="mini-btn">🎲 Fresh Solo Idea</button>
         </div>
         <div class="play-row" style="flex-wrap:wrap;">
@@ -816,6 +825,7 @@
       explainAnyVoicing,
       renderVoicingPairPcm,
       renderVoicingStyledPcm,
+      setJamSoloInstrument,
       setStoryPlaybackOptions,
       storyChapter1Genesis,
       storyChapter2Breathing,
@@ -1427,10 +1437,11 @@
     // -------------------------------------------------------------------------
     let stretchSeed = 42;
     const stretchSongSel = document.getElementById("stretchSongSel");
+    const stretchInstSel = document.getElementById("stretchInstSel");
     const stretchSeedBtn = document.getElementById("stretchSeedBtn");
     const stretchNote = document.getElementById("stretchNote");
     const stretchExplain = {
-      inside: "Level 1 (Core Throughline): Smooth 3rd–7th guide-tone spine weaving across barlines with clean Barry 6th-diminished phrasing and real breathing rests.",
+      inside: "Level 1 (Core Throughline): Smooth 3rd–7th guide-tone spine weaving across barlines with clean Barry 6th-diminished phrasing, internal speech commas & real breathing rests.",
       develop: "Level 2 (Develop & Displace): Displaces the opening motif by +1.5 beats across the barline, anticipates upcoming chords early, and arpeggiates Barry's Four Brothers!",
       stretch: "Level 3 (Full Concept Stretch): Unleashes silky 16th-note Double-Time flurries, 3-against-4 Hemiola cross-barline accents, Upper-Structure Triad Pairs & Chromatic Sideslipping (+1st Outside → Inside)!",
     };
@@ -1439,6 +1450,7 @@
       if (!btn) return;
       btn.onclick = () => {
         stretchNote.textContent = stretchExplain[level];
+        if (stretchInstSel) setJamSoloInstrument(stretchInstSel.value);
         const res = storyConceptStretch(stretchSongSel.value, level, stretchSeed, usePiano());
         playStory(res, btn, `stretch-${level}`);
       };

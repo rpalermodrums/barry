@@ -642,56 +642,56 @@ fn choose_opening_motif(style: SoloistStyle, rng: &mut u64) -> MotifSeed {
     let pick = (lcg(rng) % 3) as usize;
     match style {
         SoloistStyle::Lyrical => match pick {
-            // Spacious singing 6-note vocal call crossing the barline onto a warm dotted-quarter hold!
+            // Singing Miles/Dexter call: upbeat pickup -> long 2.5-beat hold -> tiny comma rest (-1) -> singing resolution!
             0 => MotifSeed {
-                dur_eighths: vec![1, 2, 1, 3, 1, 4],
+                dur_eighths: vec![1, 2, 5, -1, 1, 2, 4],
                 pickup_eighths: 5,
                 cell: CellKind::VocalRiff,
             },
-            // Syncopated "and of 2" singing 1-2-3-5 call -> long singing resolution!
+            // Floating 1-2-3-5 vocal call -> 1-beat speech comma (-2) -> warm tied answer!
             1 => MotifSeed {
-                dur_eighths: vec![1, 2, 1, 1, 3, 4],
+                dur_eighths: vec![1, 2, 1, 3, -2, 1, 1, 5],
                 pickup_eighths: 3,
                 cell: CellKind::Digital1235,
             },
             _ => MotifSeed {
-                dur_eighths: vec![2, 1, 1, 3, 1, 3],
+                dur_eighths: vec![2, 1, 4, -1, 1, 2, 4],
                 pickup_eighths: 5,
                 cell: CellKind::VocalRiff,
             },
         },
         SoloistStyle::BluesSoul => match pick {
-            // Wynton Kelly pocket riff: punchy upbeat call + gospel hold!
+            // Wynton Kelly / Hank Mobley pocket call: punchy riff -> 1-beat comma (-2) -> gospel answer!
             0 => MotifSeed {
-                dur_eighths: vec![1, 2, 1, 1, 3, 1, 3],
+                dur_eighths: vec![1, 2, 1, 3, -2, 1, 1, 1, 4],
                 pickup_eighths: 5,
                 cell: CellKind::BluesBebop,
             },
             1 => MotifSeed {
-                dur_eighths: vec![2, 1, 1, 3, 1, 3],
+                dur_eighths: vec![2, 1, 1, 4, -1, 1, 2, 3],
                 pickup_eighths: 3,
                 cell: CellKind::VocalRiff,
             },
             _ => MotifSeed {
-                dur_eighths: vec![1, 1, 2, 1, 3, 1, 3],
+                dur_eighths: vec![1, 1, 2, 3, -2, 1, 1, 4],
                 pickup_eighths: 5,
                 cell: CellKind::BluesBebop,
             },
         },
         SoloistStyle::Bebop => match pick {
-            // Spacious Bud/Barry opening statement (memorable riff + crisp bebop turn across barline!)
+            // Conversational Bud/Barry statement: 3-note upbeat hook -> tiny half-beat comma (-1) -> bebop cascade into hold!
             0 => MotifSeed {
-                dur_eighths: vec![1, 2, 1, 1, 1, 1, 1, 3],
+                dur_eighths: vec![1, 2, 2, -1, 1, 1, 1, 1, 1, 4],
                 pickup_eighths: 5,
                 cell: CellKind::Digital1235,
             },
             1 => MotifSeed {
-                dur_eighths: vec![1, 1, 1, 1, 2, 1, 1, 1, 3],
+                dur_eighths: vec![1, 1, 1, 3, -2, 1, 1, 1, 1, 3],
                 pickup_eighths: 3,
                 cell: CellKind::ChordsUpScalesDown,
             },
             _ => MotifSeed {
-                dur_eighths: vec![1, 1, 2, 1, 1, 1, 1, 3],
+                dur_eighths: vec![1, 1, 3, -1, 1, 1, 1, 1, 1, 4],
                 pickup_eighths: 5,
                 cell: CellKind::VocalRiff,
             },
@@ -767,9 +767,10 @@ fn realize_phrase(
         build_idiomatic_cell(cell_kind, start_chord, anchor_start, reg_lo, reg_hi);
     let mut cell_step_idx = 0usize;
 
-    // Compute planned cadence target on the guide-tone throughline
-    let total_phrase_8: i64 = durs_8.iter().sum();
-    let planned_end_8 = (start_q8 + total_phrase_8 - durs_8[n_steps - 1]).min(max_end_q8 - 1);
+    // Compute planned cadence target on the guide-tone throughline (negative durs = internal comma rests!)
+    let total_phrase_8: i64 = durs_8.iter().map(|d| d.abs()).sum();
+    let last_dur_abs = durs_8.iter().rev().find(|&&d| d > 0).copied().unwrap_or(2);
+    let planned_end_8 = (start_q8 + total_phrase_8 - last_dur_abs).min(max_end_q8 - 1);
     let planned_end_beat = planned_end_8 as f64 * 0.5;
     let landing_chord = chord_at_beat(progression, planned_end_beat);
     let tl_end = throughline_at(throughline, planned_end_beat, reg_lo, reg_hi);
@@ -793,10 +794,21 @@ fn realize_phrase(
         if pos_8 >= max_end_q8 {
             break;
         }
+        // Negative duration = authentic internal speech-like "comma" micro-rest inside the phrase!
+        if durs_8[i] < 0 {
+            pos_8 += -durs_8[i];
+            continue;
+        }
         let d8 = durs_8[i].min(max_end_q8 - pos_8).max(1);
         let beat = pos_8 as f64 * 0.5;
         let actual_chord = chord_at_beat(progression, beat);
-        let harm_chord = if ext == ExtensionMode::HarmonicAnticipation && pos_8 % 8 != 0 {
+        // Classic jazz "and of 4" tied anticipation: if landing a held note on `pos_8 % 8 == 7`,
+        // aim straight at the NEXT bar's chord & let it ring across Beat 1!
+        let is_last = i + 1 == n_steps || pos_8 + d8 >= max_end_q8;
+        let is_and4_anticipation = is_last && pos_8 % 8 == 7 && d8 >= 2;
+        let harm_chord = if is_and4_anticipation {
+            chord_at_beat(progression, beat + 0.5)
+        } else if ext == ExtensionMode::HarmonicAnticipation && pos_8 % 8 != 0 {
             upcoming_chord_within(progression, beat, 1.0).unwrap_or(actual_chord)
         } else {
             actual_chord
@@ -822,13 +834,17 @@ fn realize_phrase(
 
         let (scale_pool, _) = barry_pools(harm_chord, reg_lo, reg_hi);
         let is_bar_downbeat = pos_8 % 8 == 0;
-        let is_last = i + 1 == n_steps || pos_8 + d8 >= max_end_q8;
         let in_outside_window = ext == ExtensionMode::ChromaticSideslip
             && !is_bar_downbeat
             && !is_last
             && i >= 1
             && i + 2 < n_steps;
-        let tl_here = throughline_at(throughline, beat, reg_lo, reg_hi);
+        let tl_here = throughline_at(
+            throughline,
+            if is_and4_anticipation { beat + 0.5 } else { beat },
+            reg_lo,
+            reg_hi,
+        );
 
         let mut next_m = if is_bar_downbeat {
             let guide_anchor = if i == 0 { *cur_midi } else { (local_m + tl_here) / 2 };
@@ -838,12 +854,13 @@ fn realize_phrase(
             } else {
                 cand
             }
-        } else if i == 0 {
+        } else if draft.is_empty() {
             local_m
         } else if is_last {
-            let cand = pick_guide_target(actual_chord, tl_here, reg_lo, reg_hi);
+            let target_ch = if is_and4_anticipation { harm_chord } else { actual_chord };
+            let cand = pick_guide_target(target_ch, tl_here, reg_lo, reg_hi);
             if (cand - local_m).abs() > 11 {
-                pick_guide_target(actual_chord, local_m.clamp(reg_lo, reg_hi), reg_lo, reg_hi)
+                pick_guide_target(target_ch, local_m.clamp(reg_lo, reg_hi), reg_lo, reg_hi)
             } else {
                 cand
             }
