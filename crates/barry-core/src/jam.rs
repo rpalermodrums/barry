@@ -5,15 +5,14 @@
 //! crate-digging Sampler Chop mode), and all 12 keys — ready for gapless continuous playback.
 
 use amadeus_core::{
-    Chord, Interval, Meter, Pitch, Rational, SpellingPreference, SymbolStyle, TimedEvent, Timeline,
+    Chord, Interval, Pitch, Rational, SpellingPreference, SymbolStyle, TimedEvent, Timeline,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::error::BarryError;
 use crate::sixth_dim::{map_chord_to_scales, SixthDimScale, SpreadKind};
-use crate::solo_piano::harmonize_line_locked_hands;
+use crate::soloist::{improvise_barry_solo, SoloistStyle};
 use crate::standards::{builtin_standards, lookup_standard, JazzStandard};
-use crate::workshop::generate_phrased_bebop_line;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CompingStyle {
@@ -74,7 +73,9 @@ impl CompingStyle {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SoloMode {
     CompOnly,
+    LyricalSolo,
     BebopSolo,
+    BluesSolo,
     LockedHands,
     TradingFours,
     SamplerChop,
@@ -84,6 +85,8 @@ impl SoloMode {
     pub fn from_str_loose(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().replace(['_', ' '], "-").as_str() {
             "comp" | "comp-only" | "backing" | "none" => Self::CompOnly,
+            "lyrical" | "lyrical-solo" | "lounge" | "melodic" => Self::LyricalSolo,
+            "blues" | "blues-solo" | "soul" | "blues-soul" => Self::BluesSolo,
             "locked" | "locked-hands" | "block" | "blocks" => Self::LockedHands,
             "trading" | "trading-fours" | "trading-4s" | "trade4" => Self::TradingFours,
             "sampler" | "sampler-chop" | "chop" | "chops" | "mpc" => Self::SamplerChop,
@@ -94,7 +97,9 @@ impl SoloMode {
     pub fn label(self) -> &'static str {
         match self {
             Self::CompOnly => "Comping Only (Practice Band)",
-            Self::BebopSolo => "Singing Jazz Solo + Comp",
+            Self::LyricalSolo => "Lyrical Singing Solo",
+            Self::BebopSolo => "Barry Harris Bebop Solo",
+            Self::BluesSolo => "Blues & Soul Solo",
             Self::LockedHands => "5-Voice Locked-Hands Solo",
             Self::TradingFours => "Trading 4s (Solo ↔ Rhythm)",
             Self::SamplerChop => "8-Pad MPC Sample Chop",
@@ -151,6 +156,7 @@ pub struct JamCue {
     pub chord_symbol: String,
     pub scale_name: String,
     pub role_label: String,
+    pub solo_device: String,
     pub lh_pitches: Vec<String>,
     pub rh_pitches: Vec<String>,
     pub solo_pitches: Vec<String>,
@@ -742,84 +748,29 @@ fn build_comping_for_span(
     (notes, first_lh, first_rh)
 }
 
-/// Shape a Barry Harris bebop line into conversational, singing 2-bar call-and-response jazz phrases
-/// with genuine breathing rests, sustained target chord tones, expressive velocity arches, and blues grace scoops!
-fn shape_singing_solo(
-    raw_events: &[TimedEvent<crate::melody::AnnotatedPitch>],
-    rng: &mut u64,
-    allow_grace_scoops: bool,
-) -> (Vec<JamNote>, Vec<(f64, Pitch)>) {
-    let mut notes = Vec::new();
-    let mut cue_notes = Vec::new();
-
-    // Group into 8-beat (2-bar) conversational windows so every phrase breathes cleanly!
-    let mut idx = 0;
-    while idx < raw_events.len() {
-        let ev = &raw_events[idx];
-        let beat = ev.onset.to_f64();
-        let in_two_bar = beat.rem_euclid(8.0);
-        let phrase_idx = (beat / 8.0).floor() as usize;
-
-        // Every 2-bar phrase: play smoothly across beats 0..5.5, sustain the landing note at ~5.5,
-        // and BREATHE (silence!) during beats 6.0..7.5 so the listener hears real phrasing!
-        // Alternate phrase lengths slightly (5.0 vs 6.0 beats) for human asymmetry!
-        let breath_start = if phrase_idx % 2 == 0 { 5.0 } else { 6.0 };
-        if in_two_bar > breath_start && in_two_bar < 7.5 {
-            idx += 1;
-            continue;
-        }
-
-        // Keep singing lead squarely above the comping pocket (`G4..E6`, MIDI 67..86)
-        let mut m = ev.value.pitch.semitones() as i32;
-        while m < 65 {
-            m += 12;
-        }
-        while m > 86 {
-            m -= 12;
-        }
-        let pitch = pitch_from_midi_flat(m);
-
-        // Check if this is the landing note right before a breathing rest
-        let is_phrase_landing = in_two_bar >= breath_start - 0.5 && in_two_bar <= breath_start;
-        let dur = if is_phrase_landing {
-            // Sing and hold the landing tone warmly!
-            Rational::new(3, 2).unwrap()
-        } else if ev.duration == Rational::new(1, 2).unwrap() {
-            // Natural swing legato eighth
-            Rational::new(9, 20).unwrap()
-        } else {
-            ev.duration
-        };
-
-        // Expressive phrase dynamic arch: gentle bloom in middle, warm taper at phrase end
-        let arch = ((in_two_bar / breath_start.max(1.0)) * std::f64::consts::PI).sin().max(0.0);
-        let is_downbeat = beat.fract().abs() < 0.02;
-        let base_vel = 86.0 + 18.0 * arch + if is_downbeat { 6.0 } else { -4.0 };
-        let vel = base_vel.round().clamp(76.0, 114.0) as u8;
-
-        // Tasteful 32nd-note chromatic/blues grace scoop into ~20% of downbeat targets!
-        if allow_grace_scoops && is_downbeat && (lcg_next(rng) % 5 == 0) && beat >= 0.25 {
-            notes.push(JamNote {
-                onset: ev.onset - Rational::new(1, 8).unwrap(),
-                duration: Rational::new(1, 8).unwrap(),
-                pitch: pitch_from_midi_flat(m - 1),
-                velocity: vel.saturating_sub(18),
-                voice_index: 5,
-            });
-        }
-
-        cue_notes.push((beat, pitch));
-        notes.push(JamNote {
-            onset: ev.onset,
-            duration: dur,
-            pitch,
-            velocity: vel,
-            voice_index: 5,
-        });
-        idx += 1;
-    }
-
-    (notes, cue_notes)
+/// Build a 5-voice Barry Harris / Shearing locked-hands chord directly beneath `melody_pitch`
+/// using the active 6th-Diminished scale (melody doubled an octave below + 3 close inner tones).
+fn locked_hands_under_pitch(melody_pitch: Pitch, scale: SixthDimScale) -> Vec<Pitch> {
+    let mel_m = melody_pitch.semitones() as i32;
+    let pool: Vec<i32> = ((mel_m - 14)..=mel_m)
+        .filter(|&m| {
+            let pc = m.rem_euclid(12) as u8;
+            let t_pcs = scale.tonic_chord().pcset();
+            let d_pcs = scale.diminished_chord().pcset();
+            let mel_in_tonic = t_pcs.contains((mel_m.rem_euclid(12)) as u8);
+            if mel_in_tonic {
+                t_pcs.contains(pc)
+            } else {
+                d_pcs.contains(pc)
+            }
+        })
+        .collect();
+    let mut inner: Vec<i32> = pool.into_iter().filter(|&m| m < mel_m).rev().take(3).collect();
+    inner.push(mel_m);
+    inner.push(mel_m - 12);
+    inner.sort_unstable();
+    inner.dedup();
+    inner.into_iter().map(pitch_from_midi_flat).collect()
 }
 
 /// Build 8 intentional, ultra-listenable crate-digging MPC sampler pads from the song's harmony:
@@ -1048,6 +999,11 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 },
                 scale_name: pad.scale_name.clone(),
                 role_label: format!("MPC Flip · PAD {}", pad_id + 1),
+                solo_device: if tape_shift != 0 {
+                    format!("🎛️ PAD {} (+{}st Tape Flip)", pad_id + 1, tape_shift)
+                } else {
+                    format!("🎛️ PAD {} · 6th-Dim Chop", pad_id + 1)
+                },
                 lh_pitches: lh_p,
                 rh_pitches: rh_p,
                 solo_pitches: solo_p,
@@ -1109,21 +1065,19 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         }
     }
 
-    // 6. Singing Head Melody (Chorus 1 when available) OR Conversational Phrased Barry Solo!
+    // 6. Singing Head Melody (Chorus 1 when available in Lyrical mode) OR Authentic Barry Harris Master Soloist!
     let solo_seed = req.seed.wrapping_add(req.chorus_index as u64 * 37 + 11);
-    let mut solo_notes_for_cues: Vec<(f64, Pitch)> = Vec::new();
+    let mut solo_notes_for_cues: Vec<(f64, Pitch, String)> = Vec::new();
     let mut played_head = false;
 
     if has_solo {
-        if req.chorus_index == 1 && req.solo_mode == SoloMode::BebopSolo {
+        if req.chorus_index == 1 && req.solo_mode == SoloMode::LyricalSolo {
             if let Some(ref mel_tl) = std.melody {
-                // Play the iconic singing head melody on Chorus 1 with warm jazz phrasing!
                 played_head = true;
                 for (mi, ev) in mel_tl.events().iter().enumerate() {
                     let p = transpose_pitch_clean(ev.value, req.transpose_semitones);
                     let vel = if mi % 2 == 0 { 106 } else { 96 };
                     let beat = ev.onset.to_f64();
-                    // Gentle jazz pickup scoop on occasional long notes
                     if mi > 0 && ev.duration >= Rational::from_int(4) && mi % 3 == 0 {
                         all_notes.push(JamNote {
                             onset: ev.onset - Rational::new(1, 8).unwrap(),
@@ -1133,7 +1087,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                             voice_index: 5,
                         });
                     }
-                    solo_notes_for_cues.push((beat, p));
+                    solo_notes_for_cues.push((beat, p, "🎵 Theme Melody · Head Statement".into()));
                     all_notes.push(JamNote {
                         onset: ev.onset,
                         duration: ev.duration,
@@ -1146,59 +1100,71 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         }
 
         if !played_head {
-            if let Ok(line) = generate_phrased_bebop_line(&progression, Meter::COMMON, start_pitch, solo_seed) {
-                match req.solo_mode {
-                    SoloMode::LockedHands => {
-                        let blocks = harmonize_line_locked_hands(&line, &progression);
-                        for ev in blocks.events() {
-                            let beat = ev.onset.to_f64();
-                            // Let locked-hands breathe on beats 6.5..7.5 of every 2nd bar too!
-                            let in_two = beat.rem_euclid(8.0);
-                            if in_two > 6.0 && in_two < 7.5 {
-                                continue;
-                            }
-                            let ps = ev.value.pitches();
-                            if let Some(&top) = ps.last() {
-                                solo_notes_for_cues.push((beat, top));
-                            }
-                            for (vi, &p) in ps.iter().enumerate() {
-                                all_notes.push(JamNote {
-                                    onset: ev.onset,
-                                    duration: ev.duration,
-                                    pitch: p,
-                                    velocity: if vi + 1 == ps.len() { 102 } else { 70 },
-                                    voice_index: if vi + 1 == ps.len() { 5 } else { 1 + (vi % 4) },
-                                });
-                            }
+            let soloist_style = match req.solo_mode {
+                SoloMode::LyricalSolo => SoloistStyle::Lyrical,
+                SoloMode::BluesSolo => SoloistStyle::BluesSoul,
+                _ => SoloistStyle::Bebop,
+            };
+            let solo = improvise_barry_solo(&progression, start_pitch, soloist_style, solo_seed);
+            match req.solo_mode {
+                SoloMode::LockedHands => {
+                    for n in solo.notes {
+                        let beat = n.onset.to_f64();
+                        let chord_ev = progression
+                            .events()
+                            .iter()
+                            .find(|c| n.onset >= c.onset && n.onset < c.end())
+                            .or_else(|| progression.events().first())
+                            .unwrap();
+                        let sc = primary_scale(&chord_ev.value);
+                        let ps = locked_hands_under_pitch(n.pitch, sc);
+                        solo_notes_for_cues.push((beat, n.pitch, format!("🎹 Locked-Hands · {}", n.device)));
+                        for (vi, &p) in ps.iter().enumerate() {
+                            all_notes.push(JamNote {
+                                onset: n.onset,
+                                duration: n.duration,
+                                pitch: p,
+                                velocity: if vi + 1 == ps.len() { n.velocity } else { 66 },
+                                voice_index: if vi + 1 == ps.len() { 5 } else { 1 + (vi % 4) },
+                            });
                         }
                     }
-                    SoloMode::TradingFours => {
-                        let (shaped, cues_p) = shape_singing_solo(line.timeline.events(), &mut rng, true);
-                        for n in shaped {
-                            let bar = (n.onset.to_f64() / 4.0).floor() as usize;
-                            if (bar / 4) % 2 == 0 {
-                                all_notes.push(n);
-                            }
-                        }
-                        for (b, p) in cues_p {
-                            let bar = (b / 4.0).floor() as usize;
-                            if (bar / 4) % 2 == 0 {
-                                solo_notes_for_cues.push((b, p));
-                            }
-                        }
-                    }
-                    SoloMode::BebopSolo => {
-                        let (shaped, cues_p) = shape_singing_solo(line.timeline.events(), &mut rng, true);
-                        all_notes.extend(shaped);
-                        solo_notes_for_cues.extend(cues_p);
-                    }
-                    SoloMode::CompOnly | SoloMode::SamplerChop => {}
                 }
+                SoloMode::TradingFours => {
+                    for n in solo.notes {
+                        let beat = n.onset.to_f64();
+                        let bar = (beat / 4.0).floor() as usize;
+                        if (bar / 4) % 2 == 0 {
+                            solo_notes_for_cues.push((beat, n.pitch, n.device.clone()));
+                            all_notes.push(JamNote {
+                                onset: n.onset,
+                                duration: n.duration,
+                                pitch: n.pitch,
+                                velocity: n.velocity,
+                                voice_index: 5,
+                            });
+                        }
+                    }
+                }
+                SoloMode::LyricalSolo | SoloMode::BebopSolo | SoloMode::BluesSolo => {
+                    for n in solo.notes {
+                        let beat = n.onset.to_f64();
+                        solo_notes_for_cues.push((beat, n.pitch, n.device.clone()));
+                        all_notes.push(JamNote {
+                            onset: n.onset,
+                            duration: n.duration,
+                            pitch: n.pitch,
+                            velocity: n.velocity,
+                            voice_index: 5,
+                        });
+                    }
+                }
+                SoloMode::CompOnly | SoloMode::SamplerChop => {}
             }
         }
     }
 
-    // 7. Synchronized bar cues
+    // 7. Synchronized bar cues (including live Barry Harris Soloist Device telemetry!)
     let mut cues: Vec<JamCue> = Vec::new();
     for (idx, ev) in progression.events().iter().enumerate() {
         let start_b = ev.onset.to_f64();
@@ -1206,12 +1172,21 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         let bar_idx = (start_b / 4.0).floor() as usize;
         let sc = primary_scale(&ev.value);
         let (lh, rh) = &span_voicings[idx];
-        let solo_p: Vec<String> = solo_notes_for_cues
+        let bar_solos: Vec<&(f64, Pitch, String)> = solo_notes_for_cues
             .iter()
-            .filter(|(t, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
-            .map(|(_, p)| p.to_string())
-            .take(5)
+            .filter(|(t, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
             .collect();
+        let solo_p: Vec<String> = bar_solos.iter().map(|(_, p, _)| p.to_string()).take(5).collect();
+        let solo_dev = bar_solos
+            .first()
+            .map(|(_, _, d)| d.clone())
+            .unwrap_or_else(|| {
+                if req.solo_mode == SoloMode::CompOnly {
+                    "🎹 Rhythm Section Comping".into()
+                } else {
+                    "🌬️ Rhythm Section Space".into()
+                }
+            });
 
         let role = if played_head {
             "Chorus 1 · Singing Head Melody"
@@ -1225,8 +1200,10 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                     }
                 }
                 SoloMode::CompOnly => "Comping Only",
+                SoloMode::LyricalSolo => "Lyrical Solo",
+                SoloMode::BebopSolo => "Barry Bebop Solo",
+                SoloMode::BluesSolo => "Blues & Soul Solo",
                 SoloMode::LockedHands => "Locked-Hands Solo",
-                SoloMode::BebopSolo => "Conversational Jazz Solo",
                 SoloMode::SamplerChop => "Sampler Chop",
             }
         };
@@ -1238,6 +1215,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             chord_symbol: ev.value.format(SymbolStyle::Ascii),
             scale_name: format!("{} {}", sc.tonic, sc.kind.name()),
             role_label: role.into(),
+            solo_device: solo_dev,
             lh_pitches: lh.iter().map(|p| p.to_string()).collect(),
             rh_pitches: rh.iter().map(|p| p.to_string()).collect(),
             solo_pitches: solo_p,

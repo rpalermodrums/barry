@@ -2596,11 +2596,13 @@ pub fn jam_catalog_js() -> Result<JsValue, JsValue> {
     ];
 
     let solo_modes = vec![
-        JamOptionMeta { id: "bebop", label: "Phrased Bebop Solo + Comp" },
-        JamOptionMeta { id: "comp", label: "Comping Only (Practice Band)" },
+        JamOptionMeta { id: "lyrical", label: "Lyrical Singing Solo" },
+        JamOptionMeta { id: "bebop", label: "Barry Harris Bebop Solo" },
+        JamOptionMeta { id: "blues", label: "Blues & Soul Pocket" },
         JamOptionMeta { id: "locked", label: "5-Voice Locked-Hands Solo" },
         JamOptionMeta { id: "trading", label: "Trading 4s (Solo ↔ Rhythm)" },
         JamOptionMeta { id: "sampler", label: "8-Pad MPC Sample Chop" },
+        JamOptionMeta { id: "comp", label: "Comping Only (Practice Band)" },
     ];
 
     serde_wasm_bindgen::to_value(&JamCatalogResponse {
@@ -2646,6 +2648,7 @@ struct JamCueJs {
     chord_symbol: String,
     scale_name: String,
     role_label: String,
+    solo_device: String,
     lh_pitches: Vec<String>,
     rh_pitches: Vec<String>,
     solo_pitches: Vec<String>,
@@ -2753,6 +2756,7 @@ pub fn render_jam_chorus_js(
             chord_symbol: c.chord_symbol,
             scale_name: c.scale_name,
             role_label: c.role_label,
+            solo_device: c.solo_device,
             lh_pitches: c.lh_pitches,
             rh_pitches: c.rh_pitches,
             solo_pitches: c.solo_pitches,

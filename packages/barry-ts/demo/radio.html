@@ -127,10 +127,13 @@
     .btn-sec.sky-on { background: var(--sky-soft); border-color: var(--sky); color: var(--sky); }
     .btn-sec.rose-on { background: var(--rose-soft); border-color: var(--rose); color: var(--rose); }
 
-    /* Station preset pills */
+    /* Station preset pills — 5 across on desktop, crisp grid on mobile */
     .stations {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
-      gap: 10px; margin-bottom: 18px;
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 9px; margin-bottom: 14px;
+    }
+    @media (max-width: 960px) {
+      .stations { grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); }
     }
     .station-card {
       text-align: left; padding: 12px 14px; border-radius: 13px;
@@ -145,6 +148,30 @@
       box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
     }
     .station-card.active .st-title { color: var(--gold); }
+
+    /* Quick Soloist Vibe Pills + Live Device Telemetry */
+    .solo-pills {
+      display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px; border-radius: 13px;
+      background: var(--panel); border: 1px solid var(--border);
+    }
+    .solo-pills .sp-lbl { font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px; }
+    .solo-pill {
+      padding: 6px 11px; font-size: 0.8rem; font-weight: 700; border-radius: 999px;
+      background: var(--bg-soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .solo-pill:hover { color: var(--text); border-color: var(--rose); }
+    .solo-pill.active {
+      background: var(--rose-soft); border-color: var(--rose); color: #fecdd3;
+      box-shadow: 0 0 12px rgba(251, 113, 133, 0.22);
+    }
+    .device-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(251, 113, 133, 0.14); border: 1px solid rgba(251, 113, 133, 0.42);
+      color: #fecdd3; font-size: 0.78rem; font-weight: 700;
+    }
 
     /* Main deck grid */
     .grid-main {
@@ -327,7 +354,7 @@
         <h1>Endless Jazz Comping, Soloing &amp; Sampler Radio</h1>
         <p>
           Press play once and let Barry Harris's 6th-diminished engine run continuously across <strong>10 jazz forms</strong>,
-          <strong>6 comping styles</strong>, <strong>5 solo &amp; MPC chop modes</strong>, and <strong>all 12 keys</strong>—with
+          <strong>6 comping styles</strong>, <strong>7 solo &amp; MPC chop modes</strong>, and <strong>all 12 keys</strong>—with
           sample-accurate gapless chorus handoffs and instant MIDI capture.
         </p>
       </div>
@@ -336,34 +363,49 @@
     <!-- Primary Transport -->
     <section class="transport-bar">
       <button id="togglePlayBtn" class="btn-primary">▶ Start Endless Jam</button>
-      <button id="skipNowBtn" class="btn-sec">⏭ Next Chorus / Tune</button>
-      <button id="flipSeedBtn" class="btn-sec">🎲 Fresh Solo / Flip</button>
-      <button id="saveMidiBtn" class="btn-sec">↓ Save Chorus MIDI</button>
-      <span style="margin-left:auto; font-size:0.8rem; color:var(--muted)" id="clockInfo">Gapless double-buffered Rust/WASM audio</span>
+      <button id="skipNowBtn" class="btn-sec">⏭ Next Tune</button>
+      <button id="flipSeedBtn" class="btn-sec">🎲 New Solo Idea</button>
+      <button id="saveMidiBtn" class="btn-sec">↓ MIDI</button>
+      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; color:var(--mint); font-weight:650; cursor:pointer; padding:4px 8px; border-radius:8px; background:var(--mint-soft); border:1px solid rgba(52,211,153,0.35);">
+        <input type="checkbox" id="liveApplyChk" checked /> ⚡ Instant Apply
+      </label>
+      <span style="margin-left:auto; font-size:0.78rem; color:var(--muted)" id="clockInfo">Gapless background Rust/WASM audio</span>
     </section>
 
     <!-- 5 One-Click Radio Stations -->
     <section class="stations" id="stationGrid">
       <button class="station-card active" data-station="rhodes-lounge">
         <span class="st-title">☕ Late-Night Rhodes Lounge</span>
-        <span class="st-desc">Velvety Fender Rhodes, walking upright bass, silky brushes &amp; bossa grooves, singing melodies, and relaxed voice-led chords—made to play all evening.</span>
+        <span class="st-desc">Velvety Fender Rhodes, walking upright bass, silky brushes &amp; bossa grooves, singing melodies &amp; lyrical solos.</span>
       </button>
       <button class="station-card" data-station="jazz-club">
         <span class="st-title">🌙 All-Night Jazz Club</span>
-        <span class="st-desc">Auto-cruises all 10 standards, evolving Swing / Rootless / Bossa / 4-Beat comping &amp; fresh Bebop, Locked-Hands, and Trading 4s solos.</span>
+        <span class="st-desc">Cruises all 10 standards—evolving Swing / Rootless / Bossa comping &amp; Barry Bebop, Lyrical, Blues &amp; Trading 4s.</span>
       </button>
       <button class="station-card" data-station="crate-dig">
         <span class="st-title">🥁 Dusty Crate-Dig Sampler</span>
-        <span class="st-desc">Locks into Warm Rhodes + 8-Pad MPC Sample Chop &amp; Boom-Bap jazz flips—continuously slicing &amp; re-sequencing Barry 6th-dim phrases.</span>
+        <span class="st-desc">Warm Rhodes + 8-Pad MPC Sample Chop &amp; Boom-Bap jazz flips—continuously slicing Barry 6th-dim phrases.</span>
       </button>
       <button class="station-card" data-station="practice-band">
         <span class="st-title">🎹 Endless Comping Band</span>
-        <span class="st-desc">Solo muted! Pure live rhythm section (upright bass, groove drums, &amp; rotating Barry comping styles) for listening or playing along.</span>
+        <span class="st-desc">Solo muted! Pure live rhythm section (upright bass, groove drums, &amp; rotating Barry comping styles).</span>
       </button>
       <button class="station-card" data-station="bebop-burner">
         <span class="st-title">🔥 Bebop &amp; Hard-Bop Burner</span>
-        <span class="st-desc">High-energy swing through Rhythm Changes, Blues, Cherokee, Giant Steps, and Autumn Leaves with Trading 4s &amp; 5-voice Locked-Hands!</span>
+        <span class="st-desc">High-energy Swing &amp; Barry Bebop through Rhythm Changes, Blues, Cherokee, Giant Steps &amp; Locked-Hands!</span>
       </button>
+    </section>
+
+    <!-- One-Click Soloist Vibe Strip (Effortless Switching!) -->
+    <section class="solo-pills" id="soloPillBar">
+      <span class="sp-lbl">Soloist:</span>
+      <button class="solo-pill active" data-solo-mode="lyrical">🎵 Lyrical Singing</button>
+      <button class="solo-pill" data-solo-mode="bebop">🎷 Barry Bebop</button>
+      <button class="solo-pill" data-solo-mode="blues">🔥 Blues &amp; Soul</button>
+      <button class="solo-pill" data-solo-mode="locked">🎹 Locked-Hands</button>
+      <button class="solo-pill" data-solo-mode="trading">🔁 Trading 4s</button>
+      <button class="solo-pill" data-solo-mode="sampler">🎛️ 8-Pad MPC Chop</button>
+      <button class="solo-pill" data-solo-mode="comp">🔇 Comp Only</button>
     </section>
 
     <section class="grid-main">
@@ -377,11 +419,11 @@
             <span class="badge mint" id="bGroove">swing · 156 BPM</span>
           </div>
           <div class="now-song" id="nowSongTitle">Autumn Leaves (A-Section)</div>
-          <div class="now-sub">
+          <div class="now-sub" style="align-items:center">
             <span id="nowKey">Key: G minor</span>
             <span id="nowBar">Bar 1 / 8</span>
-            <span id="nowRole">Ready</span>
             <span id="nowScale" style="color:var(--gold)">6th-Dim Scale: —</span>
+            <span class="device-pill" id="nowDevice">🎵 Ready · Barry Harris Soloist</span>
           </div>
 
           <div class="up-next" id="upNextBox">
@@ -558,8 +600,9 @@
     const nowSongTitle = document.getElementById("nowSongTitle");
     const nowKey = document.getElementById("nowKey");
     const nowBar = document.getElementById("nowBar");
-    const nowRole = document.getElementById("nowRole");
+    const nowDevice = document.getElementById("nowDevice");
     const nowScale = document.getElementById("nowScale");
+    const liveApplyChk = document.getElementById("liveApplyChk");
     const upNextText = document.getElementById("upNextText");
     const bufferTag = document.getElementById("bufferTag");
     const progFill = document.getElementById("progFill");
@@ -690,7 +733,7 @@
       "rhodes-lounge": {
         songs: ["autumn-leaves", "blue-bossa", "dusty-rhodes-loop", "all-the-things", "minor-blues", "so-what-modal"],
         styles: ["rootless", "bossa", "boombap", "open-tenth"],
-        modes: ["bebop", "bebop", "trading"],
+        modes: ["lyrical", "lyrical", "blues"],
         patch: "rhodes",
         soloStem: true,
         autoSong: true,
@@ -700,7 +743,7 @@
       "jazz-club": {
         songs: catalog.songs.map(s => s.slug),
         styles: ["swing", "rootless", "four-beat", "bossa", "open-tenth", "swing"],
-        modes: ["bebop", "locked", "trading", "bebop"],
+        modes: ["lyrical", "bebop", "blues", "trading", "locked"],
         patch: "auto",
         soloStem: true,
         autoSong: true,
@@ -730,7 +773,7 @@
       "bebop-burner": {
         songs: ["rhythm-changes", "jazz-blues", "cherokee-bridge", "giant-steps-cycle", "autumn-leaves"],
         styles: ["swing", "four-beat"],
-        modes: ["bebop", "trading", "locked"],
+        modes: ["bebop", "blues", "trading", "locked"],
         patch: "piano",
         soloStem: true,
         autoSong: true,
@@ -1083,7 +1126,7 @@
           if (cueKey !== lastCueKey) {
             lastCueKey = cueKey;
             nowBar.textContent = `Bar ${cue.bar_index + 1} / ${cur.data.totalBars}`;
-            nowRole.textContent = cue.role_label;
+            nowDevice.textContent = cue.solo_device || cue.role_label;
             nowScale.textContent = `${cue.chord_symbol} → ${cue.scale_name}`;
             paintStage(cue.lh_pitches, cue.rh_pitches, cue.solo_pitches);
 
@@ -1177,6 +1220,23 @@
       stemSoloBtn.classList.toggle("rose-on", state.solo);
     }
 
+    function syncSoloPills() {
+      const m = modeSel.value;
+      document.querySelectorAll(".solo-pill").forEach(el => {
+        el.classList.toggle("active", el.dataset.soloMode === m);
+      });
+    }
+
+    function applyControlChange(forceJump = false) {
+      syncSoloPills();
+      if (state.playing && (forceJump || liveApplyChk.checked)) {
+        jumpToFreshChorus();
+      } else if (!state.playing) {
+        const preview = previewSpec(computeNextSpec(false));
+        applyChorusHeader(preview);
+      }
+    }
+
     function applyStation(stId, jumpIfPlaying) {
       const cfg = STATIONS[stId];
       if (!cfg) return;
@@ -1185,6 +1245,7 @@
       state.styleIdx = 0;
       state.modeIdx = 0;
       state.chorusesOnSong = 0;
+      state.chorusCounter = 0;
       songSel.value = cfg.songs[0];
       styleSel.value = cfg.styles[0];
       modeSel.value = cfg.modes[0];
@@ -1194,6 +1255,7 @@
       autoStyleChk.checked = cfg.autoStyle;
       autoModeChk.checked = cfg.autoMode;
       refreshStemBtns();
+      syncSoloPills();
 
       document.querySelectorAll(".station-card").forEach(el => {
         el.classList.toggle("active", el.dataset.station === stId);
@@ -1201,7 +1263,6 @@
       if (jumpIfPlaying && state.playing) {
         jumpToFreshChorus();
       } else {
-        // Preview the station's lead sheet & 8 pads immediately (<2 ms) even before Play!
         const preview = previewSpec(computeNextSpec(false));
         applyChorusHeader(preview);
       }
@@ -1211,13 +1272,28 @@
       btn.onclick = () => applyStation(btn.dataset.station, true);
     });
 
+    document.querySelectorAll(".solo-pill").forEach(btn => {
+      btn.onclick = () => {
+        const m = btn.dataset.soloMode;
+        modeSel.value = m;
+        autoModeChk.checked = false;
+        state.solo = m !== "comp";
+        // If picking Bebop or Blues on Chorus 1, jump straight into improvisation (chorusCounter >= 1)
+        if (m === "bebop" || m === "blues") state.chorusCounter = Math.max(state.chorusCounter, 1);
+        refreshStemBtns();
+        applyControlChange(true);
+      };
+    });
+
     togglePlayBtn.onclick = () => (state.playing ? stopRadio() : startRadio());
     skipNowBtn.onclick = () => {
-      state.chorusesOnSong = 99; // force advance to next song if auto-rotate is enabled
+      state.chorusesOnSong = 99;
       jumpToFreshChorus();
     };
     flipSeedBtn.onclick = () => {
       state.seed = ((state.seed + 7919) >>> 0) % 100000;
+      // Ensure chorusIndex >= 2 when asking for a fresh improvised solo on a tune with a written head!
+      state.chorusCounter = Math.max(state.chorusCounter, 1);
       jumpToFreshChorus();
     };
     saveMidiBtn.onclick = () => {
@@ -1228,19 +1304,19 @@
     };
 
     transposeRng.oninput = updateLabels;
+    transposeRng.onchange = () => applyControlChange(false);
     tempoRng.oninput = updateLabels;
-    stemDrumsBtn.onclick = () => { state.drums = !state.drums; refreshStemBtns(); };
-    stemBassBtn.onclick = () => { state.bass = !state.bass; refreshStemBtns(); };
-    stemCompBtn.onclick = () => { state.comp = !state.comp; refreshStemBtns(); };
-    stemSoloBtn.onclick = () => { state.solo = !state.solo; refreshStemBtns(); };
+    tempoRng.onchange = () => applyControlChange(false);
+    stemDrumsBtn.onclick = () => { state.drums = !state.drums; refreshStemBtns(); applyControlChange(false); };
+    stemBassBtn.onclick = () => { state.bass = !state.bass; refreshStemBtns(); applyControlChange(false); };
+    stemCompBtn.onclick = () => { state.comp = !state.comp; refreshStemBtns(); applyControlChange(false); };
+    stemSoloBtn.onclick = () => { state.solo = !state.solo; refreshStemBtns(); applyControlChange(false); };
 
-    // Preview new song/style lead sheet & pads when changed while idle
-    for (const sel of [songSel, styleSel, modeSel]) {
+    // Live apply or instant preview whenever Song, Comping Style, Solo Mode, or Patch changes!
+    for (const sel of [songSel, styleSel, modeSel, patchSel]) {
       sel.onchange = () => {
-        if (!state.playing) {
-          const preview = previewSpec(computeNextSpec(false));
-          applyChorusHeader(preview);
-        }
+        if (sel === songSel) state.chorusCounter = 0;
+        applyControlChange(false);
       };
     }
 

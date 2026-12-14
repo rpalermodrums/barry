@@ -26,6 +26,7 @@ pub mod movement;
 pub mod reharm;
 pub mod sixth_dim;
 pub mod solo_piano;
+pub mod soloist;
 pub mod standards;
 pub mod theory;
 pub mod workshop;
@@ -70,6 +71,7 @@ pub use solo_piano::{
     arrange_solo_piano, builtin_solo_pieces, harmonize_line_locked_hands, lookup_solo_piece,
     ChordMelodyPiece, MelodyNote, SoloPianoArrangement, SoloPianoSlice, SoloStyle,
 };
+pub use soloist::{improvise_barry_solo, SoloistChorus, SoloistNote, SoloistStyle};
 pub use standards::{builtin_standards, lookup_standard, JazzStandard};
 pub use theory::{
     bipolar_morph, closest_bipolar_origin, explain_any_voicing, monk_voicing_corpus, BipolarClass,

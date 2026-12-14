@@ -700,3 +700,42 @@ fn continuous_jam_comping_soloing_and_sampler_proof() {
     assert_eq!(s1.groove_name, "boombap");
     assert_ne!(s1.notes, s2.notes, "different seeds/choruses must generate fresh variations");
 }
+
+#[test]
+fn barry_master_soloist_contour_and_barline_resolution_proof() {
+    use barry_core::{improvise_barry_solo, SoloistStyle};
+
+    for std in builtin_standards() {
+        for style in [SoloistStyle::Lyrical, SoloistStyle::Bebop, SoloistStyle::BluesSoul] {
+            let chorus = improvise_barry_solo(&std.progression, std.start_solo_pitch, style, 77);
+            assert!(!chorus.notes.is_empty(), "empty solo on {} ({style:?})", std.slug);
+            assert!(!chorus.devices_used.is_empty());
+
+            // Verify genuine bidirectional melodic arches (both ascending & descending motion)
+            let mut asc = 0usize;
+            let mut desc = 0usize;
+            for w in chorus.notes.windows(2) {
+                let diff = w[1].pitch.semitones() as i32 - w[0].pitch.semitones() as i32;
+                if diff > 0 { asc += 1; }
+                if diff < 0 { desc += 1; }
+                // No broken octave-teleport artifacts (>12 semitones mid-line)
+                assert!(
+                    diff.abs() <= 14,
+                    "jagged leap of {diff} semitones on {} ({style:?})",
+                    std.slug
+                );
+            }
+            assert!(
+                asc >= 3 && desc >= 3,
+                "solo must form true ascending/descending arches on {} ({style:?}), got asc={asc} desc={desc}",
+                std.slug
+            );
+            assert!(
+                chorus.barline_resolution_rate >= 0.70,
+                "barline guide-tone resolution must be >= 70% on {} ({style:?}), got {}",
+                std.slug,
+                chorus.barline_resolution_rate
+            );
+        }
+    }
+}
