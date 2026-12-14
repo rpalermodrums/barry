@@ -1,0 +1,33 @@
+import init, { renderJamChorus } from "../pkg/barry_wasm.js";
+
+const ready = init();
+
+self.onmessage = async (ev) => {
+  const { id, spec } = ev.data;
+  try {
+    await ready;
+    const t0 = performance.now();
+    const data = renderJamChorus(
+      spec.songSlug,
+      spec.compStyle,
+      spec.soloMode,
+      spec.chorusIndex,
+      spec.seed,
+      spec.transposeSemitones,
+      spec.tempoScale,
+      spec.patchMode,
+      spec.drumsEnabled,
+      spec.bassEnabled,
+      spec.compEnabled,
+      spec.soloEnabled
+    );
+    const renderMs = Math.round(performance.now() - t0);
+    // Zero-copy transfer of the stereo Float32Array PCM + MIDI bytes back to the main thread!
+    const transfers = [];
+    if (data.pcm && data.pcm.buffer) transfers.push(data.pcm.buffer);
+    if (data.midiBytes && data.midiBytes.buffer) transfers.push(data.midiBytes.buffer);
+    self.postMessage({ id, ok: true, renderMs, data }, transfers);
+  } catch (err) {
+    self.postMessage({ id, ok: false, error: String(err) });
+  }
+};

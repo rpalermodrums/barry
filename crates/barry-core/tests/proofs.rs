@@ -280,7 +280,7 @@ fn all_five_builtin_standards_trio_and_melody_harmonization() {
     assert_eq!(dim_arp.timeline.len(), 4);
 
     let standards = builtin_standards();
-    assert_eq!(standards.len(), 5);
+    assert_eq!(standards.len(), 10);
     for std in standards {
         let line = generate_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, 7)
             .unwrap_or_else(|e| panic!("bebop line failed on {}: {e}", std.slug));
@@ -631,4 +631,72 @@ fn human_phrased_bebop_with_triplets_rests_and_upbeats_proof() {
         "human phrased solo must preserve strong downbeat lock, got {}",
         phrased.downbeat_chord_tone_ratio
     );
+}
+
+#[test]
+fn continuous_jam_comping_soloing_and_sampler_proof() {
+    use barry_core::{generate_jam_chorus, CompingStyle, JamRequest, SoloMode};
+
+    let styles = [
+        CompingStyle::SwingSyncopated,
+        CompingStyle::FourBeatPulse,
+        CompingStyle::RootlessFloat,
+        CompingStyle::BossaClave,
+        CompingStyle::BoomBapChops,
+        CompingStyle::OpenTenthRub,
+    ];
+    let modes = [
+        SoloMode::CompOnly,
+        SoloMode::BebopSolo,
+        SoloMode::LockedHands,
+        SoloMode::TradingFours,
+        SoloMode::SamplerChop,
+    ];
+
+    // Every built-in standard works across rotating comping styles, solo modes, and key transpositions
+    for (idx, std) in builtin_standards().iter().enumerate() {
+        let style = styles[idx % styles.len()];
+        let mode = modes[idx % modes.len()];
+        let shift = ((idx as i8 % 5) - 2) * 2;
+        let req = JamRequest {
+            song_slug: std.slug.clone(),
+            comp_style: style,
+            solo_mode: mode,
+            chorus_index: (idx as u32) + 1,
+            seed: 42 + idx as u64,
+            transpose_semitones: shift,
+            bpm_override: None,
+            bass_enabled: true,
+            comp_enabled: true,
+            solo_enabled: true,
+        };
+        let ch = generate_jam_chorus(&req).unwrap();
+        assert!(!ch.notes.is_empty(), "empty notes on {}", std.slug);
+        assert!(!ch.cues.is_empty(), "empty cues on {}", std.slug);
+        assert_eq!(ch.sampler_pads.len(), 8, "must always generate 8 sampler pads");
+        assert!(ch.total_beats >= 16.0);
+    }
+
+    // Verify SamplerChop re-sequences 8 pads and two distinct seeds produce different improvisations
+    let s1 = generate_jam_chorus(&JamRequest {
+        song_slug: "dusty-rhodes-loop".into(),
+        comp_style: CompingStyle::BoomBapChops,
+        solo_mode: SoloMode::SamplerChop,
+        chorus_index: 1,
+        seed: 101,
+        ..Default::default()
+    })
+    .unwrap();
+    let s2 = generate_jam_chorus(&JamRequest {
+        song_slug: "dusty-rhodes-loop".into(),
+        comp_style: CompingStyle::BoomBapChops,
+        solo_mode: SoloMode::SamplerChop,
+        chorus_index: 2,
+        seed: 202,
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(s1.pad_sequence.len(), 8);
+    assert_eq!(s1.groove_name, "boombap");
+    assert_ne!(s1.notes, s2.notes, "different seeds/choruses must generate fresh variations");
 }

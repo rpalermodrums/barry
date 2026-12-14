@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use amadeus_audio::{render_timeline, AuditionConfig, SynthPatch};
+use amadeus_audio::{render_timeline, AuditionConfig, DrumGroove, SynthPatch};
 use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
@@ -13,12 +13,12 @@ use barry_core::{
     chromatic_scale_rule, collapse_ii_v_to_dominant, contrary_motion_cycle, contrary_split_cycle,
     cross_parent_hops, descend_with_half_steps, descend_with_metric_start, dominant_eight_triads,
     dominant_four_minors, explain_any_voicing, four_brothers, four_resolutions_to_tonic,
-    generate_bebop_line, generate_phrased_bebop_line, guitar_drop_cycle,
+    generate_bebop_line, generate_jam_chorus, generate_phrased_bebop_line, guitar_drop_cycle,
     harmonize_line_locked_hands, insert_diminished_bridges, lookup_solo_piece, lookup_standard,
     map_chord_to_scales, monk_voicing_corpus, move_under_melody, put_minor_in_front_of_dominants,
     reharmonize_progression, sixth_dim_triads, sixth_dim_two_voice, BebopScaleFamily, BipolarMove,
-    ChromaticSkipStyle, ContrarySplit, DiminishedParent, MetricStart, MotionMode, SixthDimKind,
-    SixthDimScale, SoloStyle, SpreadKind, TwoVoiceMode,
+    ChromaticSkipStyle, CompingStyle, ContrarySplit, DiminishedParent, JamRequest, MetricStart,
+    MotionMode, SixthDimKind, SixthDimScale, SoloMode, SoloStyle, SpreadKind, TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
 
@@ -2538,4 +2538,441 @@ pub fn story_full_blues_concert(piano: bool) -> Result<JsValue, JsValue> {
     }
 
     build_story_response_ex(evs, cues, bpm, 0.62, 0.0, piano, true, true)
+}
+
+
+// ============================================================================
+// Continuous Multi-Song Comping, Soloing & Crate-Digging Sampler Radio API
+// ============================================================================
+
+#[derive(serde::Serialize)]
+struct JamSongMeta {
+    slug: String,
+    title: String,
+    key_name: String,
+    default_bpm: f64,
+    total_beats: f64,
+    bars: usize,
+}
+
+#[derive(serde::Serialize)]
+struct JamOptionMeta {
+    id: &'static str,
+    label: &'static str,
+}
+
+#[derive(serde::Serialize)]
+struct JamCatalogResponse {
+    songs: Vec<JamSongMeta>,
+    comp_styles: Vec<JamOptionMeta>,
+    solo_modes: Vec<JamOptionMeta>,
+}
+
+/// Full catalog of built-in songs, comping styles, and solo/sampler modes for Continuous Radio.
+#[wasm_bindgen(js_name = "jamCatalog")]
+pub fn jam_catalog_js() -> Result<JsValue, JsValue> {
+    let songs = builtin_standards()
+        .into_iter()
+        .map(|s| {
+            let beats = s.progression.total_duration().to_f64();
+            JamSongMeta {
+                slug: s.slug,
+                title: s.title,
+                key_name: s.key_name,
+                default_bpm: s.default_bpm,
+                total_beats: beats,
+                bars: (beats / 4.0).ceil() as usize,
+            }
+        })
+        .collect();
+
+    let comp_styles = vec![
+        JamOptionMeta { id: "swing", label: "Swing Upbeat Comp" },
+        JamOptionMeta { id: "four-beat", label: "4-to-the-Bar Pulse" },
+        JamOptionMeta { id: "rootless", label: "Rootless Watercolor" },
+        JamOptionMeta { id: "bossa", label: "Bossa Nova Clave" },
+        JamOptionMeta { id: "boombap", label: "Dusty Boom-Bap Chops" },
+        JamOptionMeta { id: "open-tenth", label: "Open-10th Halo" },
+    ];
+
+    let solo_modes = vec![
+        JamOptionMeta { id: "bebop", label: "Phrased Bebop Solo + Comp" },
+        JamOptionMeta { id: "comp", label: "Comping Only (Practice Band)" },
+        JamOptionMeta { id: "locked", label: "5-Voice Locked-Hands Solo" },
+        JamOptionMeta { id: "trading", label: "Trading 4s (Solo ↔ Rhythm)" },
+        JamOptionMeta { id: "sampler", label: "8-Pad MPC Sample Chop" },
+    ];
+
+    serde_wasm_bindgen::to_value(&JamCatalogResponse {
+        songs,
+        comp_styles,
+        solo_modes,
+    })
+    .map_err(to_js_err)
+}
+
+fn resolve_patch(patch_mode: &str, style: CompingStyle, mode: SoloMode) -> SynthPatch {
+    match patch_mode.trim().to_ascii_lowercase().as_str() {
+        "rhodes" | "ep" | "electric" => SynthPatch::ElectricPiano,
+        "piano" | "concert" => SynthPatch::WarmPiano,
+        _ => {
+            if mode == SoloMode::SamplerChop
+                || matches!(style, CompingStyle::BoomBapChops | CompingStyle::BossaClave)
+            {
+                SynthPatch::ElectricPiano
+            } else {
+                SynthPatch::WarmPiano
+            }
+        }
+    }
+}
+
+fn resolve_groove(groove_name: &str) -> DrumGroove {
+    match groove_name {
+        "bossa" => DrumGroove::Bossa,
+        "boombap" => DrumGroove::BoomBap,
+        "brushes" => DrumGroove::BalladBrushes,
+        _ => DrumGroove::Swing,
+    }
+}
+
+#[derive(serde::Serialize)]
+struct JamCueJs {
+    start_sec: f64,
+    end_sec: f64,
+    start_beat: f64,
+    end_beat: f64,
+    bar_index: usize,
+    chord_symbol: String,
+    scale_name: String,
+    role_label: String,
+    lh_pitches: Vec<String>,
+    rh_pitches: Vec<String>,
+    solo_pitches: Vec<String>,
+    pad_index: Option<u8>,
+}
+
+#[derive(serde::Serialize)]
+struct SamplerPadJs {
+    pad_index: u8,
+    chord_symbol: String,
+    scale_name: String,
+    label: String,
+    duration_beats: f64,
+}
+
+/// Render a bar-exact, gapless-ready chorus for continuous multi-song comping, soloing, or MPC sampling!
+#[wasm_bindgen(js_name = "renderJamChorus")]
+#[allow(clippy::too_many_arguments)]
+pub fn render_jam_chorus_js(
+    song_slug: &str,
+    comp_style: &str,
+    solo_mode: &str,
+    chorus_index: u32,
+    seed: u32,
+    transpose_semitones: i8,
+    tempo_scale: f64,
+    patch_mode: &str,
+    drums_enabled: bool,
+    bass_enabled: bool,
+    comp_enabled: bool,
+    solo_enabled: bool,
+) -> Result<JsValue, JsValue> {
+    let style = CompingStyle::from_str_loose(comp_style);
+    let mode = SoloMode::from_str_loose(solo_mode);
+    let req = JamRequest {
+        song_slug: song_slug.into(),
+        comp_style: style,
+        solo_mode: mode,
+        chorus_index: chorus_index.max(1),
+        seed: seed as u64,
+        transpose_semitones: transpose_semitones.clamp(-6, 6),
+        bpm_override: None,
+        bass_enabled,
+        comp_enabled,
+        solo_enabled,
+    };
+    let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
+
+    let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
+    let spb = 60.0 / bpm;
+    let patch = resolve_patch(patch_mode, style, mode);
+    let groove = resolve_groove(&chorus.groove_name);
+
+    let evs: Vec<TimedEvent<NoteEvent>> = chorus
+        .notes
+        .iter()
+        .map(|n| {
+            TimedEvent::new(
+                n.onset,
+                n.duration,
+                NoteEvent::new(n.pitch, n.velocity).with_voice(n.voice_index),
+            )
+        })
+        .collect();
+    let tl = Timeline::from_events(evs);
+
+    let cfg = AuditionConfig {
+        bpm,
+        swing_ratio: chorus.swing_ratio,
+        strum_ms: if style == CompingStyle::BoomBapChops { 8.0 } else { 14.0 },
+        melody_boost_db: 2.8,
+        sample_rate: 32_000,
+        patch,
+        tail_seconds: 0.72,
+        swing_drums: drums_enabled,
+        drum_groove: groove,
+        min_total_beats: Some(chorus.total_beats),
+        upright_bass_voice0: true,
+        room_ambience: true,
+        ..Default::default()
+    };
+
+    let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+    let musical_duration_sec = chorus.total_beats * spb;
+
+    let midi_bytes = encode_midi_bytes(
+        &tl,
+        &MidiOptions {
+            bpm,
+            swing_ratio: chorus.swing_ratio,
+            ..Default::default()
+        },
+    )
+    .unwrap_or_default();
+
+    let cues: Vec<JamCueJs> = chorus
+        .cues
+        .into_iter()
+        .map(|c| JamCueJs {
+            start_sec: c.start_beat * spb,
+            end_sec: c.end_beat * spb,
+            start_beat: c.start_beat,
+            end_beat: c.end_beat,
+            bar_index: c.bar_index,
+            chord_symbol: c.chord_symbol,
+            scale_name: c.scale_name,
+            role_label: c.role_label,
+            lh_pitches: c.lh_pitches,
+            rh_pitches: c.rh_pitches,
+            solo_pitches: c.solo_pitches,
+            pad_index: c.pad_index,
+        })
+        .collect();
+
+    let pads: Vec<SamplerPadJs> = chorus
+        .sampler_pads
+        .into_iter()
+        .map(|p| SamplerPadJs {
+            pad_index: p.pad_index,
+            chord_symbol: p.chord_symbol,
+            scale_name: p.scale_name,
+            label: p.label,
+            duration_beats: p.duration_beats,
+        })
+        .collect();
+
+    let obj = js_sys::Object::new();
+    let pcm_arr = js_sys::Float32Array::from(buf.samples.as_slice());
+    let midi_arr = js_sys::Uint8Array::from(midi_bytes.as_slice());
+    let set = |k: &str, v: JsValue| -> Result<(), JsValue> {
+        js_sys::Reflect::set(&obj, &JsValue::from_str(k), &v).map(|_| ())
+    };
+
+    set("pcm", pcm_arr.into())?;
+    set("midiBytes", midi_arr.into())?;
+    set("sampleRate", JsValue::from_f64(buf.sample_rate as f64))?;
+    set("musicalDurationSec", JsValue::from_f64(musical_duration_sec))?;
+    set("bufferDurationSec", JsValue::from_f64(buf.duration_seconds()))?;
+    set("songSlug", JsValue::from_str(&chorus.song_slug))?;
+    set("songTitle", JsValue::from_str(&chorus.song_title))?;
+    set("keyLabel", JsValue::from_str(&chorus.key_label))?;
+    set("compStyleLabel", JsValue::from_str(style.label()))?;
+    set("soloModeLabel", JsValue::from_str(mode.label()))?;
+    set("grooveName", JsValue::from_str(&chorus.groove_name))?;
+    set("bpm", JsValue::from_f64(bpm))?;
+    set("totalBeats", JsValue::from_f64(chorus.total_beats))?;
+    set("totalBars", JsValue::from_f64(chorus.total_bars as f64))?;
+    set("chorusIndex", JsValue::from_f64(chorus.chorus_index as f64))?;
+    set("seed", JsValue::from_f64(chorus.seed as f64))?;
+    set("cues", serde_wasm_bindgen::to_value(&cues).map_err(to_js_err)?)?;
+    set(
+        "progressionBars",
+        serde_wasm_bindgen::to_value(&chorus.progression_bars).map_err(to_js_err)?,
+    )?;
+    set("pads", serde_wasm_bindgen::to_value(&pads).map_err(to_js_err)?)?;
+    set(
+        "padSequence",
+        serde_wasm_bindgen::to_value(&chorus.pad_sequence).map_err(to_js_err)?,
+    )?;
+    Ok(obj.into())
+}
+
+/// Instantly render a single MPC Sampler Pad (0..7) so users can tap-audition live chops!
+#[wasm_bindgen(js_name = "renderSamplerPad")]
+#[allow(clippy::too_many_arguments)]
+pub fn render_sampler_pad_js(
+    song_slug: &str,
+    comp_style: &str,
+    seed: u32,
+    transpose_semitones: i8,
+    pad_index: u8,
+    tempo_scale: f64,
+    patch_mode: &str,
+    drums_enabled: bool,
+) -> Result<JsValue, JsValue> {
+    let style = CompingStyle::from_str_loose(comp_style);
+    let req = JamRequest {
+        song_slug: song_slug.into(),
+        comp_style: style,
+        solo_mode: SoloMode::SamplerChop,
+        chorus_index: 1,
+        seed: seed as u64,
+        transpose_semitones: transpose_semitones.clamp(-6, 6),
+        bpm_override: None,
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+    };
+    let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
+    let pad = chorus
+        .sampler_pads
+        .get((pad_index as usize) % chorus.sampler_pads.len().max(1))
+        .ok_or_else(|| JsValue::from_str("invalid pad index"))?;
+
+    let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(60.0, 240.0);
+    let patch = resolve_patch(patch_mode, style, SoloMode::SamplerChop);
+    let evs: Vec<TimedEvent<NoteEvent>> = pad
+        .notes
+        .iter()
+        .map(|n| {
+            TimedEvent::new(
+                n.onset,
+                n.duration,
+                NoteEvent::new(n.pitch, n.velocity).with_voice(n.voice_index),
+            )
+        })
+        .collect();
+    let tl = Timeline::from_events(evs);
+    let cfg = AuditionConfig {
+        bpm,
+        swing_ratio: 0.60,
+        strum_ms: 8.0,
+        melody_boost_db: 2.8,
+        sample_rate: 32_000,
+        patch,
+        tail_seconds: 0.45,
+        swing_drums: drums_enabled,
+        drum_groove: DrumGroove::BoomBap,
+        min_total_beats: Some(pad.duration_beats),
+        upright_bass_voice0: true,
+        room_ambience: true,
+        ..Default::default()
+    };
+    let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+
+    let lh: Vec<String> = pad
+        .notes
+        .iter()
+        .filter(|n| n.voice_index == 0)
+        .map(|n| n.pitch.to_string())
+        .take(2)
+        .collect();
+    let rh: Vec<String> = pad
+        .notes
+        .iter()
+        .filter(|n| (1..=4).contains(&n.voice_index))
+        .map(|n| n.pitch.to_string())
+        .take(5)
+        .collect();
+    let solo: Vec<String> = pad
+        .notes
+        .iter()
+        .filter(|n| n.voice_index == 5)
+        .map(|n| n.pitch.to_string())
+        .take(4)
+        .collect();
+
+    let obj = js_sys::Object::new();
+    let pcm_arr = js_sys::Float32Array::from(buf.samples.as_slice());
+    let set = |k: &str, v: JsValue| -> Result<(), JsValue> {
+        js_sys::Reflect::set(&obj, &JsValue::from_str(k), &v).map(|_| ())
+    };
+    set("pcm", pcm_arr.into())?;
+    set("sampleRate", JsValue::from_f64(buf.sample_rate as f64))?;
+    set("chordSymbol", JsValue::from_str(&pad.chord_symbol))?;
+    set("scaleName", JsValue::from_str(&pad.scale_name))?;
+    set("label", JsValue::from_str(&pad.label))?;
+    set("lhPitches", serde_wasm_bindgen::to_value(&lh).map_err(to_js_err)?)?;
+    set("rhPitches", serde_wasm_bindgen::to_value(&rh).map_err(to_js_err)?)?;
+    set("soloPitches", serde_wasm_bindgen::to_value(&solo).map_err(to_js_err)?)?;
+    Ok(obj.into())
+}
+
+/// Ultra-fast (<2 ms) metadata-only preview of a chorus (lead sheet, 8 sampler pads, pad sequence, BPM/key)
+/// without rendering PCM—used for instant UI responsiveness while idle or browsing stations.
+#[wasm_bindgen(js_name = "previewJamChorus")]
+#[allow(clippy::too_many_arguments)]
+pub fn preview_jam_chorus_js(
+    song_slug: &str,
+    comp_style: &str,
+    solo_mode: &str,
+    chorus_index: u32,
+    seed: u32,
+    transpose_semitones: i8,
+    tempo_scale: f64,
+) -> Result<JsValue, JsValue> {
+    let style = CompingStyle::from_str_loose(comp_style);
+    let mode = SoloMode::from_str_loose(solo_mode);
+    let req = JamRequest {
+        song_slug: song_slug.into(),
+        comp_style: style,
+        solo_mode: mode,
+        chorus_index: chorus_index.max(1),
+        seed: seed as u64,
+        transpose_semitones: transpose_semitones.clamp(-6, 6),
+        bpm_override: None,
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+    };
+    let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
+    let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
+    let pads: Vec<SamplerPadJs> = chorus
+        .sampler_pads
+        .into_iter()
+        .map(|p| SamplerPadJs {
+            pad_index: p.pad_index,
+            chord_symbol: p.chord_symbol,
+            scale_name: p.scale_name,
+            label: p.label,
+            duration_beats: p.duration_beats,
+        })
+        .collect();
+
+    let obj = js_sys::Object::new();
+    let set = |k: &str, v: JsValue| -> Result<(), JsValue> {
+        js_sys::Reflect::set(&obj, &JsValue::from_str(k), &v).map(|_| ())
+    };
+    set("songSlug", JsValue::from_str(&chorus.song_slug))?;
+    set("songTitle", JsValue::from_str(&chorus.song_title))?;
+    set("keyLabel", JsValue::from_str(&chorus.key_label))?;
+    set("compStyleLabel", JsValue::from_str(style.label()))?;
+    set("soloModeLabel", JsValue::from_str(mode.label()))?;
+    set("grooveName", JsValue::from_str(&chorus.groove_name))?;
+    set("bpm", JsValue::from_f64(bpm))?;
+    set("totalBeats", JsValue::from_f64(chorus.total_beats))?;
+    set("totalBars", JsValue::from_f64(chorus.total_bars as f64))?;
+    set("chorusIndex", JsValue::from_f64(chorus.chorus_index as f64))?;
+    set("seed", JsValue::from_f64(chorus.seed as f64))?;
+    set(
+        "progressionBars",
+        serde_wasm_bindgen::to_value(&chorus.progression_bars).map_err(to_js_err)?,
+    )?;
+    set("pads", serde_wasm_bindgen::to_value(&pads).map_err(to_js_err)?)?;
+    set(
+        "padSequence",
+        serde_wasm_bindgen::to_value(&chorus.pad_sequence).map_err(to_js_err)?,
+    )?;
+    Ok(obj.into())
 }

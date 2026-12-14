@@ -19,6 +19,7 @@ pub mod analysis;
 pub mod borrowing;
 pub mod error;
 pub mod genesis;
+pub mod jam;
 pub mod lattice;
 pub mod melody;
 pub mod movement;
@@ -40,6 +41,10 @@ pub use error::BarryError;
 pub use genesis::{
     are_brothers, diminished_parent_of, four_brothers, DiminishedHypercube, DiminishedParent,
     HypercubeVertexClass, WholeToneFamily,
+};
+pub use jam::{
+    generate_jam_chorus, CompingStyle, JamChorus, JamCue, JamNote, JamRequest, ProgressionBarInfo,
+    SamplerPadInfo, SoloMode,
 };
 pub use lattice::{
     cross_parent_hops, dominant_eight_triads, dominant_four_minors, DiminishedTriad,

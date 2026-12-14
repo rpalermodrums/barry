@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>barry · Endless Jazz Comping, Soloing & Crate-Digging Sampler Radio</title>
+  <style>
+    :root {
+      --bg: #0c0b10;
+      --bg-soft: #13111c;
+      --panel: #191624;
+      --panel-hi: #221e31;
+      --border: #2e2942;
+      --text: #f3f0ec;
+      --muted: #aba4be;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.16);
+      --sky: #60a5fa;
+      --sky-soft: rgba(96, 165, 250, 0.16);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.15);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.16);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1200px 620px at 16% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
+        radial-gradient(900px 560px at 88% 0%, rgba(167, 139, 250, 0.11), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 24px;
+      background: rgba(12, 11, 16, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.02em; font-size: 1.08rem; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 0.78rem; font-weight: 700;
+      padding: 4px 11px; border-radius: 999px;
+      background: var(--panel-hi); border: 1px solid var(--border); color: var(--muted);
+    }
+    .status-pill.live {
+      background: var(--mint-soft); border-color: rgba(52, 211, 153, 0.48); color: var(--mint);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: currentColor; }
+    .status-pill.live .dot { animation: pulseDot 1.2s ease-in-out infinite; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.75); } }
+
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .nav-link {
+      font-size: 0.82rem; font-weight: 650; text-decoration: none;
+      padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+      transition: all 0.14s;
+    }
+    .nav-link:hover { color: var(--text); border-color: var(--gold); }
+    .nav-link.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    /* Hero + Stations */
+    .hero {
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 3.2vw, 2.45rem); letter-spacing: -0.03em; line-height: 1.12; }
+    .hero p { margin: 0; color: var(--muted); max-width: 68ch; font-size: 0.96rem; }
+
+    .transport-bar {
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+      padding: 14px 16px; border-radius: 16px;
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.08), rgba(25, 22, 36, 0.96));
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      margin-bottom: 16px;
+    }
+    button, select {
+      font-family: inherit;
+      color: var(--text);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-hi);
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    button:hover, select:hover { border-color: var(--gold); }
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: #fbbf24;
+      color: #0c0b10;
+      font-weight: 800;
+      font-size: 0.98rem;
+      padding: 11px 22px;
+      box-shadow: 0 6px 24px rgba(245, 158, 11, 0.28);
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-primary.playing {
+      background: linear-gradient(135deg, #fb7185, #e11d48);
+      border-color: #fda4af;
+      color: #fff;
+      box-shadow: 0 6px 24px rgba(251, 113, 133, 0.28);
+    }
+    .btn-sec { padding: 9px 14px; font-size: 0.85rem; font-weight: 650; }
+    .btn-sec.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+    .btn-sec.mint-on { background: var(--mint-soft); border-color: var(--mint); color: var(--mint); }
+    .btn-sec.sky-on { background: var(--sky-soft); border-color: var(--sky); color: var(--sky); }
+    .btn-sec.rose-on { background: var(--rose-soft); border-color: var(--rose); color: var(--rose); }
+
+    /* Station preset pills */
+    .stations {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 10px; margin-bottom: 18px;
+    }
+    .station-card {
+      text-align: left; padding: 12px 14px; border-radius: 13px;
+      background: var(--panel); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .station-card .st-title { font-weight: 750; font-size: 0.92rem; color: var(--text); }
+    .station-card .st-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
+    .station-card.active {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.14), rgba(25, 22, 36, 0.95));
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+    }
+    .station-card.active .st-title { color: var(--gold); }
+
+    /* Main deck grid */
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .card-title {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .card-title h2 { margin: 0; font-size: 1.02rem; letter-spacing: -0.01em; }
+    .badge {
+      font-size: 0.72rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--panel-hi); border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.gold { background: var(--gold-soft); border-color: rgba(245, 158, 11, 0.45); color: var(--gold); }
+    .badge.sky { background: var(--sky-soft); border-color: rgba(96, 165, 250, 0.45); color: var(--sky); }
+    .badge.rose { background: var(--rose-soft); border-color: rgba(251, 113, 133, 0.45); color: var(--rose); }
+    .badge.mint { background: var(--mint-soft); border-color: rgba(52, 211, 153, 0.45); color: var(--mint); }
+    .badge.violet { background: var(--violet-soft); border-color: rgba(167, 139, 250, 0.45); color: var(--violet); }
+
+    /* Now Playing Stage */
+    .now-meta {
+      display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-bottom: 10px;
+    }
+    .now-song { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 4px; }
+    .now-sub { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .up-next {
+      font-size: 0.78rem; color: var(--violet); background: var(--violet-soft);
+      border: 1px solid rgba(167, 139, 250, 0.38); border-radius: 9px;
+      padding: 6px 10px; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+
+    .progress-track {
+      height: 7px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--border);
+      overflow: hidden; margin-bottom: 14px;
+    }
+    .progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--sky), var(--gold), var(--rose));
+      transition: width 0.08s linear;
+    }
+
+    /* Lead-Sheet Chord Grid */
+    .chord-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+    .chord-cell {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 9px;
+      transition: all 0.12s;
+    }
+    .chord-cell .ch-sym { font-weight: 800; font-size: 0.95rem; color: var(--text); }
+    .chord-cell .ch-sc { font-size: 0.69rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chord-cell.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.18);
+    }
+    .chord-cell.active .ch-sym { color: var(--gold); }
+    .chord-cell.active .ch-sc { color: #fde68a; }
+
+    /* Staff + Piano stage */
+    .stage-visual {
+      display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .staff-box {
+      background: #12101a; border: 1px solid #2b253d; border-radius: 8px; padding: 2px 4px;
+      flex: 0 0 auto;
+    }
+    .piano-box { flex: 1 1 320px; min-width: 260px; }
+    .legend { display: flex; gap: 12px; font-size: 0.74rem; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
+
+    /* 8-Pad MPC Crate-Digging Sampler Grid */
+    .pad-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px;
+      margin-top: 8px;
+    }
+    @media (max-width: 560px) { .pad-grid { grid-template-columns: repeat(2, 1fr); } }
+    .mpc-pad {
+      position: relative;
+      text-align: left;
+      padding: 11px 10px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #211d30, #161322);
+      border: 1.5px solid #352e4f;
+      min-height: 76px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .mpc-pad:hover { border-color: var(--rose); }
+    .mpc-pad .p-num { font-size: 0.68rem; font-weight: 800; color: var(--muted); letter-spacing: 0.06em; }
+    .mpc-pad .p-chord { font-size: 0.98rem; font-weight: 800; color: var(--text); }
+    .mpc-pad .p-scale { font-size: 0.67rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mpc-pad.hit {
+      background: linear-gradient(180deg, rgba(251, 113, 133, 0.34), rgba(245, 158, 11, 0.24));
+      border-color: var(--rose);
+      box-shadow: 0 0 20px rgba(251, 113, 133, 0.38);
+      transform: scale(0.98);
+    }
+    .mpc-pad.hit .p-num, .mpc-pad.hit .p-chord { color: #fff; }
+    .seq-ribbon {
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px;
+      font-size: 0.76rem; color: var(--muted);
+    }
+    .seq-step {
+      padding: 3px 8px; border-radius: 6px; background: var(--bg-soft); border: 1px solid var(--border);
+      font-weight: 750; font-size: 0.74rem;
+    }
+    .seq-step.cur { background: var(--rose-soft); border-color: var(--rose); color: var(--rose); }
+
+    /* Controls Sidebar */
+    .ctrl-group { margin-bottom: 13px; }
+    .ctrl-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 5px;
+    }
+    .ctrl-group select { width: 100%; padding: 8px 10px; font-size: 0.86rem; }
+    .chk-row { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .chk-row label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .stem-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .range-row { display: flex; align-items: center; gap: 10px; }
+    .range-row input[type="range"] { flex: 1; accent-color: var(--gold); }
+
+    /* Session History Tape */
+    .history-list {
+      display: flex; flex-direction: column; gap: 7px; max-height: 220px; overflow-y: auto;
+    }
+    .hist-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 7px 10px; border-radius: 9px; background: var(--bg-soft); border: 1px solid var(--border);
+      font-size: 0.78rem;
+    }
+    .hist-item strong { color: var(--text); }
+    .hist-item .meta { color: var(--muted); }
+    .hist-item button { padding: 4px 8px; font-size: 0.73rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>barry</span>
+      <span class="status-pill" id="liveStatus"><span class="dot"></span>Ready · Press Play to Stream</span>
+    </div>
+    <nav class="nav-links">
+      <a class="nav-link active" href="./radio.html">📻 Endless Radio &amp; Sampler</a>
+      <a class="nav-link" href="./story.html">✨ Guided Listening Tour</a>
+      <a class="nav-link" href="./index.html">Pro Studio (barry)</a>
+      <a class="nav-link" href="../../../amadeus/packages/amadeus-ts/demo/">Core Theory (amadeus)</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Endless Jazz Comping, Soloing &amp; Sampler Radio</h1>
+        <p>
+          Press play once and let Barry Harris's 6th-diminished engine run continuously across <strong>10 jazz forms</strong>,
+          <strong>6 comping styles</strong>, <strong>5 solo &amp; MPC chop modes</strong>, and <strong>all 12 keys</strong>—with
+          sample-accurate gapless chorus handoffs and instant MIDI capture.
+        </p>
+      </div>
+    </section>
+
+    <!-- Primary Transport -->
+    <section class="transport-bar">
+      <button id="togglePlayBtn" class="btn-primary">▶ Start Endless Jam</button>
+      <button id="skipNowBtn" class="btn-sec">⏭ Next Chorus / Tune</button>
+      <button id="flipSeedBtn" class="btn-sec">🎲 Fresh Solo / Flip</button>
+      <button id="saveMidiBtn" class="btn-sec">↓ Save Chorus MIDI</button>
+      <span style="margin-left:auto; font-size:0.8rem; color:var(--muted)" id="clockInfo">Gapless double-buffered Rust/WASM audio</span>
+    </section>
+
+    <!-- 4 One-Click Radio Stations -->
+    <section class="stations" id="stationGrid">
+      <button class="station-card active" data-station="jazz-club">
+        <span class="st-title">🌙 All-Night Jazz Club</span>
+        <span class="st-desc">Auto-cruises all 10 standards, evolving Swing / Rootless / Bossa / 4-Beat comping &amp; fresh Bebop, Locked-Hands, and Trading 4s solos.</span>
+      </button>
+      <button class="station-card" data-station="crate-dig">
+        <span class="st-title">🥁 Dusty Crate-Dig Sampler</span>
+        <span class="st-desc">Locks into Warm Rhodes + 8-Pad MPC Sample Chop &amp; Boom-Bap jazz flips—continuously slicing &amp; re-sequencing Barry 6th-dim phrases.</span>
+      </button>
+      <button class="station-card" data-station="practice-band">
+        <span class="st-title">🎹 Endless Comping Band</span>
+        <span class="st-desc">Solo muted! Pure live rhythm section (upright bass, groove drums, &amp; rotating Barry comping styles) for listening or playing along.</span>
+      </button>
+      <button class="station-card" data-station="bebop-burner">
+        <span class="st-title">🔥 Bebop &amp; Hard-Bop Burner</span>
+        <span class="st-desc">High-energy swing through Rhythm Changes, Blues, Cherokee, Giant Steps, and Autumn Leaves with Trading 4s &amp; 5-voice Locked-Hands!</span>
+      </button>
+    </section>
+
+    <section class="grid-main">
+      <!-- LEFT COLUMN: Live Now Playing Stage + 8-Pad Sampler -->
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card">
+          <div class="now-meta" id="nowBadges">
+            <span class="badge gold" id="bChorus">Chorus #1</span>
+            <span class="badge sky" id="bStyle">Swing Upbeat Comp</span>
+            <span class="badge rose" id="bMode">Phrased Bebop Solo + Comp</span>
+            <span class="badge mint" id="bGroove">swing · 156 BPM</span>
+          </div>
+          <div class="now-song" id="nowSongTitle">Autumn Leaves (A-Section)</div>
+          <div class="now-sub">
+            <span id="nowKey">Key: G minor</span>
+            <span id="nowBar">Bar 1 / 8</span>
+            <span id="nowRole">Ready</span>
+            <span id="nowScale" style="color:var(--gold)">6th-Dim Scale: —</span>
+          </div>
+
+          <div class="up-next" id="upNextBox">
+            <span><strong>Up Next (Queued):</strong> <span id="upNextText">Press ▶ Start Endless Jam to spin up the gapless engine</span></span>
+            <span style="font-size:0.72rem; opacity:0.85" id="bufferTag">Double-Buffer Ready</span>
+          </div>
+
+          <div class="progress-track"><div class="progress-fill" id="progFill"></div></div>
+
+          <!-- Live Lead-Sheet Progression Strip -->
+          <div class="chord-grid" id="chordGrid"></div>
+
+          <!-- Live Grand Staff + 4-Octave Piano -->
+          <div class="stage-visual">
+            <div class="staff-box" id="liveStaff"></div>
+            <div class="piano-box">
+              <div id="livePiano"></div>
+              <div class="legend">
+                <span><i class="swatch" style="background:#60a5fa"></i>Bass / LH</span>
+                <span><i class="swatch" style="background:#f59e0b"></i>Comping Voicing</span>
+                <span><i class="swatch" style="background:#fb7185"></i>Solo / Active Chop</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live 8-Pad MPC Sampler Deck -->
+        <div class="card">
+          <div class="card-title">
+            <h2>🎛️ Live 8-Pad Crate-Digging Sampler (Tap Pads or Keys 1–8)</h2>
+            <span class="badge rose" id="samplerStatus">Tap any pad to trigger chop</span>
+          </div>
+          <div class="pad-grid" id="padGrid"></div>
+          <div class="seq-ribbon" id="seqRibbon">
+            <span>Active Flip Sequence:</span>
+            <span style="color:var(--muted)">Switch Solo Mode to <strong>8-Pad MPC Sample Chop</strong> (or pick <strong>Dusty Crate-Dig Sampler</strong>) to auto-sequence live flips!</span>
+          </div>
+        </div>
+
+        <!-- Rolling Session History -->
+        <div class="card">
+          <div class="card-title">
+            <h2>📼 Session Tape (Captured Choruses)</h2>
+            <span class="badge" id="tapeCount">0 choruses</span>
+          </div>
+          <div class="history-list" id="historyList">
+            <div style="font-size:0.8rem; color:var(--muted)">Every chorus generated while the radio runs is logged here so you can grab its multi-track MIDI anytime.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Live Controls & Stem Mixer -->
+      <div class="card">
+        <div class="card-title">
+          <h2>🎚️ Live Band &amp; Radio Controls</h2>
+          <span class="badge violet">Takes effect seamlessly</span>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Song / Harmonic Form (10 Standards)</span></div>
+          <select id="songSel"></select>
+          <div class="chk-row">
+            <label><input type="checkbox" id="autoSongChk" checked /> Auto-rotate songs every 2 choruses</label>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Comping Style (6 Idioms)</span></div>
+          <select id="styleSel"></select>
+          <div class="chk-row">
+            <label><input type="checkbox" id="autoStyleChk" checked /> Auto-rotate comping styles</label>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Solo / Sampling Mode</span></div>
+          <select id="modeSel"></select>
+          <div class="chk-row">
+            <label><input type="checkbox" id="autoModeChk" checked /> Auto-evolve solo modes across choruses</label>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>Key Transposer (All 12 Keys)</span>
+            <span id="keyShiftLbl" style="color:var(--gold)">Original (0 st)</span>
+          </div>
+          <div class="range-row">
+            <input type="range" id="transposeRng" min="-6" max="6" step="1" value="0" />
+          </div>
+          <div class="chk-row">
+            <label><input type="checkbox" id="autoKeyChk" /> Auto-rotate keys each tune (12-key workout!)</label>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>Tempo Multiplier</span>
+            <span id="tempoLbl" style="color:var(--gold)">1.00×</span>
+          </div>
+          <div class="range-row">
+            <input type="range" id="tempoRng" min="0.70" max="1.30" step="0.05" value="1.00" />
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Keyboard Instrument</span></div>
+          <select id="patchSel">
+            <option value="auto" selected>Auto-Match Style (Piano for Swing · Rhodes for Bossa/Boom-Bap)</option>
+            <option value="piano">Concert Grand Piano</option>
+            <option value="rhodes">Warm Rhodes Electric Piano</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Live Band Stems (Next Chorus / Skip Now)</span></div>
+          <div class="stem-row">
+            <button id="stemDrumsBtn" class="btn-sec on">🥁 Drums: ON</button>
+            <button id="stemBassBtn" class="btn-sec sky-on">🎻 Bass: ON</button>
+            <button id="stemCompBtn" class="btn-sec mint-on">🎹 Comp: ON</button>
+            <button id="stemSoloBtn" class="btn-sec rose-on">🎷 Solo: ON</button>
+          </div>
+        </div>
+
+        <div style="font-size:0.77rem; color:var(--muted); border-top:1px solid var(--border); padding-top:12px; line-height:1.5;">
+          <strong>How continuous playback works:</strong> While Chorus <em>N</em> plays, Rust/WASM silently renders Chorus <em>N+1</em>
+          with a fresh improvisation seed and schedules it at the exact sample-accurate barline—letting the natural piano &amp; cymbal tail
+          ring seamlessly over Beat 1.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import init, {
+      jamCatalog,
+      previewJamChorus,
+      renderSamplerPad,
+    } from "../pkg/barry_wasm.js";
+
+    await init();
+    const catalog = jamCatalog();
+
+    // DOM elements
+    const liveStatus = document.getElementById("liveStatus");
+    const togglePlayBtn = document.getElementById("togglePlayBtn");
+    const skipNowBtn = document.getElementById("skipNowBtn");
+    const flipSeedBtn = document.getElementById("flipSeedBtn");
+    const saveMidiBtn = document.getElementById("saveMidiBtn");
+    const clockInfo = document.getElementById("clockInfo");
+
+    const songSel = document.getElementById("songSel");
+    const styleSel = document.getElementById("styleSel");
+    const modeSel = document.getElementById("modeSel");
+    const patchSel = document.getElementById("patchSel");
+    const autoSongChk = document.getElementById("autoSongChk");
+    const autoStyleChk = document.getElementById("autoStyleChk");
+    const autoModeChk = document.getElementById("autoModeChk");
+    const autoKeyChk = document.getElementById("autoKeyChk");
+    const transposeRng = document.getElementById("transposeRng");
+    const keyShiftLbl = document.getElementById("keyShiftLbl");
+    const tempoRng = document.getElementById("tempoRng");
+    const tempoLbl = document.getElementById("tempoLbl");
+
+    const stemDrumsBtn = document.getElementById("stemDrumsBtn");
+    const stemBassBtn = document.getElementById("stemBassBtn");
+    const stemCompBtn = document.getElementById("stemCompBtn");
+    const stemSoloBtn = document.getElementById("stemSoloBtn");
+
+    const bChorus = document.getElementById("bChorus");
+    const bStyle = document.getElementById("bStyle");
+    const bMode = document.getElementById("bMode");
+    const bGroove = document.getElementById("bGroove");
+    const nowSongTitle = document.getElementById("nowSongTitle");
+    const nowKey = document.getElementById("nowKey");
+    const nowBar = document.getElementById("nowBar");
+    const nowRole = document.getElementById("nowRole");
+    const nowScale = document.getElementById("nowScale");
+    const upNextText = document.getElementById("upNextText");
+    const bufferTag = document.getElementById("bufferTag");
+    const progFill = document.getElementById("progFill");
+    const chordGrid = document.getElementById("chordGrid");
+    const liveStaff = document.getElementById("liveStaff");
+    const livePiano = document.getElementById("livePiano");
+    const padGrid = document.getElementById("padGrid");
+    const seqRibbon = document.getElementById("seqRibbon");
+    const samplerStatus = document.getElementById("samplerStatus");
+    const historyList = document.getElementById("historyList");
+    const tapeCount = document.getElementById("tapeCount");
+
+    // Populate dropdowns from Rust catalog
+    for (const s of catalog.songs) {
+      const opt = document.createElement("option");
+      opt.value = s.slug;
+      opt.textContent = `${s.title} (${s.bars} bars · ${Math.round(s.default_bpm)} BPM)`;
+      songSel.appendChild(opt);
+    }
+    for (const st of catalog.comp_styles) {
+      const opt = document.createElement("option");
+      opt.value = st.id;
+      opt.textContent = st.label;
+      styleSel.appendChild(opt);
+    }
+    for (const m of catalog.solo_modes) {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = m.label;
+      modeSel.appendChild(opt);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4-Octave Piano & Live Grand Staff SVG (Zero Dependencies)
+    // -------------------------------------------------------------------------
+    const PC_MAP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const DIAT_POS = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+    function pitchToMidi(name) {
+      const m = /^([A-G])([#b]*)(-?\d+)$/.exec(name || "");
+      if (!m) return -1;
+      let alt = 0;
+      for (const ch of m[2]) alt += ch === "#" ? 1 : -1;
+      return (Number(m[3]) + 1) * 12 + PC_MAP[m[1]] + alt;
+    }
+    function parseStaffNote(p) {
+      const m = /^([A-G])([#b]*)(-?\d+)$/.exec(p || "");
+      if (!m) return { step: 28, acc: "", midi: 60 };
+      return { step: Number(m[3]) * 7 + DIAT_POS[m[1]], acc: m[2], midi: pitchToMidi(p) };
+    }
+    const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
+    const keyEls = new Map();
+    function buildPiano() {
+      const wW = 20, wH = 74, bW = 12, bH = 44;
+      let wx = 0;
+      const whites = [], blacks = [];
+      for (let m = 36; m < 84; m++) {
+        const pc = m % 12;
+        if (!isBlack(pc)) {
+          whites.push(`<rect id="rk-${m}" data-black="0" x="${wx}" y="0" width="${wW - 1}" height="${wH}" rx="2.5" fill="#e5e1db" stroke="#0c0b10" stroke-width="1"/>`);
+          wx += wW;
+        } else {
+          blacks.push(`<rect id="rk-${m}" data-black="1" x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="2" fill="#181622" stroke="#0c0b10" stroke-width="1"/>`);
+        }
+      }
+      livePiano.innerHTML = `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block; max-width:${wx}px">${whites.join("")}${blacks.join("")}</svg>`;
+      for (let m = 36; m < 84; m++) keyEls.set(m, document.getElementById(`rk-${m}`));
+    }
+    function renderGrandStaff(lh, rh, solo) {
+      const W = 166, H = 74;
+      const tTop = 11, bTop = 46, gap = 4.6;
+      const soloSet = new Set((solo || []).map(pitchToMidi));
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block">`;
+      for (let i = 0; i < 5; i++) {
+        svg += `<line x1="18" y1="${tTop + i * gap}" x2="${W - 6}" y2="${tTop + i * gap}" stroke="#393352" stroke-width="0.9"/>`;
+        svg += `<line x1="18" y1="${bTop + i * gap}" x2="${W - 6}" y2="${bTop + i * gap}" stroke="#393352" stroke-width="0.9"/>`;
+      }
+      svg += `<line x1="18" y1="${tTop}" x2="18" y2="${bTop + 4 * gap}" stroke="#595078" stroke-width="1.3"/>`;
+      svg += `<text x="5" y="${tTop + 15}" font-size="18" fill="#8b82a8">𝄞</text>`;
+      svg += `<text x="5" y="${bTop + 14}" font-size="14" fill="#8b82a8">𝄢</text>`;
+      const drawGroup = (pitches, col, forceBass, baseX) => {
+        const parsed = (pitches || []).map(parseStaffNote).sort((a, b) => a.midi - b.midi);
+        const seen = new Set();
+        let prev = -999, shift = 0;
+        for (const n of parsed) {
+          if (seen.has(n.midi) || n.midi < 0) continue;
+          seen.add(n.midi);
+          const onBass = forceBass || n.midi < 57;
+          const y = onBass
+            ? (bTop + 4 * gap) - (n.step - 18) * (gap / 2)
+            : (tTop + 4 * gap) - (n.step - 30) * (gap / 2);
+          const cy = Math.max(4, Math.min(H - 4, y));
+          shift = Math.abs(n.step - prev) <= 1 ? (shift === 0 ? 7.5 : 0) : 0;
+          prev = n.step;
+          const cx = baseX + shift;
+          const fill = soloSet.has(n.midi) ? "#fb7185" : col;
+          if (n.step === 28) svg += `<line x1="${cx - 6}" y1="${cy}" x2="${cx + 6}" y2="${cy}" stroke="#6c638a" stroke-width="0.9"/>`;
+          if (n.acc) svg += `<text x="${cx - 9}" y="${cy + 2.5}" font-size="8.5" font-weight="700" fill="${fill}">${n.acc.replace("#", "♯").replace("b", "♭")}</text>`;
+          svg += `<ellipse cx="${cx}" cy="${cy}" rx="3.7" ry="2.5" transform="rotate(-18 ${cx} ${cy})" fill="${fill}"/>`;
+        }
+      };
+      drawGroup(lh, "#60a5fa", true, 56);
+      drawGroup(rh, "#f59e0b", false, 98);
+      drawGroup(solo, "#fb7185", false, 134);
+      svg += `</svg>`;
+      liveStaff.innerHTML = svg;
+    }
+    function paintStage(lh, rh, solo) {
+      const lhSet = new Set((lh || []).map(pitchToMidi));
+      const rhSet = new Set((rh || []).map(pitchToMidi));
+      const soSet = new Set((solo || []).map(pitchToMidi));
+      for (const [m, el] of keyEls.entries()) {
+        if (!el) continue;
+        const black = el.dataset.black === "1";
+        if (soSet.has(m)) el.setAttribute("fill", "#fb7185");
+        else if (lhSet.has(m)) el.setAttribute("fill", "#60a5fa");
+        else if (rhSet.has(m)) el.setAttribute("fill", "#f59e0b");
+        else el.setAttribute("fill", black ? "#181622" : "#e5e1db");
+      }
+      renderGrandStaff(lh, rh, solo);
+    }
+    buildPiano();
+    paintStage([], [], []);
+
+    // -------------------------------------------------------------------------
+    // Station Presets & Continuous Radio State
+    // -------------------------------------------------------------------------
+    const STATIONS = {
+      "jazz-club": {
+        songs: catalog.songs.map(s => s.slug),
+        styles: ["swing", "rootless", "four-beat", "bossa", "open-tenth", "swing"],
+        modes: ["bebop", "locked", "trading", "bebop"],
+        patch: "auto",
+        soloStem: true,
+        autoSong: true,
+        autoStyle: true,
+        autoMode: true,
+      },
+      "crate-dig": {
+        songs: ["dusty-rhodes-loop", "minor-blues", "blue-bossa", "autumn-leaves", "so-what-modal", "all-the-things"],
+        styles: ["boombap", "rootless", "boombap"],
+        modes: ["sampler"],
+        patch: "rhodes",
+        soloStem: true,
+        autoSong: true,
+        autoStyle: false,
+        autoMode: false,
+      },
+      "practice-band": {
+        songs: catalog.songs.map(s => s.slug),
+        styles: ["swing", "four-beat", "rootless", "bossa", "open-tenth"],
+        modes: ["comp"],
+        patch: "auto",
+        soloStem: false,
+        autoSong: true,
+        autoStyle: true,
+        autoMode: false,
+      },
+      "bebop-burner": {
+        songs: ["rhythm-changes", "jazz-blues", "cherokee-bridge", "giant-steps-cycle", "autumn-leaves"],
+        styles: ["swing", "four-beat"],
+        modes: ["bebop", "trading", "locked"],
+        patch: "piano",
+        soloStem: true,
+        autoSong: true,
+        autoStyle: true,
+        autoMode: true,
+      },
+    };
+
+    const state = {
+      station: "jazz-club",
+      playing: false,
+      drums: true,
+      bass: true,
+      comp: true,
+      solo: true,
+      chorusCounter: 0,
+      chorusesOnSong: 0,
+      seed: Math.floor(Math.random() * 9000) + 100,
+      songIdx: 0,
+      styleIdx: 0,
+      modeIdx: 0,
+      keyShift: 0,
+      tempoScale: 1.0,
+      currentDisplay: null,
+      history: [],
+    };
+
+    let audioCtx = null;
+    let scheduledQueue = []; // { startTime, musicalEndTime, data, src }
+    let nextScheduleTime = 0;
+    let schedulerInterval = null;
+    let rafId = null;
+    let lastCueKey = "";
+
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function pcmToAudioBuffer(pcm, sr = 44100) {
+      const frames = Math.floor(pcm.length / 2);
+      const buf = audioCtx.createBuffer(2, frames, sr);
+      const l = buf.getChannelData(0);
+      const r = buf.getChannelData(1);
+      for (let i = 0; i < frames; i++) {
+        l[i] = pcm[i * 2];
+        r[i] = pcm[i * 2 + 1];
+      }
+      return buf;
+    }
+
+    function downloadMidi(midiBytes, filename) {
+      if (!midiBytes || !midiBytes.length) return;
+      const blob = new Blob([midiBytes], { type: "audio/midi" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function computeNextSpec(advance) {
+      const stCfg = STATIONS[state.station] || STATIONS["jazz-club"];
+      if (advance) {
+        state.chorusCounter += 1;
+        state.chorusesOnSong += 1;
+        state.seed = ((state.seed * 1664525 + 1013904223) >>> 0) % 100000;
+
+        if (autoSongChk.checked && state.chorusesOnSong > 2) {
+          state.chorusesOnSong = 1;
+          state.songIdx = (state.songIdx + 1) % stCfg.songs.length;
+          songSel.value = stCfg.songs[state.songIdx];
+          if (autoKeyChk.checked) {
+            const shifts = [0, 5, -2, 3, -4, 1, -6, -1, 4, -3, 2, -5];
+            state.keyShift = shifts[state.chorusCounter % shifts.length];
+            transposeRng.value = String(state.keyShift);
+            updateLabels();
+          }
+        }
+        if (autoStyleChk.checked && state.chorusCounter > 1) {
+          state.styleIdx = (state.styleIdx + 1) % stCfg.styles.length;
+          styleSel.value = stCfg.styles[state.styleIdx];
+        }
+        if (autoModeChk.checked && state.chorusCounter > 1) {
+          state.modeIdx = (state.modeIdx + 1) % stCfg.modes.length;
+          modeSel.value = stCfg.modes[state.modeIdx];
+        }
+      }
+      return {
+        songSlug: songSel.value,
+        compStyle: styleSel.value,
+        soloMode: modeSel.value,
+        chorusIndex: Math.max(1, state.chorusCounter),
+        seed: state.seed,
+        transposeSemitones: Number(transposeRng.value),
+        tempoScale: Number(tempoRng.value),
+        patchMode: patchSel.value,
+        drumsEnabled: state.drums,
+        bassEnabled: state.bass,
+        compEnabled: state.comp,
+        soloEnabled: state.solo,
+      };
+    }
+
+    function previewSpec(spec) {
+      return previewJamChorus(
+        spec.songSlug,
+        spec.compStyle,
+        spec.soloMode,
+        spec.chorusIndex,
+        spec.seed,
+        spec.transposeSemitones,
+        spec.tempoScale
+      );
+    }
+
+    // Background ES-Module Web Worker for 100% zero-jank off-main-thread WASM audio rendering!
+    const jamWorker = new Worker("./jam-worker.js", { type: "module" });
+    let workerReqId = 0;
+    const workerPending = new Map();
+    jamWorker.onmessage = (ev) => {
+      const { id, ok, renderMs, data, error } = ev.data;
+      const p = workerPending.get(id);
+      if (!p) return;
+      workerPending.delete(id);
+      if (ok) p.resolve({ data, renderMs });
+      else p.reject(new Error(error || "worker render error"));
+    };
+    function renderSpecAsync(spec) {
+      return new Promise((resolve, reject) => {
+        const id = ++workerReqId;
+        workerPending.set(id, { resolve, reject });
+        jamWorker.postMessage({ id, spec });
+      });
+    }
+
+    function renderPadsUi(data) {
+      padGrid.innerHTML = "";
+      const pads = data.pads || [];
+      for (const p of pads) {
+        const btn = document.createElement("button");
+        btn.className = "mpc-pad";
+        btn.dataset.pad = String(p.pad_index);
+        btn.innerHTML = `
+          <div class="p-num">PAD ${p.pad_index + 1} · KEY ${p.pad_index + 1}</div>
+          <div class="p-chord">${p.chord_symbol}</div>
+          <div class="p-scale">${p.scale_name}</div>
+        `;
+        btn.onclick = () => triggerManualPad(p.pad_index);
+        padGrid.appendChild(btn);
+      }
+
+      if (data.padSequence && data.padSequence.length) {
+        samplerStatus.textContent = `Auto-Flipping ${data.padSequence.length} Chops · Boom-Bap Pocket`;
+        seqRibbon.innerHTML = `<span>Active Flip Sequence:</span>` + data.padSequence
+          .map((pid, idx) => `<span class="seq-step" data-seq-step="${idx}">P${pid + 1}</span>`)
+          .join("");
+      } else {
+        samplerStatus.textContent = "Tap any pad (or keys 1–8) to audition live chops";
+        seqRibbon.innerHTML = `<span>Sampler Tip:</span><span>Pick <strong>8-Pad MPC Sample Chop</strong> or <strong>🥁 Dusty Crate-Dig Sampler</strong> to auto-flip these 8 chops continuously!</span>`;
+      }
+    }
+
+    function triggerManualPad(padIdx) {
+      ensureAudio();
+      const spec = computeNextSpec(false);
+      const res = renderSamplerPad(
+        spec.songSlug,
+        spec.compStyle,
+        spec.seed,
+        spec.transposeSemitones,
+        padIdx,
+        spec.tempoScale,
+        spec.patchMode,
+        state.drums
+      );
+      const buf = pcmToAudioBuffer(res.pcm, res.sampleRate || 32000);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      src.start();
+
+      // Flash pad & show on Grand Staff + Piano
+      padGrid.querySelectorAll(".mpc-pad").forEach(el => {
+        el.classList.toggle("hit", Number(el.dataset.pad) === padIdx);
+      });
+      setTimeout(() => {
+        const el = padGrid.querySelector(`.mpc-pad[data-pad="${padIdx}"]`);
+        if (el) el.classList.remove("hit");
+      }, 320);
+      paintStage(res.lhPitches, res.rhPitches, res.soloPitches);
+      nowScale.textContent = `Pad ${padIdx + 1} · ${res.chordSymbol} → ${res.scaleName}`;
+    }
+
+    function renderChordGrid(data) {
+      chordGrid.innerHTML = "";
+      (data.progressionBars || []).forEach((b, idx) => {
+        const div = document.createElement("div");
+        div.className = "chord-cell";
+        div.dataset.spanIdx = String(idx);
+        div.innerHTML = `<div class="ch-sym">${b.chord_symbol}</div><div class="ch-sc">${b.scale_name}</div>`;
+        chordGrid.appendChild(div);
+      });
+    }
+
+    function applyChorusHeader(data) {
+      state.currentDisplay = data;
+      bChorus.textContent = `Chorus #${data.chorusIndex}`;
+      bStyle.textContent = data.compStyleLabel;
+      bMode.textContent = data.soloModeLabel;
+      bGroove.textContent = `${data.grooveName} · ${Math.round(data.bpm)} BPM`;
+      nowSongTitle.textContent = data.songTitle;
+      nowKey.textContent = `Key: ${data.keyLabel}`;
+      renderChordGrid(data);
+      renderPadsUi(data);
+    }
+
+    function pushHistory(data) {
+      state.history.unshift({
+        chorusIndex: data.chorusIndex,
+        songTitle: data.songTitle,
+        keyLabel: data.keyLabel,
+        compStyleLabel: data.compStyleLabel,
+        soloModeLabel: data.soloModeLabel,
+        bpm: Math.round(data.bpm),
+        seed: data.seed,
+        midiBytes: data.midiBytes,
+        slug: data.songSlug,
+      });
+      if (state.history.length > 18) state.history.pop();
+      tapeCount.textContent = `${state.history.length} chorus${state.history.length === 1 ? "" : "es"}`;
+      historyList.innerHTML = "";
+      for (const h of state.history) {
+        const row = document.createElement("div");
+        row.className = "hist-item";
+        row.innerHTML = `
+          <div>
+            <strong>#${h.chorusIndex} · ${h.songTitle}</strong>
+            <div class="meta">${h.keyLabel} · ${h.compStyleLabel} · ${h.soloModeLabel} · ${h.bpm} BPM · seed ${h.seed}</div>
+          </div>
+          <button>↓ MIDI</button>
+        `;
+        row.querySelector("button").onclick = () =>
+          downloadMidi(h.midiBytes, `barry-${h.slug}-c${h.chorusIndex}-s${h.seed}.mid`);
+        historyList.appendChild(row);
+      }
+    }
+
+    let sessionGen = 0;
+    let workerBusy = false;
+
+    async function pumpQueue(gen) {
+      if (!state.playing || !audioCtx || gen !== sessionGen || workerBusy) return;
+      // Keep 1 full chorus scheduled ahead of the currently playing chorus so barlines are 100% gapless!
+      const now = audioCtx.currentTime;
+      const upcoming = scheduledQueue.filter(e => e.musicalEndTime > now);
+      if (upcoming.length >= 2) return;
+
+      workerBusy = true;
+      if (upcoming.length === 0) {
+        liveStatus.innerHTML = `<span class="dot"></span>Tuning up the band...`;
+        bufferTag.textContent = "Synthesizing in background worker...";
+      } else {
+        bufferTag.textContent = "Pre-rendering next chorus in background...";
+      }
+
+      try {
+        const spec = computeNextSpec(true);
+        const { data, renderMs } = await renderSpecAsync(spec);
+        if (!state.playing || gen !== sessionGen) {
+          workerBusy = false;
+          return;
+        }
+
+        const audioBuf = pcmToAudioBuffer(data.pcm, data.sampleRate || 32000);
+        const src = audioCtx.createBufferSource();
+        src.buffer = audioBuf;
+        src.connect(audioCtx.destination);
+
+        const startTime = Math.max(nextScheduleTime, audioCtx.currentTime + 0.06);
+        src.start(startTime);
+        const musicalEndTime = startTime + data.musicalDurationSec;
+        nextScheduleTime = musicalEndTime;
+
+        const entry = { startTime, musicalEndTime, data, src, displayed: false };
+        scheduledQueue.push(entry);
+        pushHistory(data);
+
+        liveStatus.innerHTML = `<span class="dot"></span>On Air · Continuous Gapless Stream`;
+        const activeNow = scheduledQueue.filter(e => e.musicalEndTime > audioCtx.currentTime);
+        if (activeNow.length >= 2) {
+          const nxt = activeNow[activeNow.length - 1].data;
+          upNextText.textContent = `Chorus #${nxt.chorusIndex} · ${nxt.songTitle} (${nxt.compStyleLabel} · ${nxt.soloModeLabel})`;
+          bufferTag.textContent = `Queued ahead (${renderMs} ms off-thread) · 0ms Gap`;
+        } else {
+          upNextText.textContent = `Pre-rendering Chorus #${data.chorusIndex + 1} in background worker...`;
+          bufferTag.textContent = `Rendered in ${renderMs} ms off-thread`;
+        }
+        clockInfo.textContent = `Background Worker render: ${renderMs} ms · 60fps UI · Seam overlap: 0.72 s`;
+      } catch (err) {
+        console.error(err);
+      } finally {
+        workerBusy = false;
+      }
+
+      // Immediately pre-render the NEXT chorus while the current one plays!
+      if (state.playing && gen === sessionGen) {
+        const activeNow = scheduledQueue.filter(e => e.musicalEndTime > audioCtx.currentTime);
+        if (activeNow.length < 2) {
+          pumpQueue(gen);
+        }
+      }
+    }
+
+    function schedulerTick() {
+      if (!state.playing || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      scheduledQueue = scheduledQueue.filter(e => now < e.musicalEndTime + 1.2);
+      pumpQueue(sessionGen);
+    }
+
+    function visualLoop() {
+      if (!state.playing || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const cur = scheduledQueue.find(e => now >= e.startTime - 0.03 && now < e.musicalEndTime);
+      if (cur) {
+        if (!cur.displayed) {
+          cur.displayed = true;
+          applyChorusHeader(cur.data);
+          // Refresh "Up Next" if another chunk is queued behind it
+          const idx = scheduledQueue.indexOf(cur);
+          if (idx >= 0 && scheduledQueue[idx + 1]) {
+            const nxt = scheduledQueue[idx + 1].data;
+            upNextText.textContent = `Chorus #${nxt.chorusIndex} · ${nxt.songTitle} (${nxt.compStyleLabel} · ${nxt.soloModeLabel})`;
+          }
+        }
+        const elapsed = Math.max(0, now - cur.startTime);
+        const pct = Math.min(100, (elapsed / Math.max(0.01, cur.data.musicalDurationSec)) * 100);
+        progFill.style.width = `${pct.toFixed(1)}%`;
+
+        const cues = cur.data.cues || [];
+        let activeCueIdx = 0;
+        for (let i = 0; i < cues.length; i++) {
+          if (elapsed >= cues[i].start_sec) activeCueIdx = i;
+        }
+        const cue = cues[activeCueIdx];
+        if (cue) {
+          const cueKey = `${cur.data.chorusIndex}:${activeCueIdx}`;
+          if (cueKey !== lastCueKey) {
+            lastCueKey = cueKey;
+            nowBar.textContent = `Bar ${cue.bar_index + 1} / ${cur.data.totalBars}`;
+            nowRole.textContent = cue.role_label;
+            nowScale.textContent = `${cue.chord_symbol} → ${cue.scale_name}`;
+            paintStage(cue.lh_pitches, cue.rh_pitches, cue.solo_pitches);
+
+            // Highlight lead-sheet chord tile (or MPC pad)
+            chordGrid.querySelectorAll(".chord-cell").forEach((el, i) => {
+              el.classList.toggle("active", cue.pad_index == null && i === activeCueIdx);
+            });
+            if (cue.pad_index != null) {
+              padGrid.querySelectorAll(".mpc-pad").forEach(el => {
+                el.classList.toggle("hit", Number(el.dataset.pad) === cue.pad_index);
+              });
+              seqRibbon.querySelectorAll(".seq-step").forEach((el, i) => {
+                el.classList.toggle("cur", i === activeCueIdx);
+              });
+            }
+          }
+        }
+      }
+      rafId = requestAnimationFrame(visualLoop);
+    }
+
+    function stopAllSources() {
+      for (const e of scheduledQueue) {
+        try { e.src.stop(); } catch {}
+      }
+      scheduledQueue = [];
+      lastCueKey = "";
+    }
+
+    function startRadio() {
+      ensureAudio();
+      stopAllSources();
+      sessionGen += 1;
+      workerBusy = false;
+      state.playing = true;
+      nextScheduleTime = audioCtx.currentTime + 0.08;
+      togglePlayBtn.textContent = "■ Stop Endless Jam";
+      togglePlayBtn.classList.add("playing");
+      liveStatus.classList.add("live");
+      liveStatus.innerHTML = `<span class="dot"></span>On Air · Continuous Gapless Stream`;
+
+      pumpQueue(sessionGen);
+      schedulerInterval = setInterval(schedulerTick, 350);
+      rafId = requestAnimationFrame(visualLoop);
+    }
+
+    function stopRadio() {
+      state.playing = false;
+      sessionGen += 1;
+      workerBusy = false;
+      if (schedulerInterval) clearInterval(schedulerInterval);
+      if (rafId) cancelAnimationFrame(rafId);
+      schedulerInterval = null;
+      rafId = null;
+      stopAllSources();
+      togglePlayBtn.textContent = "▶ Start Endless Jam";
+      togglePlayBtn.classList.remove("playing");
+      liveStatus.classList.remove("live");
+      liveStatus.innerHTML = `<span class="dot"></span>Stopped · Ready to Stream`;
+      progFill.style.width = "0%";
+    }
+
+    function jumpToFreshChorus() {
+      if (!state.playing) {
+        startRadio();
+        return;
+      }
+      stopAllSources();
+      sessionGen += 1;
+      workerBusy = false;
+      nextScheduleTime = audioCtx.currentTime + 0.06;
+      pumpQueue(sessionGen);
+    }
+
+    // -------------------------------------------------------------------------
+    // UI Wiring
+    // -------------------------------------------------------------------------
+    function updateLabels() {
+      const sh = Number(transposeRng.value);
+      keyShiftLbl.textContent = sh === 0 ? "Original (0 st)" : `${sh > 0 ? "+" : ""}${sh} semitones`;
+      tempoLbl.textContent = `${Number(tempoRng.value).toFixed(2)}×`;
+    }
+    function refreshStemBtns() {
+      stemDrumsBtn.textContent = `🥁 Drums: ${state.drums ? "ON" : "OFF"}`;
+      stemDrumsBtn.classList.toggle("on", state.drums);
+      stemBassBtn.textContent = `🎻 Bass: ${state.bass ? "ON" : "OFF"}`;
+      stemBassBtn.classList.toggle("sky-on", state.bass);
+      stemCompBtn.textContent = `🎹 Comp: ${state.comp ? "ON" : "OFF"}`;
+      stemCompBtn.classList.toggle("mint-on", state.comp);
+      stemSoloBtn.textContent = `🎷 Solo: ${state.solo ? "ON" : "OFF"}`;
+      stemSoloBtn.classList.toggle("rose-on", state.solo);
+    }
+
+    function applyStation(stId, jumpIfPlaying) {
+      const cfg = STATIONS[stId];
+      if (!cfg) return;
+      state.station = stId;
+      state.songIdx = 0;
+      state.styleIdx = 0;
+      state.modeIdx = 0;
+      state.chorusesOnSong = 0;
+      songSel.value = cfg.songs[0];
+      styleSel.value = cfg.styles[0];
+      modeSel.value = cfg.modes[0];
+      patchSel.value = cfg.patch;
+      state.solo = cfg.soloStem;
+      autoSongChk.checked = cfg.autoSong;
+      autoStyleChk.checked = cfg.autoStyle;
+      autoModeChk.checked = cfg.autoMode;
+      refreshStemBtns();
+
+      document.querySelectorAll(".station-card").forEach(el => {
+        el.classList.toggle("active", el.dataset.station === stId);
+      });
+      if (jumpIfPlaying && state.playing) {
+        jumpToFreshChorus();
+      } else {
+        // Preview the station's lead sheet & 8 pads immediately (<2 ms) even before Play!
+        const preview = previewSpec(computeNextSpec(false));
+        applyChorusHeader(preview);
+      }
+    }
+
+    document.querySelectorAll(".station-card").forEach(btn => {
+      btn.onclick = () => applyStation(btn.dataset.station, true);
+    });
+
+    togglePlayBtn.onclick = () => (state.playing ? stopRadio() : startRadio());
+    skipNowBtn.onclick = () => {
+      state.chorusesOnSong = 99; // force advance to next song if auto-rotate is enabled
+      jumpToFreshChorus();
+    };
+    flipSeedBtn.onclick = () => {
+      state.seed = ((state.seed + 7919) >>> 0) % 100000;
+      jumpToFreshChorus();
+    };
+    saveMidiBtn.onclick = () => {
+      if (state.currentDisplay && state.currentDisplay.midiBytes) {
+        const d = state.currentDisplay;
+        downloadMidi(d.midiBytes, `barry-${d.songSlug}-c${d.chorusIndex}-s${d.seed}.mid`);
+      }
+    };
+
+    transposeRng.oninput = updateLabels;
+    tempoRng.oninput = updateLabels;
+    stemDrumsBtn.onclick = () => { state.drums = !state.drums; refreshStemBtns(); };
+    stemBassBtn.onclick = () => { state.bass = !state.bass; refreshStemBtns(); };
+    stemCompBtn.onclick = () => { state.comp = !state.comp; refreshStemBtns(); };
+    stemSoloBtn.onclick = () => { state.solo = !state.solo; refreshStemBtns(); };
+
+    // Preview new song/style lead sheet & pads when changed while idle
+    for (const sel of [songSel, styleSel, modeSel]) {
+      sel.onchange = () => {
+        if (!state.playing) {
+          const preview = previewSpec(computeNextSpec(false));
+          applyChorusHeader(preview);
+        }
+      };
+    }
+
+    // Laptop keyboard shortcuts: 1-8 trigger MPC Pads, Space toggles Play/Stop
+    window.addEventListener("keydown", e => {
+      if (e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+      if (e.key >= "1" && e.key <= "8") {
+        triggerManualPad(Number(e.key) - 1);
+      } else if (e.code === "Space") {
+        e.preventDefault();
+        state.playing ? stopRadio() : startRadio();
+      }
+    });
+
+    // Boot initial preview (shows Autumn Leaves lead sheet + 8 pads right away!)
+    updateLabels();
+    applyStation("jazz-club", false);
+  </script>
+</body>
+</html>
