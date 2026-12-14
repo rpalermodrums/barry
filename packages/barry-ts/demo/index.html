@@ -4,17 +4,18 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230c0b0e'/><text x='16' y='23' text-anchor='middle' font-size='19' fill='%23f59e0b'>♫</text></svg>" />
-  <title>barry — Interactive Barry Harris Studio (Rust + WASM)</title>
+  <title>barry v0.3 — Theory of Theories &amp; Monk Studio (Rust + WASM)</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0c0b0e;
-      --panel: #16141b;
-      --panel-2: #1f1c26;
-      --border: #2c2838;
+      --bg: #0b0a0e;
+      --panel: #15131b;
+      --panel-2: #1e1b27;
+      --border: #2d293b;
       --accent: #f59e0b;
-      --accent-2: #fb7185;
+      --rub: #fb7185;
       --blue: #60a5fa;
+      --violet: #a78bfa;
       --green: #34d399;
       --text: #f3f0ea;
       --muted: #a19cab;
@@ -23,7 +24,7 @@
     body {
       margin: 0;
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-      background: radial-gradient(circle at top left, #221912 0%, var(--bg) 55%);
+      background: radial-gradient(circle at top left, #251a12 0%, var(--bg) 52%);
       color: var(--text);
       min-height: 100vh;
     }
@@ -33,29 +34,41 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      padding: 18px 28px;
+      padding: 15px 28px;
       border-bottom: 1px solid var(--border);
-      background: rgba(12, 11, 14, 0.88);
-      backdrop-filter: blur(8px);
+      background: rgba(11, 10, 14, 0.90);
+      backdrop-filter: blur(10px);
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
     }
-    .brand { display: flex; align-items: baseline; gap: 12px; }
+    .brand { display: flex; align-items: baseline; gap: 11px; flex-wrap: wrap; }
     .brand h1 { margin: 0; font-size: 1.45rem; letter-spacing: -0.02em; }
-    .badge { font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(245,158,11,0.16); color: var(--accent); border: 1px solid rgba(245,158,11,0.38); }
-    .nav-links { display: flex; gap: 10px; align-items: center; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(245,158,11,0.16); color: var(--accent); border: 1px solid rgba(245,158,11,0.40); }
+    .nav-links { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .nav-links a {
-      text-decoration: none; font-size: 0.85rem; padding: 6px 12px; border-radius: 8px;
+      text-decoration: none; font-size: 0.84rem; padding: 6px 12px; border-radius: 8px;
       border: 1px solid var(--border); color: var(--muted); transition: all 0.15s;
     }
     .nav-links a.active { background: rgba(245,158,11,0.16); color: var(--accent); border-color: var(--accent); }
     .nav-links a:hover { color: var(--text); border-color: var(--accent); }
 
-    main { max-width: 1200px; margin: 0 auto; padding: 24px 24px 64px; }
-    .subtitle { color: var(--muted); margin: 0 0 22px; font-size: 0.95rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 18px; }
-    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+    main { max-width: 1260px; margin: 0 auto; padding: 22px 24px 68px; }
+    .subtitle { color: var(--muted); margin: 0 0 18px; font-size: 0.94rem; line-height: 1.5; }
+    .mode-tabs { display: flex; gap: 10px; margin-bottom: 22px; flex-wrap: wrap; }
+    .mode-tab {
+      background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 16px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    }
+    .mode-tab.active {
+      background: linear-gradient(135deg, rgba(245,158,11,0.22), rgba(251,113,133,0.14));
+      color: var(--text); border-color: var(--accent);
+    }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(540px, 1fr)); gap: 18px; }
+    @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -64,26 +77,80 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.32);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.34);
     }
-    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .card h2 { margin: 0; font-size: 1.05rem; color: var(--accent); display: flex; align-items: center; gap: 8px; }
-    .num { font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; background: var(--panel-2); color: var(--muted); }
+    .card.full { grid-column: 1 / -1; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .card h2 { margin: 0; font-size: 1.06rem; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+    .num { font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; background: var(--panel-2); color: var(--muted); font-family: ui-monospace, monospace; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     input[type="text"], input[type="number"], select {
-      background: #100e14; color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 7px 11px; font-size: 0.88rem; outline: none;
+      background: #100e15; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 11px; font-size: 0.86rem; outline: none;
     }
     input[type="text"]:focus, select:focus { border-color: var(--accent); }
     button {
       background: var(--accent); color: #141009; font-weight: 700; border: none;
-      border-radius: 8px; padding: 7px 13px; font-size: 0.85rem; cursor: pointer; transition: filter 0.12s;
+      border-radius: 8px; padding: 7px 13px; font-size: 0.84rem; cursor: pointer; transition: filter 0.12s;
     }
     button:hover { filter: brightness(1.1); }
     button.sec { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
-    button.chip { background: #100e14; color: var(--muted); border: 1px solid var(--border); padding: 4px 10px; font-size: 0.78rem; font-weight: 500; }
+    button.rub-btn { background: rgba(251,113,133,0.18); color: #fda4af; border: 1px solid rgba(251,113,133,0.5); font-weight: 700; }
+    button.chip { background: #100e15; color: var(--muted); border: 1px solid var(--border); padding: 4px 10px; font-size: 0.77rem; font-weight: 500; }
     button.chip:hover, button.chip.active { color: var(--text); border-color: var(--accent); background: rgba(245,158,11,0.16); }
-    .viz-box { background: #0f0d13; border: 1px solid var(--border); border-radius: 10px; padding: 12px; overflow-x: auto; }
+
+    .viz-box { background: #0e0c13; border: 1px solid var(--border); border-radius: 10px; padding: 12px; overflow-x: auto; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .metric { background: #100e16; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .metric .k { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .metric .v { font-size: 0.88rem; font-weight: 700; margin-top: 2px; font-family: ui-monospace, monospace; }
+
+    .rub-box {
+      background: rgba(251,113,133,0.10); border: 1px solid rgba(251,113,133,0.42);
+      border-radius: 9px; padding: 10px 12px; font-size: 0.82rem; color: #fecdd3;
+    }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.76rem; color: var(--muted); align-items: center; }
+    .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+    /* Interactive Piano keys */
+    .piano-key { cursor: pointer; transition: filter 0.1s; }
+    .piano-key:hover { filter: brightness(1.18); }
+
+    /* Bipolar 4-voice morph columns */
+    .morph-cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .morph-col {
+      background: #100e16; border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+    }
+    .morph-col .orig { font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--muted); }
+    .morph-col .now { font-family: ui-monospace, monospace; font-size: 1.05rem; font-weight: 800; color: var(--accent); }
+    .morph-btns { display: flex; gap: 4px; }
+    .morph-btns button { padding: 4px 9px; font-size: 0.78rem; }
+
+    /* Lattice color cards */
+    .lattice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+    .triad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px; }
+    .l-card {
+      background: #110f17; border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .l-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .l-card.maj { border-left: 3px solid var(--accent); }
+    .l-card.min { border-left: 3px solid var(--violet); }
+    .l-card .title { font-weight: 800; font-size: 0.92rem; color: var(--text); }
+    .l-card .sub { font-size: 0.74rem; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+
+    /* Parent hop strip */
+    .hop-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hop-pill {
+      padding: 4px 9px; border-radius: 7px; font-size: 0.76rem; font-family: ui-monospace, monospace;
+      border: 1px solid var(--border); background: #110f17;
+    }
+    .hop-D0 { border-color: rgba(96,165,250,0.55); color: #93c5fd; }
+    .hop-D1 { border-color: rgba(245,158,11,0.55); color: #fcd34d; }
+    .hop-D2 { border-color: rgba(251,113,133,0.55); color: #fda4af; }
+
+    /* Legacy Foundations styles */
     .split-viz { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
     @media (max-width: 640px) { .split-viz { grid-template-columns: 1fr; } }
     .step-list { display: flex; flex-direction: column; gap: 5px; max-height: 310px; overflow-y: auto; }
@@ -94,7 +161,7 @@
     }
     .step-item:hover, .step-item.active { border-color: var(--accent); background: rgba(245,158,11,0.11); }
     .role-t { color: var(--green); font-weight: 700; }
-    .role-d { color: var(--accent-2); font-weight: 700; }
+    .role-d { color: var(--rub); font-weight: 700; }
     .borrow-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
     .b-card {
       background: #121018; border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px;
@@ -113,8 +180,8 @@
     .beat-cell .p { font-weight: 700; font-size: 0.9rem; font-family: ui-monospace, monospace; }
     .beat-cell .b { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
     pre {
-      background: #0f0d13; border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; margin: 0; font-size: 0.8rem; line-height: 1.48; overflow-x: auto;
+      background: #0e0c13; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin: 0; font-size: 0.79rem; line-height: 1.48; overflow-x: auto;
       white-space: pre-wrap; overflow-wrap: anywhere;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #ddd6ce;
     }
@@ -126,175 +193,353 @@
   <header>
     <div class="brand">
       <h1>barry</h1>
-      <span class="badge">Layer 2 · Barry Harris Superset (Rust + WASM)</span>
+      <span class="badge">v0.3 · Theory of Theories &amp; Monk Edition (Rust + WASM)</span>
       <span id="wasmStatus" class="status-pill">Loading WASM…</span>
     </div>
     <nav class="nav-links">
+      <select id="globalPatch" title="Global Synth Patch">
+        <option value="piano" selected>🎹 Warm Piano</option>
+        <option value="rhodes">⚡ Rhodes EP</option>
+      </select>
       <a href="/amadeus/packages/amadeus-ts/demo/">← amadeus Core Studio</a>
-      <a href="/barry/packages/barry-ts/demo/" class="active">barry (Barry Harris) Studio</a>
+      <a href="/barry/packages/barry-ts/demo/" class="active">barry Studio</a>
     </nav>
   </header>
 
   <main>
     <p class="subtitle">
-      Live interactive demos of <code>barry-core</code>: Four Scales of Chords, Alan Kingstone guitar Drop-2/Drop-3 cycles, 1/2/3-note borrowing, contrary motion &amp; static-melody counterpoint, descending half-step parity laws, and 5 jazz standards with a swinging 3-part Rhodes trio.
+      <strong>The Theory of Theories</strong> proved in Rust + WebAssembly: Bipolar Diminished Genesis ({−1, 0, +1}<sup>4</sup> × 3 Parents), <strong>Thelonious Monk's Retained-Borrow Semitone Rubs</strong>, <strong>Two-Hand Solo Piano</strong> (Clean Barry ↔ Monk Bite ↔ Locked-Hands), the complete <strong>4 Minors &amp; 8 Upper-Structure Triads</strong> Dominant Lattice, and <strong>5-4-3-2 → Locked-Hands</strong> Bebop Soloing.
     </p>
 
-    <div class="grid">
-      <!-- DEMO 1: Four Scales of Chords + Guitar Drop-2/3 -->
-      <section class="card">
-        <div class="card-head">
-          <h2><span class="num">01</span> Four Scales of Chords &amp; Guitar Drop Cycles</h2>
-          <button id="b1Play">▶ Play Full Cycle</button>
-        </div>
-        <div class="row">
-          <select id="b1Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>Ab</option><option>G</option><option>D</option></select>
-          <select id="b1Kind">
-            <option value="major6">Major 6th Diminished</option>
-            <option value="minor6">Minor 6th Diminished</option>
-            <option value="dom7">Dominant 7th Diminished</option>
-            <option value="dom7b5">Dominant 7b5 Diminished (T6)</option>
-          </select>
-          <select id="b1Spread"><option value="drop2">Drop 2</option><option value="drop3">Drop 3</option><option value="close">Close</option><option value="drop24">Drop 2+4</option></select>
-        </div>
-        <div class="viz-box split-viz">
-          <div id="b1Piano"></div>
-          <div id="b1Fret"></div>
-        </div>
-        <div class="step-list" id="b1Steps"></div>
-      </section>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-tab="masterclass">✦ Theory of Theories &amp; Monk Masterclass (5 God-Level Demos)</button>
+      <button class="mode-tab" data-tab="foundations">Foundations · 6th-Diminished Lab (6 Core Demos)</button>
+    </div>
 
-      <!-- DEMO 2: 1/2/3-Note Borrowing Lab -->
-      <section class="card">
-        <div class="card-head">
-          <h2><span class="num">02</span> 1 / 2 / 3-Note Borrowing Lab</h2>
-          <span style="font-size:0.78rem; color:var(--muted)">Click any card to hear it</span>
-        </div>
-        <div class="row">
-          <select id="b2Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>G</option></select>
-          <select id="b2Kind">
-            <option value="major6">Major 6th Dim</option>
-            <option value="minor6">Minor 6th Dim</option>
-            <option value="dom7">Dom 7th Dim</option>
-          </select>
-          <select id="b2Count">
-            <option value="1">Borrow 1 Note (Maj7, Fmaj7, Am(maj7)…)</option>
-            <option value="2">Borrow 2 Notes (Dm7, Em7, Fm(maj7)…)</option>
-            <option value="3">Borrow 3 Notes (G7, E7, Bm7b5…)</option>
-          </select>
-        </div>
-        <div class="borrow-grid" id="b2Grid"></div>
-      </section>
-
-      <!-- DEMO 3: Horizontal Counterpoint ("Movers vs. Hitters") -->
-      <section class="card">
-        <div class="card-head">
-          <h2><span class="num">03</span> Horizontal Counterpoint: Movers vs. Hitters</h2>
-        </div>
-        <div class="row">
-          <select id="b3Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>G</option></select>
-          <select id="b3Kind"><option value="major6">Major 6th Dim</option><option value="minor6">Minor 6th Dim</option></select>
-          <button id="b3PlayContrary">▶ Contrary Expansion</button>
-          <button id="b3PlayUnder" class="sec">▶ Static-Melody Inner Motion</button>
-        </div>
-        <div class="viz-box" id="b3Viz"></div>
-        <pre id="b3Out"></pre>
-      </section>
-
-      <!-- DEMO 4: Chord-to-6th-Diminished Mapper & Four Brothers -->
-      <section class="card">
-        <div class="card-head">
-          <h2><span class="num">04</span> Chord-to-Scale Mapper &amp; Four Brothers</h2>
-        </div>
-        <div class="row">
-          <input id="b4Sym" type="text" value="G7" style="width:120px" />
-          <div class="row" id="b4Presets">
-            <button class="chip">G7</button>
-            <button class="chip">G7alt</button>
-            <button class="chip">Cmaj7</button>
-            <button class="chip">Dm7</button>
-            <button class="chip">Bm7b5</button>
-            <button class="chip">G9sus4</button>
+    <!-- =================================================================== -->
+    <!-- TAB 1: THEORY OF THEORIES & MONK MASTERCLASS (5 GOD-LEVEL DEMOS)    -->
+    <!-- =================================================================== -->
+    <div id="tab-masterclass" class="view-section active">
+      <div class="grid">
+        <!-- M1: MONK SOLO VOICING X-RAY & INTERACTIVE 3-OCTAVE KEYBOARD -->
+        <section class="card full">
+          <div class="card-head">
+            <h2><span class="num">M1</span> Thelonious Monk Solo Voicing X-Ray &amp; Universal Decomposer</h2>
+            <div class="row">
+              <button id="m1PlayMonk">▶ Hear Monk Voicing</button>
+              <button id="m1PlayClean" class="sec">▶ Hear Clean Barry 6th-Dim</button>
+              <button id="m1PlayAB" class="rub-btn">▶ A/B Compare (Clean → Monk)</button>
+              <button id="m1Clear" class="sec">Clear Keys</button>
+            </div>
           </div>
-        </div>
-        <pre id="b4Out"></pre>
-      </section>
 
-      <!-- DEMO 5: Single-Note Bebop Half-Step Parity Lab -->
-      <section class="card">
-        <div class="card-head">
-          <h2><span class="num">05</span> Bebop Descending Half-Step Parity Rules</h2>
-          <button id="b5Play">▶ Play Swinging Line</button>
-        </div>
-        <div class="row">
-          <select id="b5Tonic"><option>G</option><option>C</option><option>F</option><option>Bb</option><option>D</option></select>
-          <select id="b5Family">
-            <option value="dominant">Dominant 7th (Mixolydian)</option>
-            <option value="major">Major (C6 Downbeats)</option>
-            <option value="minor6">Minor 6th</option>
-            <option value="dorian">Dorian (m7)</option>
-          </select>
-          <input id="b5Start" type="text" value="G5" style="width:68px" />
-          <select id="b5Hs">
-            <option value="">Auto Rule</option>
-            <option value="0">0 Half-Steps</option>
-            <option value="1">1 Half-Step</option>
-            <option value="2">2 Half-Steps</option>
-            <option value="3">3 Half-Steps</option>
-          </select>
-        </div>
-        <div class="viz-box">
-          <div id="b5Summary" style="font-size:0.84rem; color:var(--green); margin-bottom:10px; font-weight:600"></div>
-          <div class="beat-strip" id="b5Strip"></div>
-        </div>
-      </section>
+          <div class="row" id="m1Presets"></div>
 
-      <!-- DEMO 6: 5 Built-In Jazz Standards Trio Studio -->
-      <section class="card">
-        <div class="card-head">
-          <h2><span class="num">06</span> 5 Jazz Standards Trio Studio (Bass + Comp + Bebop)</h2>
-          <button id="b6Play">▶ Play Trio</button>
-        </div>
-        <div class="row">
-          <select id="b6Std" style="flex:1"></select>
-          <select id="b6Voice">
-            <option value="all">Full Trio</option>
-            <option value="melody">Solo Bebop Line</option>
-            <option value="comp">Solo Drop-2 Comping</option>
-            <option value="bass">Solo Walking Bass</option>
-          </select>
-        </div>
-        <div class="row">
-          <label>BPM <input id="b6Bpm" type="number" value="164" min="80" max="280" style="width:68px" /></label>
-          <label>Swing <input id="b6Swing" type="range" min="0.50" max="0.67" step="0.01" value="0.62" /><span id="b6SwingVal">0.62</span></label>
-          <label>Seed <input id="b6Seed" type="number" value="1" min="1" max="999" style="width:60px" /></label>
-        </div>
-        <pre id="b6Out"></pre>
-      </section>
+          <div class="viz-box">
+            <div class="row" style="justify-content:space-between; margin-bottom:8px">
+              <div class="legend">
+                <span><span class="dot" style="background:#60a5fa"></span>LH Bass / Anchor</span>
+                <span><span class="dot" style="background:#f59e0b"></span>Tonic 6th</span>
+                <span><span class="dot" style="background:#a78bfa"></span>Passing Dim7</span>
+                <span><span class="dot" style="background:#fb7185"></span>Monk Retained-Borrow Rub!</span>
+              </div>
+              <span style="font-size:0.75rem; color:var(--muted)">Click any piano key (C2–B4) to build or edit any voicing live</span>
+            </div>
+            <div id="m1Piano"></div>
+          </div>
+
+          <div id="m1Insight" style="font-size:0.86rem; color:#fde68a; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.28); border-radius:9px; padding:9px 12px"></div>
+          <div class="meta-grid" id="m1Metrics"></div>
+          <div id="m1Rubs"></div>
+        </section>
+
+        <!-- M2: BIPOLAR DIMINISHED MORPH MATRIX {-1, 0, +1}^4 -->
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">M2</span> Bipolar Diminished Morph Matrix ({−1, 0, +1}<sup>4</sup>)</h2>
+            <button id="m2Play">▶ Hear Morph</button>
+          </div>
+          <div class="row">
+            <select id="m2Parent">
+              <option value="2" selected>D2 · B°7 (D F Ab B)</option>
+              <option value="0">D0 · C°7 (C Eb Gb A)</option>
+              <option value="1">D1 · Db°7 (Db E G Bb)</option>
+            </select>
+            <div class="row" id="m2Presets">
+              <button class="chip" data-m="0,0,0,0">Pure Dim7</button>
+              <button class="chip" data-m="0,0,-1,0">Dom7 Brother</button>
+              <button class="chip" data-m="0,0,1,0">Minor-6th Sister</button>
+              <button class="chip" data-m="0,-1,-1,0">Major 6th</button>
+              <button class="chip" data-m="-1,0,-1,0">French Aug6 / 7♭5</button>
+              <button class="chip" data-m="0,0,-1,1">Contrary Quartal</button>
+              <button class="chip" data-m="0,1,-1,0">Contrary Maj7</button>
+              <button class="chip" data-m="-1,0,0,1">Monk m2 Cluster</button>
+            </div>
+          </div>
+          <div class="morph-cols" id="m2Cols"></div>
+          <div class="viz-box" id="m2Piano"></div>
+          <div class="meta-grid" id="m2Meta"></div>
+          <pre id="m2Expl"></pre>
+        </section>
+
+        <!-- M3: TWO-HAND SOLO PIANO BALLAD ARRANGER -->
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">M3</span> Two-Hand Solo Piano Arranger (Barry ↔ Monk ↔ Shearing)</h2>
+            <button id="m3Play">▶ Play Solo Piano</button>
+          </div>
+          <div class="row">
+            <select id="m3Piece" style="flex:1"></select>
+            <label>BPM <input id="m3Bpm" type="number" value="78" min="50" max="220" style="width:66px" /></label>
+          </div>
+          <div class="row" id="m3Styles">
+            <button class="chip" data-s="clean">Clean Barry (Inner Motion)</button>
+            <button class="chip active" data-s="monk">Monk Bite (Open 10ths + Rubs)</button>
+            <button class="chip" data-s="locked">Locked-Hands (5-Voice Shearing)</button>
+          </div>
+          <div class="viz-box">
+            <div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px">
+              Cross-Parent Modulation Map (D0 · D1 · D2)
+            </div>
+            <div class="hop-strip" id="m3Hops"></div>
+          </div>
+          <div class="meta-grid" id="m3Stats"></div>
+          <pre id="m3Slices" style="max-height:200px; overflow-y:auto"></pre>
+        </section>
+
+        <!-- M4: 4 MINORS & 8 UPPER-STRUCTURE TRIADS DOMINANT COLOR WHEEL -->
+        <section class="card full">
+          <div class="card-head">
+            <h2><span class="num">M4</span> The 4 Minors &amp; 8 Upper-Structure Triads of a Single Diminished Parent</h2>
+            <div class="row">
+              <select id="m4Dom">
+                <option value="G7" selected>G7 → C6 / Cm6</option>
+                <option value="C7">C7 → F6 / Fm6</option>
+                <option value="F7">F7 → Bb6 / Bbm6</option>
+                <option value="Bb7">Bb7 → Eb6 / Ebm6</option>
+                <option value="D7">D7 → G6 / Gm6</option>
+                <option value="Eb7">Eb7 → Ab6 / Abm6</option>
+                <option value="A7">A7 → D6 / Dm6</option>
+              </select>
+              <span id="m4ParentBadge" class="badge"></span>
+            </div>
+          </div>
+          <div style="font-size:0.8rem; color:var(--muted)">
+            Raise 1 note of the parent dim7 → <strong>4 Minor-6th Scales</strong> (click any card to hear <code>V7 → I6/Im6</code>):
+          </div>
+          <div class="lattice-grid" id="m4Minors"></div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-top:4px">
+            Lower 1 note (gold = <strong>4 Major Triads</strong>) or Raise 1 note (violet = <strong>4 Minor Triads</strong>) of 3-note dim7 subsets → <strong>All 8 Upper-Structure Triads</strong>:
+          </div>
+          <div class="triad-grid" id="m4Triads"></div>
+        </section>
+
+        <!-- M5: BEBOP 5-4-3-2 & CHROMATIC RULES -> LOCKED-HANDS TRANSFORMER -->
+        <section class="card full">
+          <div class="card-head">
+            <h2><span class="num">M5</span> Bebop 5-4-3-2 &amp; Chromatic Rules → Locked-Hands Block-Chord Soloing</h2>
+            <div class="row">
+              <button id="m5PlaySingle" class="sec">▶ Single-Note Line</button>
+              <button id="m5PlayLocked">▶ 5-Voice Locked-Hands</button>
+            </div>
+          </div>
+          <div class="row">
+            <select id="m5Chord">
+              <option value="G7" selected>G7 (Dominant)</option>
+              <option value="Cmaj7">Cmaj7 (Major)</option>
+              <option value="Dm7">Dm7 (Dorian)</option>
+              <option value="F7">F7 (Dominant)</option>
+              <option value="Bb7">Bb7 (Dominant)</option>
+            </select>
+            <select id="m5Phrase" style="flex:1; min-width:240px"></select>
+            <label>BPM <input id="m5Bpm" type="number" value="168" min="90" max="260" style="width:66px" /></label>
+          </div>
+          <div class="viz-box">
+            <div id="m5Meta" style="font-size:0.82rem; color:var(--green); font-weight:600; margin-bottom:8px"></div>
+            <div class="beat-strip" id="m5Strip"></div>
+          </div>
+          <div class="row" style="border-top:1px solid var(--border); padding-top:12px; justify-content:space-between">
+            <div class="row">
+              <strong style="font-size:0.85rem; color:var(--accent)">Full Standard A/B:</strong>
+              <select id="m5Std"></select>
+              <label>Seed <input id="m5Seed" type="number" value="1" min="1" max="99" style="width:56px" /></label>
+            </div>
+            <div class="row">
+              <button id="m5StdSingle" class="sec">▶ Standard Trio (Single-Note)</button>
+              <button id="m5StdLocked">▶ Standard Locked-Hands Solo!</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: FOUNDATIONS (6 CORE 6TH-DIMINISHED DEMOS FROM v0.2)          -->
+    <!-- =================================================================== -->
+    <div id="tab-foundations" class="view-section">
+      <div class="grid">
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">01</span> Four Scales of Chords &amp; Guitar Drop Cycles</h2>
+            <button id="b1Play">▶ Play Full Cycle</button>
+          </div>
+          <div class="row">
+            <select id="b1Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>Ab</option><option>G</option><option>D</option></select>
+            <select id="b1Kind">
+              <option value="major6">Major 6th Diminished</option>
+              <option value="minor6">Minor 6th Diminished</option>
+              <option value="dom7">Dominant 7th Diminished</option>
+              <option value="dom7b5">Dominant 7b5 Diminished (T6)</option>
+            </select>
+            <select id="b1Spread"><option value="drop2">Drop 2</option><option value="drop3">Drop 3</option><option value="close">Close</option><option value="drop24">Drop 2+4</option></select>
+          </div>
+          <div class="viz-box split-viz">
+            <div id="b1Piano"></div>
+            <div id="b1Fret"></div>
+          </div>
+          <div class="step-list" id="b1Steps"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">02</span> 1 / 2 / 3-Note Borrowing Lab</h2>
+            <span style="font-size:0.78rem; color:var(--muted)">Click any card to hear it</span>
+          </div>
+          <div class="row">
+            <select id="b2Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>G</option></select>
+            <select id="b2Kind">
+              <option value="major6">Major 6th Dim</option>
+              <option value="minor6">Minor 6th Dim</option>
+              <option value="dom7">Dom 7th Dim</option>
+            </select>
+            <select id="b2Count">
+              <option value="1">Borrow 1 Note (Maj7, Fmaj7, Am(maj7)…)</option>
+              <option value="2">Borrow 2 Notes (Dm7, Em7, Fm(maj7)…)</option>
+              <option value="3">Borrow 3 Notes (G7, E7, Bm7b5…)</option>
+            </select>
+          </div>
+          <div class="borrow-grid" id="b2Grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">03</span> Horizontal Counterpoint: Movers vs. Hitters</h2>
+          </div>
+          <div class="row">
+            <select id="b3Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>G</option></select>
+            <select id="b3Kind"><option value="major6">Major 6th Dim</option><option value="minor6">Minor 6th Dim</option></select>
+            <button id="b3PlayContrary">▶ Contrary Expansion</button>
+            <button id="b3PlayUnder" class="sec">▶ Static-Melody Inner Motion</button>
+          </div>
+          <div class="viz-box" id="b3Viz"></div>
+          <pre id="b3Out"></pre>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">04</span> Chord-to-Scale Mapper &amp; Four Brothers</h2>
+          </div>
+          <div class="row">
+            <input id="b4Sym" type="text" value="G7" style="width:120px" />
+            <div class="row" id="b4Presets">
+              <button class="chip">G7</button>
+              <button class="chip">G7alt</button>
+              <button class="chip">Cmaj7</button>
+              <button class="chip">Dm7</button>
+              <button class="chip">Bm7b5</button>
+              <button class="chip">G9sus4</button>
+            </div>
+          </div>
+          <pre id="b4Out"></pre>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">05</span> Bebop Descending Half-Step Parity Rules</h2>
+            <button id="b5Play">▶ Play Swinging Line</button>
+          </div>
+          <div class="row">
+            <select id="b5Tonic"><option>G</option><option>C</option><option>F</option><option>Bb</option><option>D</option></select>
+            <select id="b5Family">
+              <option value="dominant">Dominant 7th (Mixolydian)</option>
+              <option value="major">Major (C6 Downbeats)</option>
+              <option value="minor6">Minor 6th</option>
+              <option value="dorian">Dorian (m7)</option>
+            </select>
+            <input id="b5Start" type="text" value="G5" style="width:68px" />
+            <select id="b5Hs">
+              <option value="">Auto Rule</option>
+              <option value="0">0 Half-Steps</option>
+              <option value="1">1 Half-Step</option>
+              <option value="2">2 Half-Steps</option>
+              <option value="3">3 Half-Steps</option>
+            </select>
+          </div>
+          <div class="viz-box">
+            <div id="b5Summary" style="font-size:0.84rem; color:var(--green); margin-bottom:10px; font-weight:600"></div>
+            <div class="beat-strip" id="b5Strip"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">06</span> 5 Jazz Standards Trio Studio (Bass + Comp + Bebop)</h2>
+            <button id="b6Play">▶ Play Trio</button>
+          </div>
+          <div class="row">
+            <select id="b6Std" style="flex:1"></select>
+            <select id="b6Voice">
+              <option value="all">Full Trio</option>
+              <option value="melody">Solo Bebop Line</option>
+              <option value="comp">Solo Drop-2 Comping</option>
+              <option value="bass">Solo Walking Bass</option>
+            </select>
+          </div>
+          <div class="row">
+            <label>BPM <input id="b6Bpm" type="number" value="164" min="80" max="280" style="width:68px" /></label>
+            <label>Swing <input id="b6Swing" type="range" min="0.50" max="0.67" step="0.01" value="0.62" /><span id="b6SwingVal">0.62</span></label>
+            <label>Seed <input id="b6Seed" type="number" value="1" min="1" max="999" style="width:60px" /></label>
+          </div>
+          <pre id="b6Out"></pre>
+        </section>
+      </div>
     </div>
   </main>
 
   <script type="module">
     import init, {
       analyzeAndReharmonize,
+      arrangeSoloPiece,
+      bipolarMorph,
       borrowCards,
       contraryCycleData,
       descendCards,
+      dominantLattice,
+      explainAnyVoicing,
       fourBrothers,
       guitarCycle,
+      listSoloPieces,
       listStandards,
       mapChordToScales,
+      monkCorpus,
       renderContraryPcm,
       renderCyclePcm,
       renderDescendPcm,
+      renderLockedHandsStandardPcm,
+      renderSoloPiecePcm,
       renderStandardTrioPcm,
       renderUnderMelodyPcm,
+      renderVoicingPairPcm,
       renderVoicingPcm,
+      renderVoicingStyledPcm,
+      renderWorkshopPhrasePcm,
       underMelodyData,
+      workshop5432,
     } from "../pkg/barry_wasm.js";
 
     let audioCtx = null;
     let currentSrc = null;
+    const usePiano = () => globalPatch.value === "piano";
 
     function playPcm(pcm) {
       if (!audioCtx) audioCtx = new AudioContext({ sampleRate: 44100 });
@@ -312,6 +557,7 @@
     }
 
     const PC_MAP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const PC_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
     function pitchToMidi(p) {
       const m = /^([A-G])([#b]*)(-?\d+)$/.exec(p);
       if (!m) return 60;
@@ -319,21 +565,37 @@
       for (const ch of m[2]) alt += ch === "#" ? 1 : -1;
       return (Number(m[3]) + 1) * 12 + PC_MAP[m[1]] + alt;
     }
+    function midiToPitch(m) {
+      const oct = Math.floor(m / 12) - 1;
+      return `${PC_NAMES[((m % 12) + 12) % 12]}${oct}`;
+    }
 
-    function renderPianoSvg(pitches, startMidi = 43, octaves = 2) {
+    function renderPianoSvg(pitches, startMidi = 43, octaves = 2, colorMap = null, interactive = false) {
       const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
       const activeSet = new Set(pitches.map(pitchToMidi));
       const whites = [], blacks = [];
       let wx = 0;
-      const wW = 24, wH = 78, bW = 15, bH = 48;
+      const wW = interactive ? 30 : 24, wH = interactive ? 98 : 78;
+      const bW = interactive ? 19 : 15, bH = interactive ? 60 : 48;
       for (let m = startMidi; m < startMidi + octaves * 12; m++) {
         const pc = m % 12;
         const hit = activeSet.has(m);
+        const col = colorMap && colorMap.get(m);
+        const cls = interactive ? ' class="piano-key"' : "";
+        const data = interactive ? ` data-midi="${m}"` : "";
         if (!isBlack(pc)) {
-          whites.push(`<rect x="${wx}" y="0" width="${wW - 1}" height="${wH}" rx="2.5" fill="${hit ? "#f59e0b" : "#e7e5e4"}" stroke="#111" stroke-width="1"/>`);
+          const fill = hit ? (col || "#f59e0b") : "#e7e5e4";
+          const lbl = interactive && (pc === 0 || hit)
+            ? `<text x="${wx + wW / 2}" y="${wH - 6}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${hit ? "#0b0a0e" : "#64748b"}" pointer-events="none">${midiToPitch(m)}</text>`
+            : "";
+          whites.push(`<g${cls}${data}><rect x="${wx}" y="0" width="${wW - 1}" height="${wH}" rx="2.5" fill="${fill}" stroke="#111" stroke-width="1"/>${lbl}</g>`);
           wx += wW;
         } else {
-          blacks.push(`<rect x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="2" fill="${hit ? "#fb7185" : "#18181b"}" stroke="#111" stroke-width="1"/>`);
+          const fill = hit ? (col || "#fb7185") : "#18181b";
+          const lbl = interactive && hit
+            ? `<text x="${wx}" y="${bH - 6}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#0b0a0e" pointer-events="none">${PC_NAMES[pc]}</text>`
+            : "";
+          blacks.push(`<g${cls}${data}><rect x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="2" fill="${fill}" stroke="#111" stroke-width="1"/>${lbl}</g>`);
         }
       }
       return `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block; max-width:${wx}px">${whites.join("")}${blacks.join("")}</svg>`;
@@ -342,7 +604,7 @@
     function renderFretBoxSvg(boxStr) {
       if (!boxStr) return `<div style="color:var(--muted); font-size:0.75rem; width:130px; text-align:center">No 4-fret shape</div>`;
       const frets = boxStr.split(/\s+/).map(t => t === "x" ? null : Number(t));
-      const fretted = frets.filter(f => f !== null && f > 0);
+      const fretted = frets.filter(f => f != null && f > 0);
       const minF = fretted.length ? Math.max(1, Math.min(...fretted)) : 1;
       const W = 132, H = 88, x0 = 22, y0 = 18, sGap = 18, fGap = 14;
       let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
@@ -382,10 +644,293 @@
       return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block">${lines}${dots}</svg>`;
     }
 
+    // Tab switching
+    document.querySelectorAll(".mode-tab").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".mode-tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+      };
+    });
+
     await init();
     document.getElementById("wasmStatus").textContent = "● WASM Ready";
 
-    // Demo 1: Four Scales of Chords
+    // =========================================================================
+    // M1: MONK SOLO VOICING X-RAY & INTERACTIVE 3-OCTAVE KEYBOARD
+    // =========================================================================
+    const corpus = monkCorpus();
+    let m1Pitches = [...corpus[1].pitches]; // Start with Ruby, My Dear iconic M7 top shriek!
+    let m1CurrentInsight = corpus[1].monk_insight;
+    let m1LastProof = null;
+
+    m1Presets.innerHTML = corpus.map((c, idx) =>
+      `<button class="chip ${idx === 1 ? "active" : ""}" data-idx="${idx}">${c.tune_inspiration}: ${c.context_chord}</button>`
+    ).join("");
+
+    function updateM1() {
+      if (!m1Pitches.length) {
+        m1Piano.innerHTML = renderPianoSvg([], 36, 3, null, true);
+        bindM1Keys();
+        m1Metrics.innerHTML = `<div class="metric"><div class="k">Status</div><div class="v">Click keys on the piano above to X-Ray any voicing!</div></div>`;
+        m1Rubs.innerHTML = "";
+        m1LastProof = null;
+        return;
+      }
+      const proof = explainAnyVoicing(m1Pitches);
+      m1LastProof = proof;
+      const colorMap = new Map();
+      const lhSet = new Set(proof.lh_pitches.map(pitchToMidi));
+      const dimSet = new Set(proof.passing_dim_tones.map(pitchToMidi));
+      const rubSet = new Set();
+      proof.retained_borrows.forEach(r => {
+        if (r.is_tight_minor_second) {
+          rubSet.add(pitchToMidi(r.tonic_note));
+          rubSet.add(pitchToMidi(r.dim_note));
+        }
+      });
+      for (const p of proof.input_pitches) {
+        const m = pitchToMidi(p);
+        if (rubSet.has(m)) colorMap.set(m, "#fb7185");
+        else if (lhSet.has(m)) colorMap.set(m, "#60a5fa");
+        else if (dimSet.has(m)) colorMap.set(m, "#a78bfa");
+        else colorMap.set(m, "#f59e0b");
+      }
+
+      m1Piano.innerHTML = renderPianoSvg(proof.input_pitches, 36, 3, colorMap, true);
+      bindM1Keys();
+      m1Insight.innerHTML = `<strong>Monk / Barry Insight:</strong> ${m1CurrentInsight}`;
+
+      m1Metrics.innerHTML = [
+        ["Detected Chord", proof.detected_chord || "Color Voicing"],
+        ["Style Signature", proof.style_signature],
+        ["LH Anchor", `${proof.lh_anchor} [${proof.lh_pitches.join(" ")}]`],
+        ["Best 6th-Dim Scale", `${proof.best_scale_name} (${proof.scale_coverage_pct}%)`],
+        ["Bipolar Origin", proof.bipolar_origin.class],
+        ["Whole-Tone Split", `W0=${proof.whole_tone_split[0]} / W1=${proof.whole_tone_split[1]}${proof.is_pure_whole_tone ? " (PURE WT!)" : ""}`],
+        ["Clean Barry A/B", proof.clean_barry_counterpart.join(" ")],
+      ].map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+      if (proof.retained_borrows.length) {
+        m1Rubs.innerHTML = `<div class="rub-box"><strong>Monk Retained-Borrow Semitone Rubs Detected (${proof.retained_borrows.length}):</strong><br/>` +
+          proof.retained_borrows.map(r => `• ${r.explanation}`).join("<br/>") + `</div>`;
+      } else {
+        m1Rubs.innerHTML = `<div style="font-size:0.82rem; color:var(--green); padding:6px 10px; border:1px solid rgba(52,211,153,0.3); border-radius:8px; background:rgba(52,211,153,0.07)">Pure Barry / Whole-Tone Harmony — ${proof.bipolar_origin.explanation}</div>`;
+      }
+    }
+
+    function bindM1Keys() {
+      m1Piano.querySelectorAll(".piano-key").forEach(g => {
+        g.onclick = () => {
+          const midi = Number(g.dataset.midi);
+          const idx = m1Pitches.findIndex(p => pitchToMidi(p) === midi);
+          if (idx >= 0) m1Pitches.splice(idx, 1);
+          else m1Pitches.push(midiToPitch(midi));
+          m1Pitches.sort((a, b) => pitchToMidi(a) - pitchToMidi(b));
+          m1CurrentInsight = `Custom voicing [${m1Pitches.join(" ")}] decomposed live via Barry Harris Bipolar Genesis + Retained-Borrow X-Ray.`;
+          m1Presets.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+          updateM1();
+          if (m1Pitches.length) playPcm(renderVoicingStyledPcm(m1Pitches, 96, usePiano()));
+        };
+      });
+    }
+
+    m1Presets.querySelectorAll("button").forEach(btn => {
+      btn.onclick = () => {
+        m1Presets.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const c = corpus[Number(btn.dataset.idx)];
+        m1Pitches = [...c.pitches];
+        m1CurrentInsight = `${c.title} (${c.tune_inspiration}): ${c.monk_insight}`;
+        updateM1();
+        playPcm(renderVoicingStyledPcm(m1Pitches, 88, usePiano()));
+      };
+    });
+    m1PlayMonk.onclick = () => { if (m1Pitches.length) playPcm(renderVoicingStyledPcm(m1Pitches, 88, usePiano())); };
+    m1PlayClean.onclick = () => { if (m1LastProof) playPcm(renderVoicingStyledPcm(m1LastProof.clean_barry_counterpart, 88, usePiano())); };
+    m1PlayAB.onclick = () => { if (m1LastProof) playPcm(renderVoicingPairPcm(m1LastProof.clean_barry_counterpart, m1Pitches, 80, usePiano())); };
+    m1Clear.onclick = () => { m1Pitches = []; m1CurrentInsight = "Click keys to construct any voicing."; updateM1(); };
+
+    // =========================================================================
+    // M2: BIPOLAR DIMINISHED MORPH MATRIX {-1, 0, +1}^4
+    // =========================================================================
+    let m2Moves = [0, 0, -1, 1]; // Start on Contrary Quartal!
+    let m2LastPitches = [];
+
+    function updateM2(playNow = false) {
+      const pIdx = Number(m2Parent.value);
+      const res = bipolarMorph(pIdx, m2Moves);
+      m2LastPitches = res.pitches;
+      const baseNames = res.parent_pcs.map(pc => PC_NAMES[pc]);
+
+      m2Cols.innerHTML = [0, 1, 2, 3].map(i => {
+        const mv = m2Moves[i];
+        const newPc = (res.parent_pcs[i] + mv + 12) % 12;
+        return `<div class="morph-col">
+          <div class="orig">V${i + 1}: ${baseNames[i]}</div>
+          <div class="now">${PC_NAMES[newPc]}</div>
+          <div class="morph-btns">
+            <button class="chip ${mv === 1 ? "active" : ""}" data-v="${i}" data-d="1">↑</button>
+            <button class="chip ${mv === 0 ? "active" : ""}" data-v="${i}" data-d="0">•</button>
+            <button class="chip ${mv === -1 ? "active" : ""}" data-v="${i}" data-d="-1">↓</button>
+          </div>
+        </div>`;
+      }).join("");
+
+      m2Cols.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => {
+          m2Moves[Number(btn.dataset.v)] = Number(btn.dataset.d);
+          updateM2(true);
+        };
+      });
+
+      m2Piano.innerHTML = renderPianoSvg(res.pitches, 48, 2);
+      m2Meta.innerHTML = [
+        ["Result Chord", res.detected_symbol || "Color Voicing"],
+        ["Bipolar Class", res.class],
+        ["L1 Moves", `${res.l1_distance} semitone(s)`],
+        ["WT Split / Rubs", `W0=${res.whole_tone_split[0]} W1=${res.whole_tone_split[1]} · ${res.semitone_rubs.length} rub(s)`],
+      ].map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+      m2Expl.textContent = `${res.explanation}\nVoiced: [ ${res.pitches.join(" ")} ]`;
+      if (playNow) playPcm(renderVoicingStyledPcm(res.pitches, 108, usePiano()));
+    }
+
+    m2Parent.addEventListener("change", () => updateM2(true));
+    m2Play.onclick = () => playPcm(renderVoicingStyledPcm(m2LastPitches, 108, usePiano()));
+    m2Presets.querySelectorAll("button").forEach(btn => {
+      btn.onclick = () => {
+        m2Moves = btn.dataset.m.split(",").map(Number);
+        updateM2(true);
+      };
+    });
+
+    // =========================================================================
+    // M3: TWO-HAND SOLO PIANO BALLAD ARRANGER
+    // =========================================================================
+    const soloPieces = listSoloPieces();
+    let m3Style = "monk";
+    soloPieces.forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p.slug;
+      opt.textContent = p.title;
+      m3Piece.appendChild(opt);
+    });
+
+    function updateM3() {
+      const piece = soloPieces.find(p => p.slug === m3Piece.value);
+      if (!piece) return;
+      m3Bpm.value = Math.round(piece.default_bpm);
+      m3Hops.innerHTML = piece.parent_hops.map(h =>
+        `<span class="hop-pill hop-${h.parent}" title="${h.commentary}">${h.chord} <strong>${h.parent}</strong></span>`
+      ).join("");
+
+      const arr = arrangeSoloPiece(piece.slug, m3Style);
+      m3Stats.innerHTML = [
+        ["Style", arr.style],
+        ["Events", `${arr.slices.length} slices`],
+        ["Inner-Voice Moves", arr.inner_motion_count],
+        ["Monk Retained Rubs", arr.retained_rub_count],
+      ].map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+      m3Slices.textContent = arr.slices.slice(0, 14).map(s =>
+        `beat ${s.beat.toFixed(1).padStart(4)} [${s.chord.padEnd(8)}] mel=${s.melody.padEnd(3)} | LH=[${s.lh.join(" ")}] RH=[${s.rh.join(" ")}] · ${s.technique}`
+      ).join("\n");
+    }
+    m3Piece.addEventListener("change", updateM3);
+    m3Styles.querySelectorAll("button").forEach(btn => {
+      btn.onclick = () => {
+        m3Styles.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        m3Style = btn.dataset.s;
+        updateM3();
+        playPcm(renderSoloPiecePcm(m3Piece.value, m3Style, Number(m3Bpm.value), usePiano()));
+      };
+    });
+    m3Play.onclick = () => playPcm(renderSoloPiecePcm(m3Piece.value, m3Style, Number(m3Bpm.value), usePiano()));
+
+    // =========================================================================
+    // M4: THE 4 MINORS & 8 UPPER-STRUCTURE TRIADS DOMINANT COLOR WHEEL
+    // =========================================================================
+    function updateM4() {
+      const lat = dominantLattice(m4Dom.value);
+      m4ParentBadge.textContent = `Parent: ${lat.parent}`;
+      m4Minors.innerHTML = lat.minors.map((m, i) =>
+        `<div class="l-card min" data-i="${i}">
+          <div class="title">${m.minor6_symbol} <span style="font-size:0.72rem; color:var(--accent)">(${m.role})</span></div>
+          <div class="sub">${m.tensions_over_dom}</div>
+          <div class="sub" style="font-family:monospace; color:#cbd5e1">${m.voicing_over_bass.join(" ")} → ${m.resolution_voicing[0]}…</div>
+        </div>`
+      ).join("");
+      m4Minors.querySelectorAll(".l-card").forEach(el => {
+        el.onclick = () => {
+          const m = lat.minors[Number(el.dataset.i)];
+          playPcm(renderVoicingPairPcm(m.voicing_over_bass, m.resolution_voicing, 88, usePiano()));
+        };
+      });
+
+      m4Triads.innerHTML = lat.triads.map((t, i) => {
+        const isMaj = t.direction === "LowerToMajor";
+        return `<div class="l-card ${isMaj ? "maj" : "min"}" data-i="${i}">
+          <div class="title">${t.symbol} <span style="font-size:0.7rem; color:${isMaj ? "var(--accent)" : "var(--violet)"}">${isMaj ? "↓ Maj" : "↑ Min"}</span></div>
+          <div class="sub">${t.upper_structure_label}</div>
+        </div>`;
+      }).join("");
+      m4Triads.querySelectorAll(".l-card").forEach(el => {
+        el.onclick = () => {
+          const t = lat.triads[Number(el.dataset.i)];
+          playPcm(renderVoicingPairPcm(t.voicing_over_dom, t.resolution_voicing, 92, usePiano()));
+        };
+      });
+    }
+    m4Dom.addEventListener("change", updateM4);
+
+    // =========================================================================
+    // M5: BEBOP 5-4-3-2 & CHROMATIC RULES -> LOCKED-HANDS TRANSFORMER
+    // =========================================================================
+    let m5Rows = [];
+    function updateM5Chord() {
+      m5Rows = workshop5432(m5Chord.value);
+      m5Phrase.innerHTML = m5Rows.map((r, i) => `<option value="${i}">${r.label}</option>`).join("");
+      updateM5View();
+    }
+    function updateM5View() {
+      const row = m5Rows[Number(m5Phrase.value)] || m5Rows[0];
+      if (!row) return;
+      m5Meta.textContent = `${row.label}  ·  Downbeat Chord-Tone Lock: ${Math.round(row.downbeat_ratio * 100)}%`;
+      m5Strip.innerHTML = row.pitches.map((p, i) => {
+        const beat = Math.floor(i / 2) + 1;
+        const lbl = i % 2 === 0 ? `Beat ${beat}` : `${beat}&`;
+        const role = row.roles[i];
+        const cls = role === "HalfStepExtra" ? "extra" : (i % 2 === 0 ? "downbeat" : "");
+        return `<div class="beat-cell ${cls}"><div class="p">${p}</div><div class="b">${lbl} · ${role === "HalfStepExtra" ? "½-step" : role === "ChordTone" ? "CT" : "scale"}</div></div>`;
+      }).join("");
+    }
+    m5Chord.addEventListener("change", updateM5Chord);
+    m5Phrase.addEventListener("change", updateM5View);
+    m5PlaySingle.onclick = () => {
+      const row = m5Rows[Number(m5Phrase.value)];
+      if (row) playPcm(renderWorkshopPhrasePcm(m5Chord.value, row.pitches, false, Number(m5Bpm.value), 0.62, usePiano()));
+    };
+    m5PlayLocked.onclick = () => {
+      const row = m5Rows[Number(m5Phrase.value)];
+      if (row) playPcm(renderWorkshopPhrasePcm(m5Chord.value, row.pitches, true, Number(m5Bpm.value), 0.62, usePiano()));
+    };
+
+    const standards = listStandards();
+    standards.forEach(s => {
+      const o1 = document.createElement("option");
+      o1.value = s.slug; o1.textContent = `${s.title} (${s.key_name})`;
+      m5Std.appendChild(o1);
+      const o2 = o1.cloneNode(true);
+      b6Std.appendChild(o2);
+    });
+    m5StdSingle.onclick = () => playPcm(renderLockedHandsStandardPcm(m5Std.value, false, 168, 0.62, Number(m5Seed.value), usePiano()));
+    m5StdLocked.onclick = () => playPcm(renderLockedHandsStandardPcm(m5Std.value, true, 168, 0.62, Number(m5Seed.value), usePiano()));
+
+    // =========================================================================
+    // TAB 2: FOUNDATIONS (ORIGINAL 6 DEMOS FROM v0.2)
+    // =========================================================================
     let b1Rows = [];
     function updateB1() {
       b1Rows = guitarCycle(b1Tonic.value, b1Kind.value, b1Spread.value, 3);
@@ -410,7 +955,6 @@
     [b1Tonic, b1Kind, b1Spread].forEach(el => el.addEventListener("change", updateB1));
     b1Play.onclick = () => playPcm(renderCyclePcm(b1Tonic.value, b1Kind.value, b1Spread.value, 4, 128));
 
-    // Demo 2: Borrowing Lab
     function updateB2() {
       const cards = borrowCards(b2Tonic.value, b2Kind.value, Number(b2Count.value), "drop2", 4)
         .slice()
@@ -424,7 +968,6 @@
     }
     [b2Tonic, b2Kind, b2Count].forEach(el => el.addEventListener("change", updateB2));
 
-    // Demo 3: Horizontal Counterpoint
     function showB3(mode) {
       const data = mode === "contrary"
         ? contraryCycleData(b3Tonic.value, b3Kind.value, "drop2", 4)
@@ -437,7 +980,6 @@
     b3PlayUnder.onclick = () => { showB3("under"); playPcm(renderUnderMelodyPcm(b3Tonic.value, b3Kind.value, "drop2", 4, 104)); };
     [b3Tonic, b3Kind].forEach(el => el.addEventListener("change", () => showB3("under")));
 
-    // Demo 4: Chord-to-Scale Mapper
     function updateB4() {
       try {
         const maps = mapChordToScales(b4Sym.value.trim());
@@ -450,7 +992,6 @@
     b4Sym.addEventListener("input", updateB4);
     b4Presets.querySelectorAll("button").forEach(b => b.onclick = () => { b4Sym.value = b.textContent; updateB4(); });
 
-    // Demo 5: Half-Step Parity Lab
     function updateB5() {
       try {
         const hsVal = b5Hs.value === "" ? undefined : Number(b5Hs.value);
@@ -474,14 +1015,6 @@
       playPcm(renderDescendPcm(b5Tonic.value, b5Family.value, b5Start.value.trim(), 9, hsVal, 178, 0.62));
     };
 
-    // Demo 6: 5 Jazz Standards Trio
-    const standards = listStandards();
-    standards.forEach(s => {
-      const opt = document.createElement("option");
-      opt.value = s.slug;
-      opt.textContent = `${s.title} (${s.key_name})`;
-      b6Std.appendChild(opt);
-    });
     function updateB6() {
       const s = standards.find(x => x.slug === b6Std.value);
       if (!s) return;
@@ -494,6 +1027,8 @@
     b6Swing.addEventListener("input", () => { b6SwingVal.textContent = b6Swing.value; });
     b6Play.onclick = () => playPcm(renderStandardTrioPcm(b6Std.value, b6Voice.value, Number(b6Bpm.value), Number(b6Swing.value), Number(b6Seed.value)));
 
+    // Boot all demos!
+    updateM1(); updateM2(false); updateM3(); updateM4(); updateM5Chord();
     updateB1(); updateB2(); showB3("under"); updateB4(); updateB5(); updateB6();
   </script>
 </body>

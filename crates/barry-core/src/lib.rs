@@ -1,13 +1,15 @@
 //! `barry-core` — Pure-Rust Barry Harris harmonic and melodic superset built atop `amadeus-core`.
 //!
-//! Covers both pillars in tandem:
+//! Covers both pillars in tandem, plus the v0.3 "Theory of Theories & Monk Edition":
 //! - Harmonic: Chromatic Genesis, 3 Diminished Parents, 16-vertex Q4 Hypercube,
-//!   Four Brothers, 4 Scales of Chords, Chord-to-Scale Mapping (Important Minor /
-//!   Tritone's Minor), 1/2/3-Note Borrowing, Static-Melody Inner Movement, Contrary Motion,
-//!   Guitar Drop-2/Drop-3 Cycles, & Viterbi DP Harmonizer.
-//! - Melodic: Verified Rhythmic Parity Half-Step Engine, Octave-Drop Pivots,
-//!   Parent Diminished Arpeggios, Chords-Up/Scale-Down, 5-4-3-2 Degree Triggers,
-//!   Barline Guide-Tone Enclosures, 3-Part Jazz Trio Arrangement, & Built-In Standards Corpus.
+//!   Full Bipolar `{-1, 0, +1}^4` Lattice, Monk Retained-Borrow Universal Voicing X-Ray,
+//!   Four Brothers, 4 Scales of Chords, 4 Minors & 8 Upper-Structure Triads of a Dominant,
+//!   Cross-Parent Modulation Graph (`D0 <-> D1 <-> D2`), 1/2/3-Note Borrowing,
+//!   Static-Melody Inner Movement, Contrary Motion, Guitar Drop-2/Drop-3 Cycles, & Viterbi DP Harmonizer.
+//! - Solo Piano & Melodic: Two-Hand Solo Piano Arranger (`CleanBarry` / `MonkBite` / `LockedHands`),
+//!   Verified Rhythmic Parity Half-Step Engine, Chromatic Scale Rules, Full `5-4-3-2` Phrases,
+//!   Octave-Drop Pivots, Parent Diminished Arpeggios, Chords-Up/Scale-Down,
+//!   Barline Guide-Tone Enclosures, Locked-Hands Line Harmonizer, & 3-Part Jazz Trio.
 
 #![forbid(unsafe_code)]
 
@@ -17,11 +19,14 @@ pub mod analysis;
 pub mod borrowing;
 pub mod error;
 pub mod genesis;
+pub mod lattice;
 pub mod melody;
 pub mod movement;
 pub mod reharm;
 pub mod sixth_dim;
+pub mod solo_piano;
 pub mod standards;
+pub mod theory;
 
 pub use analysis::{
     analyze_progression, audit_melody, MelodyAuditReport, ProgressionAnalysis, SpanAnalysis,
@@ -35,11 +40,15 @@ pub use genesis::{
     are_brothers, diminished_parent_of, four_brothers, DiminishedHypercube, DiminishedParent,
     HypercubeVertexClass, WholeToneFamily,
 };
+pub use lattice::{
+    cross_parent_hops, dominant_eight_triads, dominant_four_minors, DiminishedTriad,
+    DominantMinorColor, DominantMinorRole, ParentHopKind, ParentTransition, TriadDirection,
+};
 pub use melody::{
-    build_trio_arrangement, chords_up_scale_down, descend_with_half_steps,
-    diminished_arpeggio_on_dom, enclose, generate_bebop_line, pattern_5432, pivot_arpeggio,
-    valid_half_step_rules, AnnotatedPitch, BebopLine, BebopPhrase, BebopScaleFamily,
-    EnclosurePattern, HalfStepRuleSpec, ToneRole, TrioArrangement,
+    all_5432_phrases, build_trio_arrangement, chords_up_scale_down, chromatic_scale_rule,
+    descend_with_half_steps, diminished_arpeggio_on_dom, enclose, generate_bebop_line,
+    pattern_5432, pivot_arpeggio, valid_half_step_rules, AnnotatedPitch, BebopLine, BebopPhrase,
+    BebopScaleFamily, EnclosurePattern, HalfStepRuleSpec, ToneRole, TrioArrangement,
 };
 pub use movement::{
     contrary_motion_cycle, guitar_drop_cycle, harmonize_melody, move_under_melody, move_voices,
@@ -51,4 +60,13 @@ pub use sixth_dim::{
     important_minor, map_chord_to_scales, tritones_minor, DegreeRole, MappingRole, ScaleMapping,
     SixthDimKind, SixthDimScale, SpreadKind,
 };
+pub use solo_piano::{
+    arrange_solo_piano, builtin_solo_pieces, harmonize_line_locked_hands, lookup_solo_piece,
+    ChordMelodyPiece, MelodyNote, SoloPianoArrangement, SoloPianoSlice, SoloStyle,
+};
 pub use standards::{builtin_standards, lookup_standard, JazzStandard};
+pub use theory::{
+    bipolar_morph, closest_bipolar_origin, explain_any_voicing, monk_voicing_corpus, BipolarClass,
+    BipolarMorphResult, BipolarMove, LhAnchorKind, MonkVoicingStudy, RetainedBorrowRub,
+    UniversalVoicingProof,
+};

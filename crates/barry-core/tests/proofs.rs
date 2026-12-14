@@ -4,12 +4,16 @@ use amadeus_core::{
     Chord, Key, Meter, Pitch, Rational, SpelledPitchClass, SpellingPreference, TimedEvent, Timeline,
 };
 use barry_core::{
-    analyze_progression, are_brothers, audit_melody, build_trio_arrangement, builtin_standards,
-    contrary_motion_cycle, descend_with_half_steps, diminished_arpeggio_on_dom, explain_as_borrow,
-    four_brothers, generate_bebop_line, guitar_drop_cycle, harmonize_melody, important_minor,
+    all_5432_phrases, analyze_progression, are_brothers, arrange_solo_piano, audit_melody,
+    bipolar_morph, build_trio_arrangement, builtin_solo_pieces, builtin_standards,
+    chromatic_scale_rule, contrary_motion_cycle, cross_parent_hops, descend_with_half_steps,
+    diminished_arpeggio_on_dom, dominant_eight_triads, dominant_four_minors, explain_any_voicing,
+    explain_as_borrow, four_brothers, generate_bebop_line, guitar_drop_cycle,
+    harmonize_line_locked_hands, harmonize_melody, important_minor, monk_voicing_corpus,
     move_under_melody, reharmonize_progression, tritones_minor, valid_half_step_rules,
-    BebopScaleFamily, DiminishedHypercube, DiminishedParent, HarmonizeConfig,
-    HypercubeVertexClass, SixthDimKind, SixthDimScale, SpreadKind,
+    BebopScaleFamily, BipolarClass, BipolarMove, DiminishedHypercube, DiminishedParent,
+    HarmonizeConfig, HypercubeVertexClass, LhAnchorKind, SixthDimKind, SixthDimScale, SoloStyle,
+    SpreadKind, TriadDirection,
 };
 
 /// Exhaustive 48-vertex proof of the Q4 Diminished Hypercube Theorem across all 3 diminished parents.
@@ -294,5 +298,180 @@ fn all_five_builtin_standards_trio_and_melody_harmonization() {
                 .unwrap_or_else(|e| panic!("harmonize failed on {}: {e}", std.slug));
             assert_eq!(harm.timeline.len(), mel.len());
         }
+    }
+}
+
+/// Exhaustive 243-state Bipolar Genesis proof (`{-1, 0, +1}^4` × 3 Diminished Parents)
+/// PLUS full Universal Voicing X-Ray proof of all 10 canonical Thelonious Monk solo voicings!
+#[test]
+fn exhaustive_bipolar_243_lattice_and_monk_voicing_proofs() {
+    let mut total_states = 0usize;
+    let mut dom_brothers = 0usize;
+    let mut m6_sisters = 0usize;
+    let mut maj6_lo = 0usize;
+    let mut maj6_hi = 0usize;
+    let mut dom7b5 = 0usize;
+    let mut quartals = 0usize;
+    let mut monk_clusters = 0usize;
+
+    for parent in DiminishedParent::ALL {
+        for m0 in BipolarMove::ALL {
+            for m1 in BipolarMove::ALL {
+                for m2 in BipolarMove::ALL {
+                    for m3 in BipolarMove::ALL {
+                        let res = bipolar_morph(parent, [m0, m1, m2, m3], 4);
+                        total_states += 1;
+                        match res.class {
+                            BipolarClass::DominantBrother => dom_brothers += 1,
+                            BipolarClass::Minor6Sister => m6_sisters += 1,
+                            BipolarClass::Major6Lower => maj6_lo += 1,
+                            BipolarClass::Major6Raise => maj6_hi += 1,
+                            BipolarClass::Dom7b5Tritone => dom7b5 += 1,
+                            BipolarClass::ContraryQuartal => quartals += 1,
+                            BipolarClass::MonkClusterRub => monk_clusters += 1,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    assert_eq!(total_states, 243);
+    assert_eq!(dom_brothers, 12);
+    assert_eq!(m6_sisters, 12);
+    assert_eq!(maj6_lo, 12);
+    assert_eq!(maj6_hi, 12);
+    assert_eq!(dom7b5, 12); // 6 lower opposite + 6 raise opposite across 3 parents
+    assert!(quartals >= 12, "quartals must emerge from contrary +1/-1 moves");
+    assert!(monk_clusters >= 12, "Monk minor-2nd clusters must emerge from bipolar moves");
+
+    // Verify ALL 10 canonical Thelonious Monk solo voicings decompose cleanly!
+    let corpus = monk_voicing_corpus();
+    assert_eq!(corpus.len(), 10);
+
+    let ruby_end = corpus.iter().find(|c| c.id == "ruby-ending-m7-rub").unwrap();
+    assert_eq!(ruby_end.proof.lh_anchor, LhAnchorKind::OpenTenth);
+    assert!(
+        ruby_end.proof.retained_borrows.iter().any(|r| r.is_tight_minor_second),
+        "Ruby ending must detect tight minor-2nd Retained Borrow (E4 vs F4)"
+    );
+
+    let ruby_346 = corpus.iter().find(|c| c.id == "ruby-346-cluster").unwrap();
+    assert!(
+        ruby_346.proof.retained_borrows.iter().any(|r| r.actual_interval_semitones == 1),
+        "Ruby [3-4-6] cluster must detect E3 vs F3 minor-2nd Retained Borrow"
+    );
+
+    let ask_wt = corpus.iter().find(|c| c.id == "ask-me-now-whole-tone").unwrap();
+    assert!(ask_wt.proof.is_pure_whole_tone, "Ask Me Now Db7#5 must prove pure Whole-Tone W1 parent");
+
+    let epistrophy = corpus.iter().find(|c| c.id == "epistrophy-sharp9-bite").unwrap();
+    assert!(
+        epistrophy.proof.retained_borrows.iter().any(|r| r.actual_interval_semitones == 1),
+        "Epistrophy D7#9 must detect F3 vs F#3 minor-2nd rub"
+    );
+
+    // Every Monk voicing has a valid Clean-Barry A/B counterpart!
+    for item in &corpus {
+        assert!(item.proof.clean_barry_counterpart.len() >= 4, "missing A/B counterpart on {}", item.id);
+    }
+
+    // Free-form arbitrary chord check (Bill Evans So What quartal voicing!)
+    let so_what: Vec<Pitch> = ["E3", "A3", "D4", "G4", "B4"]
+        .iter()
+        .map(|s| s.parse().unwrap())
+        .collect();
+    let sw_proof = explain_any_voicing(&so_what);
+    assert!(sw_proof.scale_coverage_pct >= 80);
+}
+
+/// Exhaustive 12-key proof of Barry Harris's 4 Minors and 8 Upper-Structure Triads per Dominant 7th!
+#[test]
+fn dominant_four_minors_and_eight_upper_triads_proof() {
+    for chroma in 0..12u8 {
+        let root = SpelledPitchClass::from_chroma(chroma, SpellingPreference::Neutral);
+        let dom7 = Chord::new(root, amadeus_core::ChordQuality::Dominant7);
+        let minors = dominant_four_minors(&dom7);
+        assert_eq!(minors.len(), 4);
+        // The 4 minor-6th roots must be separated by exact minor thirds (5th, b7, b2, 3rd)!
+        let mut m_pcs: Vec<u8> = minors.iter().map(|m| m.scale.tonic.chroma()).collect();
+        m_pcs.sort();
+        let expected_rel = [(chroma + 1) % 12, (chroma + 4) % 12, (chroma + 7) % 12, (chroma + 10) % 12];
+        let mut exp_sorted = expected_rel.to_vec();
+        exp_sorted.sort();
+        assert_eq!(m_pcs, exp_sorted);
+
+        let triads = dominant_eight_triads(&dom7);
+        assert_eq!(triads.len(), 8);
+        assert_eq!(triads.iter().filter(|t| t.direction == TriadDirection::LowerToMajor).count(), 4);
+        assert_eq!(triads.iter().filter(|t| t.direction == TriadDirection::RaiseToMinor).count(), 4);
+    }
+}
+
+/// Verify Coltrane 3-Parent Modulation Graph + Two-Hand Solo Piano Arranger across all 3 pieces × all 3 styles!
+#[test]
+fn coltrane_three_parent_modulation_and_solo_piano_styles_proof() {
+    let gs_chords: Vec<Chord> = ["Bmaj7", "D7", "Gmaj7", "Bb7", "Ebmaj7"]
+        .iter()
+        .map(|s| s.parse().unwrap())
+        .collect();
+    let hops = cross_parent_hops(&gs_chords);
+    assert_eq!(hops.len(), 5);
+    let unique_parents: std::collections::BTreeSet<DiminishedParent> =
+        hops.iter().map(|h| h.parent).collect();
+    assert_eq!(unique_parents.len(), 3, "Giant Steps must visit all 3 diminished parents D0, D1, D2!");
+
+    let pieces = builtin_solo_pieces();
+    assert_eq!(pieces.len(), 3);
+    for piece in &pieces {
+        let clean = arrange_solo_piano(piece, SoloStyle::CleanBarry);
+        let monk = arrange_solo_piano(piece, SoloStyle::MonkBite);
+        let locked = arrange_solo_piano(piece, SoloStyle::LockedHands);
+
+        assert!(clean.inner_motion_count >= 1, "{} CleanBarry must inject inner-voice motion", piece.slug);
+        assert!(monk.retained_rub_count >= 1, "{} MonkBite must inject Monk retained-borrow rubs", piece.slug);
+        assert_eq!(locked.slices.len(), piece.melody.len());
+        // Verify exact octave melody doubling in LockedHands!
+        for sl in &locked.slices {
+            assert!(
+                sl.lh_pitches.iter().any(|p| p.semitones() == sl.melody_pitch.semitones() - 12),
+                "LockedHands LH must double melody an octave below!"
+            );
+        }
+    }
+}
+
+/// Verify Chromatic Scale Rules, full 5-4-3-2 phrases, and Locked-Hands harmonization of a bebop solo!
+#[test]
+fn chromatic_rules_5432_and_locked_hands_bebop_proof() {
+    let chrom = chromatic_scale_rule(
+        SpelledPitchClass::G,
+        BebopScaleFamily::Dominant,
+        "G5".parse().unwrap(),
+        false,
+        9,
+    );
+    assert_eq!(chrom.timeline.len(), 9);
+    assert!(chrom.downbeat_chord_tone_ratio >= 0.80);
+
+    let g7: Chord = "G7".parse().unwrap();
+    let phrases = all_5432_phrases(&g7, 4).unwrap();
+    assert_eq!(phrases.len(), 5);
+    for ph in &phrases {
+        assert_eq!(ph.timeline.len(), 8);
+    }
+
+    let prog = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "Dm7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "G7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "Cmaj7".parse().unwrap()),
+    ]);
+    let line = generate_bebop_line(&prog, Meter::COMMON, "A4".parse().unwrap(), 11).unwrap();
+    let locked = harmonize_line_locked_hands(&line, &prog);
+    assert_eq!(locked.len(), line.timeline.len());
+    for (lh_ev, mel_ev) in locked.events().iter().zip(line.timeline.events().iter()) {
+        assert_eq!(lh_ev.value.top().semitones(), mel_ev.value.pitch.semitones());
+        assert_eq!(lh_ev.value.bottom().semitones(), mel_ev.value.pitch.semitones() - 12);
     }
 }

@@ -8,11 +8,12 @@ use amadeus_io::{
     encode_lilypond, encode_midi_bytes, encode_musicxml, write_wav_file, MidiOptions, NoteEvent,
 };
 use barry_core::{
-    all_borrows, analyze_progression, audit_melody, build_trio_arrangement, builtin_standards,
-    contrary_motion_cycle, descend_with_half_steps, four_brothers, generate_bebop_line,
-    guitar_drop_cycle, harmonize_melody, lookup_standard, map_chord_to_scales, move_under_melody,
-    reharmonize_progression, BebopScaleFamily, HarmonizeConfig, SixthDimKind, SixthDimScale,
-    SpreadKind,
+    all_borrows, analyze_progression, arrange_solo_piano, audit_melody, build_trio_arrangement,
+    builtin_solo_pieces, builtin_standards, contrary_motion_cycle, descend_with_half_steps,
+    dominant_eight_triads, dominant_four_minors, explain_any_voicing, four_brothers,
+    generate_bebop_line, guitar_drop_cycle, harmonize_melody, lookup_solo_piece, lookup_standard,
+    map_chord_to_scales, monk_voicing_corpus, move_under_melody, reharmonize_progression,
+    BebopScaleFamily, HarmonizeConfig, SixthDimKind, SixthDimScale, SoloStyle, SpreadKind,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -247,6 +248,34 @@ enum Command {
         chords: Vec<String>,
         #[arg(long, default_value_t = 4)]
         beats_per_chord: i64,
+    },
+    /// Theory of Theories Universal Voicing X-Ray: decompose ANY 2-10 note voicing via Barry Harris Genesis & Monk Retained Borrows
+    Xray {
+        #[arg(required = true)]
+        pitches: Vec<String>,
+        #[arg(long)]
+        play: bool,
+    },
+    /// Inspect (and audition) all 10 canonical Thelonious Monk solo voicings proved inside Barry Harris's Theory of Theories
+    Monk {
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long)]
+        play: bool,
+    },
+    /// Show all 4 Minor-6th Scales and all 8 Upper-Structure Triads derived from a Dominant 7th's Diminished Parent
+    Lattice {
+        symbol: String,
+    },
+    /// Arrange & play a two-hand solo piano chord-melody study (`ruby-ballad`, `midnight-study`, `coltrane-lattice`)
+    Solo {
+        piece: Option<String>,
+        #[arg(long, default_value = "monk")]
+        style: String,
+        #[arg(long)]
+        play: bool,
+        #[arg(long)]
+        bpm: Option<f64>,
     },
 }
 
@@ -536,6 +565,96 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let syms: Vec<String> = cand.progression.events().iter().map(|e| e.value.to_string()).collect();
                 println!("  [{:?}] {}", cand.technique, cand.label);
                 println!("      {}", syms.join(" | "));
+            }
+        }
+        Command::Xray { pitches, play } => {
+            let parsed: Vec<Pitch> = pitches.iter().map(|s| s.parse()).collect::<Result<_, _>>()?;
+            let proof = explain_any_voicing(&parsed);
+            println!("Voicing:       [ {} ]", proof.input_pitches.join(" "));
+            println!("Detected:      {}", proof.detected_chord.as_deref().unwrap_or("Color Voicing"));
+            println!("Signature:     {}", proof.style_signature);
+            println!("LH Anchor:     {:?} [ {} ] | RH [ {} ]", proof.lh_anchor, proof.lh_pitches.join(" "), proof.rh_pitches.join(" "));
+            println!("Best Scale:    {} ({}% coverage)", proof.best_scale, proof.scale_coverage_pct);
+            println!("Bipolar Proof: {}", proof.bipolar_origin.explanation);
+            println!("WT Split:      W0={} / W1={} (pure={})", proof.whole_tone_split.0, proof.whole_tone_split.1, proof.is_pure_whole_tone);
+            for rub in &proof.retained_borrows {
+                println!("  [MONK RUB] {}", rub.explanation);
+            }
+            println!("Clean Barry:   [ {} ]", proof.clean_barry_counterpart.join(" "));
+            if play {
+                let evs = parsed.into_iter().enumerate()
+                    .map(|(i, p)| TimedEvent::new(Rational::ZERO, Rational::from_int(3), NoteEvent::new(p, 94).with_voice(i)))
+                    .collect();
+                emit(&Timeline::from_events(evs), 90.0, 0.5, 14.0, true, None, None, None, None, "xray")?;
+            }
+        }
+        Command::Monk { id, play } => {
+            let corpus = monk_voicing_corpus();
+            if let Some(target_id) = id {
+                let item = corpus.into_iter().find(|c| c.id == target_id)
+                    .ok_or_else(|| format!("unknown Monk study `{target_id}`"))?;
+                println!("{} ({})", item.title, item.tune_inspiration);
+                println!("  Pitches:    [ {} ]", item.pitches.join(" "));
+                println!("  Insight:    {}", item.monk_insight);
+                println!("  Proof:      {}", item.proof.summary);
+                if play {
+                    let parsed: Vec<Pitch> = item.pitches.iter().map(|s| s.parse()).collect::<Result<_, _>>()?;
+                    let evs = parsed.into_iter().enumerate()
+                        .map(|(i, p)| TimedEvent::new(Rational::ZERO, Rational::from_int(3), NoteEvent::new(p, 94).with_voice(i)))
+                        .collect();
+                    emit(&Timeline::from_events(evs), 86.0, 0.5, 14.0, true, None, None, None, None, &item.id)?;
+                }
+            } else {
+                println!("=== Canonical Thelonious Monk Solo Voicings (Barry Harris Proofs) ===");
+                for item in corpus {
+                    println!("  {:<25} | {:<18} | {}", item.id, item.tune_inspiration, item.proof.style_signature);
+                }
+            }
+        }
+        Command::Lattice { symbol } => {
+            let chord: Chord = symbol.parse()?;
+            println!("=== Barry Harris 4 Minors for {chord} ===");
+            for m in dominant_four_minors(&chord) {
+                println!("  {:<8} ({:?}): {}", m.minor6_symbol, m.role, m.tensions_over_dom);
+            }
+            println!("\n=== 8 Upper-Structure Triads from Single Diminished Parent ===");
+            for t in dominant_eight_triads(&chord) {
+                println!("  {:<4} ({:?}): {}", t.symbol, t.direction, t.upper_structure_label);
+            }
+        }
+        Command::Solo { piece, style, play, bpm } => {
+            let Some(slug) = piece else {
+                println!("Built-in two-hand solo piano studies:");
+                for p in builtin_solo_pieces() {
+                    println!("  {:<18} | {} ({})", p.slug, p.title, p.key_name);
+                }
+                return Ok(());
+            };
+            let p = lookup_solo_piece(&slug).ok_or_else(|| format!("unknown solo piece `{slug}`"))?;
+            let st = match style.to_ascii_lowercase().as_str() {
+                "monk" => SoloStyle::MonkBite,
+                "locked" => SoloStyle::LockedHands,
+                _ => SoloStyle::CleanBarry,
+            };
+            let arr = arrange_solo_piano(&p, st);
+            println!("{} — Style: {:?} (rubs={}, inner_motion={})", p.title, arr.style, arr.retained_rub_count, arr.inner_motion_count);
+            let mut evs = Vec::new();
+            for sl in &arr.slices {
+                println!("  beat {:>4.1} [{:<9}] mel={:<4} | LH={:?} RH={:?} | {}", sl.onset.to_f64(), sl.chord_symbol, sl.melody_pitch.to_string(),
+                    sl.lh_pitches.iter().map(|x| x.to_string()).collect::<Vec<_>>(),
+                    sl.rh_pitches.iter().map(|x| x.to_string()).collect::<Vec<_>>(),
+                    sl.technique);
+                for (i, &pt) in sl.lh_pitches.iter().enumerate() {
+                    evs.push(TimedEvent::new(sl.onset, sl.duration + Rational::EIGHTH, NoteEvent::new(pt, 84).with_voice(i)));
+                }
+                let n = sl.rh_pitches.len();
+                for (i, &pt) in sl.rh_pitches.iter().enumerate() {
+                    let vel = if i + 1 == n { 104 } else { 76 };
+                    evs.push(TimedEvent::new(sl.onset, sl.duration, NoteEvent::new(pt, vel).with_voice(4 + i)));
+                }
+            }
+            if play {
+                emit(&Timeline::from_events(evs), bpm.unwrap_or(p.default_bpm), p.swing, 8.0, true, None, None, None, None, &p.slug)?;
             }
         }
     }

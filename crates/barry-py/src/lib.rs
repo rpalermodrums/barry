@@ -7,11 +7,12 @@ use amadeus_core::{
 };
 use amadeus_io::NoteEvent;
 use barry_core::{
-    all_borrows, build_trio_arrangement, builtin_standards, contrary_motion_cycle,
-    descend_with_half_steps, explain_as_borrow, four_brothers as core_four_brothers,
-    generate_bebop_line, guitar_drop_cycle, lookup_standard, map_chord_to_scales,
-    move_under_melody, reharmonize_progression, BebopScaleFamily, SixthDimKind, SixthDimScale,
-    SpreadKind,
+    all_borrows, arrange_solo_piano, build_trio_arrangement, builtin_standards,
+    contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads, dominant_four_minors,
+    explain_any_voicing, explain_as_borrow, four_brothers as core_four_brothers,
+    generate_bebop_line, guitar_drop_cycle, lookup_solo_piece, lookup_standard,
+    map_chord_to_scales, monk_voicing_corpus, move_under_melody, reharmonize_progression,
+    BebopScaleFamily, SixthDimKind, SixthDimScale, SoloStyle, SpreadKind,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -268,6 +269,74 @@ fn under_melody(tonic: &str, kind: &str, spread: &str, steps: usize) -> PyResult
         .collect())
 }
 
+#[pyfunction]
+fn explain_voicing(pitches: Vec<String>) -> PyResult<String> {
+    let parsed: Vec<Pitch> = pitches
+        .iter()
+        .map(|s| s.parse())
+        .collect::<Result<_, _>>()
+        .map_err(to_py_err)?;
+    Ok(explain_any_voicing(&parsed).summary)
+}
+
+#[pyfunction]
+fn monk_corpus() -> Vec<(String, String, Vec<String>, String)> {
+    monk_voicing_corpus()
+        .into_iter()
+        .map(|c| (c.id, c.tune_inspiration, c.pitches, c.proof.style_signature))
+        .collect()
+}
+
+#[pyfunction]
+fn dominant_minors(symbol: &str) -> PyResult<Vec<(String, String, String)>> {
+    let chord: Chord = symbol.parse().map_err(to_py_err)?;
+    Ok(dominant_four_minors(&chord)
+        .into_iter()
+        .map(|m| (m.minor6_symbol, format!("{:?}", m.role), m.tensions_over_dom))
+        .collect())
+}
+
+#[pyfunction]
+fn dominant_triads(symbol: &str) -> PyResult<Vec<(String, String, String)>> {
+    let chord: Chord = symbol.parse().map_err(to_py_err)?;
+    Ok(dominant_eight_triads(&chord)
+        .into_iter()
+        .map(|t| (t.symbol, format!("{:?}", t.direction), t.upper_structure_label))
+        .collect())
+}
+
+#[pyfunction]
+#[pyo3(signature = (slug="ruby-ballad", style="monk", bpm=None, piano=true))]
+fn play_solo_piece(slug: &str, style: &str, bpm: Option<f64>, piano: bool) -> PyResult<()> {
+    let piece = lookup_solo_piece(slug).ok_or_else(|| PyValueError::new_err("unknown solo piece"))?;
+    let st = match style.to_ascii_lowercase().as_str() {
+        "monk" => SoloStyle::MonkBite,
+        "locked" => SoloStyle::LockedHands,
+        _ => SoloStyle::CleanBarry,
+    };
+    let arr = arrange_solo_piano(&piece, st);
+    let mut evs = Vec::new();
+    for sl in arr.slices {
+        for (i, p) in sl.lh_pitches.into_iter().enumerate() {
+            evs.push(TimedEvent::new(sl.onset, sl.duration + Rational::EIGHTH, NoteEvent::new(p, 84).with_voice(i)));
+        }
+        let n = sl.rh_pitches.len();
+        for (i, p) in sl.rh_pitches.into_iter().enumerate() {
+            let vel = if i + 1 == n { 104 } else { 76 };
+            evs.push(TimedEvent::new(sl.onset, sl.duration, NoteEvent::new(p, vel).with_voice(4 + i)));
+        }
+    }
+    let cfg = AuditionConfig {
+        bpm: bpm.unwrap_or(piece.default_bpm),
+        swing_ratio: piece.swing,
+        strum_ms: 8.0,
+        patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
+        ..Default::default()
+    };
+    let buf = render_timeline(&Timeline::from_events(evs), &cfg, &EqualTemperament::default());
+    play_buffer(&buf).map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -286,5 +355,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(guitar_cycle, m)?)?;
     m.add_function(wrap_pyfunction!(contrary_cycle, m)?)?;
     m.add_function(wrap_pyfunction!(under_melody, m)?)?;
+    m.add_function(wrap_pyfunction!(explain_voicing, m)?)?;
+    m.add_function(wrap_pyfunction!(monk_corpus, m)?)?;
+    m.add_function(wrap_pyfunction!(dominant_minors, m)?)?;
+    m.add_function(wrap_pyfunction!(dominant_triads, m)?)?;
+    m.add_function(wrap_pyfunction!(play_solo_piece, m)?)?;
     Ok(())
 }

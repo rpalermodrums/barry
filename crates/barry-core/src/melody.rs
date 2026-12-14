@@ -964,3 +964,112 @@ pub fn build_trio_arrangement(
         melody: bebop_line.timeline.clone(),
     }
 }
+
+/// Barry Harris's Chromatic Scale Rule (ascending or descending):
+/// Connects chord tones chromatically while inserting targeted skips on non-chord-tone gaps
+/// so strong beats remain locked to chord tones of `family`!
+pub fn chromatic_scale_rule(
+    tonic: SpelledPitchClass,
+    family: BebopScaleFamily,
+    start_pitch: Pitch,
+    ascending: bool,
+    num_notes: usize,
+) -> BebopPhrase {
+    let base = family.base_scale(tonic);
+    let ct_pcs: Vec<u8> = family
+        .chord_tone_degrees()
+        .iter()
+        .map(|&d| base.degree(d as i32).unwrap().chroma())
+        .collect();
+
+    let step = if ascending {
+        Interval::MINOR_2
+    } else {
+        -Interval::MINOR_2
+    };
+    let mut seq = Vec::with_capacity(num_notes);
+    let mut cur = start_pitch;
+
+    for i in 0..num_notes {
+        let on_downbeat = i % 2 == 0;
+        // On a downbeat, if the current chromatic step isn't a chord tone and advancing one more
+        // semitone lands directly on a chord tone, execute Barry's chromatic skip!
+        if on_downbeat && i > 0 && !ct_pcs.contains(&cur.chroma()) {
+            let next_c = (cur + step).simplify();
+            if ct_pcs.contains(&next_c.chroma()) {
+                cur = next_c;
+            }
+        }
+        let is_ct = ct_pcs.contains(&cur.chroma());
+        let is_diat = base.degree_of(cur.spc()).is_some();
+        let role = if is_ct {
+            ToneRole::ChordTone
+        } else if is_diat {
+            ToneRole::ScaleTone
+        } else {
+            ToneRole::HalfStepExtra
+        };
+        seq.push(TimedEvent::new(
+            Rational::from_int(i as i64) * Rational::EIGHTH,
+            Rational::EIGHTH,
+            AnnotatedPitch {
+                pitch: cur,
+                role,
+                provenance: format!("chrom_{}[{i}]", if ascending { "asc" } else { "desc" }),
+            },
+        ));
+        cur = (cur + step).simplify();
+    }
+
+    let tl = Timeline::from_events(seq);
+    let ratio = compute_downbeat_chord_tone_ratio(&tl, tonic, family);
+    BebopPhrase {
+        timeline: tl,
+        downbeat_chord_tone_ratio: ratio,
+        device: format!(
+            "chromatic_scale_rule({tonic} {family:?}, {})",
+            if ascending { "asc" } else { "desc" }
+        ),
+    }
+}
+
+/// Generate all 5 canonical Barry Harris `5-4-3-2(-1)` full-bar (8-eighth-note) bebop phrases
+/// over `chord` (each 4-note trigger cell followed by a smooth half-step scale descent resolution!).
+pub fn all_5432_phrases(chord: &Chord, start_octave: i16) -> Result<Vec<BebopPhrase>, BarryError> {
+    let family = BebopScaleFamily::from_chord(chord);
+    let scale = family.base_scale(chord.root);
+    let pool = scale.pitches_in_range("C4".parse().unwrap(), "C6".parse().unwrap());
+    let mut out = Vec::with_capacity(5);
+
+    for trigger in [5u8, 4, 3, 2, 1] {
+        let cell = pattern_5432(chord, trigger, start_octave)?;
+        let mut evs = cell.timeline.events().to_vec();
+        let last_p = evs.last().map(|e| e.value.pitch).unwrap();
+        let cont_start = if scale.degree_of(last_p.spc()).is_some() {
+            last_p
+        } else {
+            pool.iter()
+                .copied()
+                .min_by_key(|p| (last_p.semitones() - p.semitones()).abs())
+                .unwrap_or(last_p)
+        };
+        if let Ok(desc) = descend_with_half_steps(chord.root, family, cont_start, 5, None) {
+            let skip = if cont_start == last_p { 1 } else { 0 };
+            for (j, ev) in desc.timeline.events().iter().skip(skip).take(4).enumerate() {
+                evs.push(TimedEvent::new(
+                    Rational::from_int((4 + j) as i64) * Rational::EIGHTH,
+                    Rational::EIGHTH,
+                    ev.value.clone(),
+                ));
+            }
+        }
+        let tl = Timeline::from_events(evs);
+        let ratio = compute_downbeat_chord_tone_ratio(&tl, chord.root, family);
+        out.push(BebopPhrase {
+            timeline: tl,
+            downbeat_chord_tone_ratio: ratio,
+            device: format!("barry_5432_full({chord}, trigger={trigger})"),
+        });
+    }
+    Ok(out)
+}
