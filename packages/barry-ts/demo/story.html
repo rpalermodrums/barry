@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230c0b0e'/><text x='16' y='23' text-anchor='middle' font-size='19' fill='%23f59e0b'>♫</text></svg>" />
+  <title>How All of Jazz Comes From One Spooky Chord — Interactive Listening Guide</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0b10;
+      --surface: #15131d;
+      --surface-2: #1d1a28;
+      --border: #2c273d;
+      --gold: #f59e0b;
+      --coral: #fb7185;
+      --sky: #60a5fa;
+      --mint: #34d399;
+      --text: #f5f2ec;
+      --muted: #b0a9bc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(ellipse at top, #211926 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.65;
+      padding-bottom: 245px; /* room for sticky live stage dock */
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 11, 16, 0.90);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand strong { font-size: 1.25rem; letter-spacing: -0.02em; }
+    .pill {
+      font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: rgba(52,211,153,0.14); color: var(--mint); border: 1px solid rgba(52,211,153,0.35);
+    }
+    nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    nav a {
+      text-decoration: none; font-size: 0.84rem; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--border); color: var(--muted); transition: all 0.15s;
+    }
+    nav a.active { background: rgba(245,158,11,0.16); color: var(--gold); border-color: var(--gold); }
+    nav a:hover { color: var(--text); border-color: var(--gold); }
+    select {
+      background: #12101a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 0.84rem;
+    }
+
+    main { max-width: 880px; margin: 0 auto; padding: 38px 24px 40px; }
+    .hero { text-align: center; margin-bottom: 46px; }
+    .kicker {
+      display: inline-block; font-size: 0.76rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.12em; color: var(--gold); margin-bottom: 12px;
+      padding: 4px 12px; border-radius: 999px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.32);
+    }
+    .hero h1 {
+      margin: 0 auto 14px; font-size: clamp(1.9rem, 4.2vw, 2.85rem); line-height: 1.15;
+      letter-spacing: -0.03em; max-width: 760px;
+    }
+    .hero p {
+      margin: 0 auto; max-width: 650px; color: var(--muted); font-size: 1.05rem;
+    }
+
+    .chapter {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 30px;
+      margin-bottom: 28px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.32);
+    }
+    .chap-num {
+      font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--gold); margin-bottom: 6px;
+    }
+    .chapter h2 {
+      margin: 0 0 12px; font-size: 1.48rem; letter-spacing: -0.02em; line-height: 1.25;
+    }
+    .chapter p {
+      margin: 0 0 14px; color: #ddd6e6; font-size: 0.99rem;
+    }
+    .analogy {
+      background: rgba(245,158,11,0.08); border-left: 3px solid var(--gold);
+      padding: 11px 15px; border-radius: 0 10px 10px 0; margin: 14px 0 18px;
+      font-size: 0.93rem; color: #fde68a;
+    }
+
+    .play-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 16px; }
+    .play-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 15px 16px; cursor: pointer; text-align: left; color: var(--text);
+      display: flex; flex-direction: column; gap: 6px; transition: all 0.15s;
+    }
+    .play-card:hover { border-color: var(--gold); transform: translateY(-2px); background: #242034; }
+    .play-card.playing {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(245,158,11,0.28);
+      background: linear-gradient(135deg, rgba(245,158,11,0.18), rgba(251,113,133,0.10));
+    }
+    .play-card .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .play-card .cta { font-weight: 800; font-size: 0.95rem; color: var(--gold); }
+    .play-card .dur { font-size: 0.74rem; color: var(--muted); font-family: ui-monospace, monospace; }
+    .play-card .desc { font-size: 0.84rem; color: var(--muted); line-height: 1.42; }
+    .play-card.highlight { border-color: rgba(245,158,11,0.45); }
+    .play-card.monk-card { border-color: rgba(251,113,133,0.45); }
+    .play-card.monk-card .cta { color: var(--coral); }
+
+    details.nerd {
+      margin-top: 16px; background: #100e17; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; color: var(--muted);
+    }
+    details.nerd summary { cursor: pointer; font-weight: 700; color: var(--sky); }
+    details.nerd p { font-size: 0.85rem; color: var(--muted); margin: 8px 0 0; }
+
+    /* Sticky Live Listening Stage Dock at Bottom */
+    .stage-dock {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 40;
+      background: rgba(14, 12, 20, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid #39324e;
+      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55);
+      padding: 12px 24px 14px;
+    }
+    .stage-inner { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+    .stage-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .now-title { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .cue-badge {
+      font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 6px;
+      background: rgba(245,158,11,0.18); color: var(--gold); border: 1px solid rgba(245,158,11,0.42);
+      font-family: ui-monospace, monospace;
+    }
+    .cue-badge.coral { background: rgba(251,113,133,0.20); color: #fda4af; border-color: rgba(251,113,133,0.5); }
+    .cue-badge.mint { background: rgba(52,211,153,0.18); color: var(--mint); border-color: rgba(52,211,153,0.45); }
+    #stageTitle { font-weight: 800; font-size: 0.96rem; color: var(--text); }
+    #stageCaption { font-size: 0.87rem; color: #dcd4e8; min-height: 1.4em; }
+    .stage-controls { display: flex; align-items: center; gap: 10px; }
+    .time-lbl { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--muted); }
+    .stop-btn {
+      background: #282336; color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+    .stop-btn:hover { border-color: var(--coral); color: var(--coral); }
+    .progress-track { height: 5px; background: #241f33; border-radius: 4px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold), var(--coral)); transition: width 0.08s linear; }
+    .piano-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .legend { display: flex; gap: 12px; font-size: 0.74rem; color: var(--muted); flex-wrap: wrap; }
+    .dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong>barry</strong>
+      <span id="wasmStatus" class="pill">Loading engine…</span>
+    </div>
+    <nav>
+      <select id="patchSel" title="Choose piano sound">
+        <option value="piano" selected>🎹 Warm Piano</option>
+        <option value="rhodes">⚡ Rhodes Electric Piano</option>
+      </select>
+      <a href="/barry/packages/barry-ts/demo/story.html" class="active">✨ Guided Listening Tour</a>
+      <a href="/barry/packages/barry-ts/demo/">Pro Studio (barry)</a>
+      <a href="/amadeus/packages/amadeus-ts/demo/">Core Theory (amadeus)</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="kicker">No Music Theory Required · Just Press Play &amp; Watch the Keys</div>
+      <h1>How All of Jazz, Soul &amp; Thelonious Monk Come From One Spooky Chord</h1>
+      <p>
+        Every note you are about to hear is generated live from scratch right here in your browser by a Rust music engine—no recordings, no samples. Follow the five short listening chapters below, watch the piano keys light up at the bottom of your screen, and hear the hidden math behind jazz come alive.
+      </p>
+    </section>
+
+    <!-- CHAPTER 1 -->
+    <article class="chapter">
+      <div class="chap-num">Chapter 1 · The Origin Secret</div>
+      <h2>One Spooky Chord — And Moving Just One Finger</h2>
+      <p>
+        Most music textbooks ask you to memorize hundreds of separate chords and scales. Legendary jazz pianist and teacher <strong>Barry Harris</strong> threw all of that out. He taught that almost every chord in Western music is born from a single symmetrical, spooky 4-note chord—the "train-tracks villain chord" from old silent movies.
+      </p>
+      <p>
+        Press Play below and watch the highlighted pink keys on the keyboard at the bottom. You'll hear that spooky chord transform—<strong>one tiny finger movement at a time</strong>—into bluesy jazz, moody minor, warm major, modern film-score harmony, and a lush resolution home.
+      </p>
+      <div class="analogy">
+        <strong>What to listen for:</strong> Every time the caption changes, almost all the notes stay glued in place while <em>just one or two fingers</em> slide a single key up or down—completely changing the emotional mood.
+      </div>
+      <div class="play-grid">
+        <button class="play-card highlight" data-story="ch1">
+          <div class="top"><span class="cta">▶ Play Chapter 1 Journey</span><span class="dur">~17 sec · 7 steps</span></div>
+          <div class="desc">Watch one spooky chord morph step-by-step into Blues/Jazz, Soulful Minor, Sunny Major, Film-Score Quartal, and Home.</div>
+        </button>
+      </div>
+      <details class="nerd">
+        <summary>Curious about the music theory behind this?</summary>
+        <p>Because the 12-note octave divides evenly into 3 fully diminished 7th chords (<code>D0, D1, D2</code>), lowering any 1 voice yields the 4 Dominant 7th "Brothers", raising any 1 voice yields the 4 Minor 6th "Sisters", lowering 2 adjacent voices yields Major 6th chords, and moving 1 up + 1 down yields quartal stacks and Major 7ths.</p>
+      </details>
+    </article>
+
+    <!-- CHAPTER 2 -->
+    <article class="chapter">
+      <div class="chap-num">Chapter 2 · Turning One Chord Into a Moving Song</div>
+      <h2>Why Beginners Sound "Blocky" — And How Masters Make Harmony Breathe</h2>
+      <p>
+        When a song stays on a C major chord for four bars, beginners hit C major and hold it like a brick. Barry Harris's famous breakthrough: <strong>never sit still on one chord</strong>. Instead, weave your home chord together with a tiny passing tension chord so that every single step up or down the piano breathes like a choir.
+      </p>
+      <p>
+        Listen to all three buttons below in order—<strong>all three are technically just playing "C Major"</strong>!
+      </p>
+      <div class="play-grid">
+        <button class="play-card" data-story="ch2-flat">
+          <div class="top"><span class="cta">▶ 1. Beginner "Brick" Chord</span><span class="dur">~10 sec</span></div>
+          <div class="desc">The exact same C major chord hammered four times in a row. Correct, but stiff and lifeless.</div>
+        </button>
+        <button class="play-card highlight" data-story="ch2-breathing">
+          <div class="top"><span class="cta">▶ 2. Barry Harris "Breathing" Arc</span><span class="dur">~14 sec · 17 chords</span></div>
+          <div class="desc">Alternates warm home chords (gold) with silky tension chords (coral) climbing up an octave and floating gently back down.</div>
+        </button>
+        <button class="play-card" data-story="ch2-frozen">
+          <div class="top"><span class="cta">▶ 3. Frozen Melody, Moving Choir</span><span class="dur">~13 sec</span></div>
+          <div class="desc">Watch ONE singing note stay completely frozen on top while the harmony underneath glides through rich jazz colors.</div>
+        </button>
+      </div>
+      <details class="nerd">
+        <summary>Curious about the music theory behind this?</summary>
+        <p>This is Barry Harris's <strong>Major 6th Diminished Scale</strong> (<code>C6 + B°7 = C D E F G Ab A B</code>). Even steps are inversions of C6; odd steps are inversions of B°7. Holding the top note fixed while stepping the lower 3 voices creates Barry's signature "Movers vs. Hitters" ballad counterpoint.</p>
+      </details>
+    </article>
+
+    <!-- CHAPTER 3 -->
+    <article class="chapter">
+      <div class="chap-num">Chapter 3 · Decoding Thelonious Monk</div>
+      <h2>Why Monk's "Wrong Notes" Sound Like Sea Salt on Dark Chocolate</h2>
+      <p>
+        For decades, listeners wondered if jazz icon <strong>Thelonious Monk</strong> was hitting mistakes on purpose—his chords had a sharp, electric crunch nobody else played. Barry Harris was Monk's lifelong disciple, and this engine proves Monk wasn't breaking the rules at all.
+      </p>
+      <div class="analogy">
+        <strong>The Secret:</strong> Normally, you <em>move</em> from a home note to its next-door tension neighbor. Monk's signature trick is to <strong>press BOTH next-door keys at the exact same time</strong> (like E and F), framed by a wide, warm bass note down low. By itself it clashes; inside the frame, it shimmers like stained glass.
+      </div>
+      <p>
+        First press <strong>Zoom Inside a Monk Crunch</strong> to hear that trick isolated and explained. Then listen to the <strong>EXACT SAME 25-second ballad</strong> played three ways: smooth, with Monk's signature crunch, and with giant two-hand big-band block chords!
+      </p>
+      <div class="play-grid">
+        <button class="play-card monk-card" data-story="ch3-zoom">
+          <div class="top"><span class="cta">▶ Zoom Inside a Monk Crunch</span><span class="dur">~15 sec</span></div>
+          <div class="desc">Smooth chord → isolate the E+F "wrong-note" clash → frame it in Monk's open bass → full Monk turnaround!</div>
+        </button>
+        <button class="play-card" data-story="ruby-clean">
+          <div class="top"><span class="cta">▶ Ballad A: Smooth &amp; Dreamy</span><span class="dur">~26 sec</span></div>
+          <div class="desc">Full "Ballad for Ruby" in Clean Barry style: gentle chords and gliding inner voices under long notes.</div>
+        </button>
+        <button class="play-card monk-card" data-story="ruby-monk">
+          <div class="top"><span class="cta">▶ Ballad B: Monk's Bite!</span><span class="dur">~26 sec</span></div>
+          <div class="desc">The EXACT same melody—now with wide rumbling left-hand 10ths and glowing coral Monk semitone rubs!</div>
+        </button>
+        <button class="play-card highlight" data-story="ruby-locked">
+          <div class="top"><span class="cta">▶ Ballad C: Big-Band Locked Hands</span><span class="dur">~26 sec</span></div>
+          <div class="desc">The EXACT same melody wrapped in lush 5-note two-hand block chords (George Shearing / Barry Harris style).</div>
+        </button>
+      </div>
+      <details class="nerd">
+        <summary>Curious about the music theory behind this?</summary>
+        <p>We formalize Monk's sound as a <strong>Retained Borrow</strong>: instead of substituting a 6th-diminished passing tone for its adjacent tonic tone, both sound simultaneously (e.g., <code>E4 + F4</code> over <code>F2–C3–A3</code> at the end of <em>Ruby, My Dear</em>). All 10 iconic Monk voicings decompose cleanly inside <code>barry-core</code>.</p>
+      </details>
+    </article>
+
+    <!-- CHAPTER 4 -->
+    <article class="chapter">
+      <div class="chap-num">Chapter 4 · The Hidden Law of Swing</div>
+      <h2>Why Real Jazz Solos Dance — While Plain Scales Sound Clunky</h2>
+      <p>
+        Have you ever wondered why an improvised jazz solo feels like it's effortlessly bouncing down stairs, while running up and down a normal music scale sounds stiff and robotic?
+      </p>
+      <p>
+        There's a hilarious math snag in Western music: a normal scale has <strong>7 notes</strong> (an odd number), while music beats come in <strong>even pairs</strong> ("ONE-and, TWO-and, THREE-and, FOUR-and"). So as you walk down a plain scale, your foot-taps drift off the important "gold" notes of the chord!
+      </p>
+      <div class="analogy">
+        <strong>Barry's Fix:</strong> Slip ONE sneaky "in-between" black key onto a weak off-beat. Suddenly the scale has <strong>8 notes</strong> (even!)—and <strong>100% of your heavy foot-taps land dead-center on gold</strong>.
+      </div>
+      <div class="play-grid">
+        <button class="play-card" data-story="ch4-clunky">
+          <div class="top"><span class="cta">▶ 1. Plain Scale (No Secret Rule)</span><span class="dur">~8 sec</span></div>
+          <div class="desc">Watch the badge at the bottom turn red ("✗ Missed") halfway down as the strong beats drift off target!</div>
+        </button>
+        <button class="play-card highlight" data-story="ch4-barry">
+          <div class="top"><span class="cta">▶ 2. Barry's Sneaky Half-Step</span><span class="dur">~8 sec</span></div>
+          <div class="desc">Adds ONE tiny Gb on beat 1&amp;—now EVERY single foot-tap flashes "✓ GOLD" all the way down two octaves!</div>
+        </button>
+        <button class="play-card" data-story="autumn-trio">
+          <div class="top"><span class="cta">▶ 3. Full Trio: Autumn Leaves</span><span class="dur">~15 sec</span></div>
+          <div class="desc">Hear that rule driving a live swinging jazz trio: walking bass + comping chords + improvised bebop solo.</div>
+        </button>
+        <button class="play-card highlight" data-story="autumn-locked">
+          <div class="top"><span class="cta">▶ 4. Same Solo in Locked-Hands!</span><span class="dur">~15 sec</span></div>
+          <div class="desc">The exact same improvised solo instantly harmonized into roaring 5-note two-hand block chords over walking bass!</div>
+        </button>
+      </div>
+    </article>
+
+    <!-- CHAPTER 5 -->
+    <article class="chapter">
+      <div class="chap-num">Chapter 5 · Concert Finale</div>
+      <h2>Sit Back &amp; Hear Complete Performances Built From Pure Math</h2>
+      <p>
+        Everything you've just learned—the 3 spooky origin chords, breathing 6th-diminished harmony, Monk's wide open-10th crunches, and foot-tap-locked bebop lines—works together automatically. Pick any full-length concert study below, watch both hands play live on the piano dock, and notice how different each mood feels.
+      </p>
+      <div class="play-grid">
+        <button class="play-card monk-card" data-story="midnight-monk">
+          <div class="top"><span class="cta">▶ Midnight Diminished Study</span><span class="dur">~24 sec · Nocturnal Solo</span></div>
+          <div class="desc">Late-night Eb minor solo piano with a descending chromatic bassline, Monk open 10ths, and glowing dissonances.</div>
+        </button>
+        <button class="play-card highlight" data-story="coltrane-locked">
+          <div class="top"><span class="cta">▶ Giant Steps · 3-Parent Matrix</span><span class="dur">~16 sec · Bright Showcase</span></div>
+          <div class="desc">Jumps effortlessly between all three spooky origin chords (B → G → Eb) in dazzling 5-voice Locked-Hands harmony!</div>
+        </button>
+        <button class="play-card" data-story="rhythm-locked">
+          <div class="top"><span class="cta">▶ Rhythm Changes Block Solo</span><span class="dur">~15 sec · Upbeat Swing</span></div>
+          <div class="desc">Classic 1940s bebop swing—walking bass + roaring 5-voice locked-hands solo generated fresh on the fly.</div>
+        </button>
+      </div>
+      <p style="margin-top:20px; font-size:0.9rem; color:var(--muted); text-align:center">
+        Ready to take the wheel and explore every chord, keyboard rub, fretboard shape, and scale yourself?
+        <a href="/barry/packages/barry-ts/demo/" style="color:var(--gold); font-weight:700">Open the Pro Interactive Studio →</a>
+      </p>
+    </article>
+  </main>
+
+  <!-- STICKY LIVE ANIMATED STAGE DOCK -->
+  <div class="stage-dock">
+    <div class="stage-inner">
+      <div class="stage-top">
+        <div class="now-title">
+          <span id="stageBadge" class="cue-badge">Ready</span>
+          <span id="stageTitle">Press Play on any chapter above to watch &amp; hear the music live</span>
+        </div>
+        <div class="stage-controls">
+          <span id="stageTime" class="time-lbl">0:00 / 0:00</span>
+          <button id="stopBtn" class="stop-btn">■ Stop</button>
+        </div>
+      </div>
+      <div id="stageCaption">The 4-octave piano below will light up in real time as each chord, bassline, and Monk crunch plays.</div>
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="piano-row">
+        <div id="livePiano" style="flex:1; min-width:300px"></div>
+        <div class="legend">
+          <span><span class="dot" style="background:#60a5fa"></span>Left Hand (Bass)</span>
+          <span><span class="dot" style="background:#f59e0b"></span>Right Hand</span>
+          <span><span class="dot" style="background:#fb7185"></span>Spotlight / Crunch</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import init, {
+      storyChapter1Genesis,
+      storyChapter2Breathing,
+      storyChapter3MonkZoom,
+      storyChapter4SwingParity,
+      storySoloConcert,
+      storyStandardConcert,
+    } from "../pkg/barry_wasm.js";
+
+    const PC_MAP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    function pitchToMidi(p) {
+      const m = /^([A-G])([#b]*)(-?\d+)$/.exec(p);
+      if (!m) return 60;
+      let alt = 0;
+      for (const ch of m[2]) alt += ch === "#" ? 1 : -1;
+      return (Number(m[3]) + 1) * 12 + PC_MAP[m[1]] + alt;
+    }
+
+    // Pre-build a crisp 4-octave SVG keyboard (C2=36 .. B5=83) that updates fast via fill attributes!
+    const keyEls = new Map();
+    function buildLivePiano() {
+      const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
+      const whites = [], blacks = [];
+      let wx = 0;
+      const wW = 24, wH = 68, bW = 15, bH = 42;
+      for (let m = 36; m < 84; m++) {
+        const pc = m % 12;
+        if (!isBlack(pc)) {
+          whites.push(`<rect id="k-${m}" data-black="0" x="${wx}" y="0" width="${wW - 1}" height="${wH}" rx="2.5" fill="#e5e1db" stroke="#0c0b10" stroke-width="1"/>`);
+          wx += wW;
+        } else {
+          blacks.push(`<rect id="k-${m}" data-black="1" x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="2" fill="#181622" stroke="#0c0b10" stroke-width="1"/>`);
+        }
+      }
+      livePiano.innerHTML = `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block; max-width:${wx}px">${whites.join("")}${blacks.join("")}</svg>`;
+      for (let m = 36; m < 84; m++) {
+        keyEls.set(m, document.getElementById(`k-${m}`));
+      }
+    }
+
+    function paintPiano(lh, rh, accent) {
+      const lhSet = new Set((lh || []).map(pitchToMidi));
+      const rhSet = new Set((rh || []).map(pitchToMidi));
+      const acSet = new Set((accent || []).map(pitchToMidi));
+      for (const [m, el] of keyEls.entries()) {
+        if (!el) continue;
+        const black = el.dataset.black === "1";
+        if (acSet.has(m)) el.setAttribute("fill", "#fb7185");
+        else if (lhSet.has(m)) el.setAttribute("fill", "#60a5fa");
+        else if (rhSet.has(m)) el.setAttribute("fill", "#f59e0b");
+        else el.setAttribute("fill", black ? "#181622" : "#e5e1db");
+      }
+    }
+
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    let audioCtx = null;
+    let activeSrc = null;
+    let rafId = null;
+    let activeBtn = null;
+
+    function stopPlayback() {
+      if (activeSrc) { try { activeSrc.stop(); } catch {} activeSrc = null; }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (activeBtn) { activeBtn.classList.remove("playing"); activeBtn = null; }
+      paintPiano([], [], []);
+      progressFill.style.width = "0%";
+      stageBadge.textContent = "Ready";
+      stageBadge.className = "cue-badge";
+    }
+
+    function playStory(res, btn) {
+      stopPlayback();
+      if (!audioCtx) audioCtx = new AudioContext({ sampleRate: 44100 });
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const pcm = res.pcm;
+      const cues = res.cues || [];
+      const dur = res.durationSec || (pcm.length / 2 / 44100);
+      const frames = Math.floor(pcm.length / 2);
+      const buf = audioCtx.createBuffer(2, frames, 44100);
+      const l = buf.getChannelData(0), r = buf.getChannelData(1);
+      for (let i = 0; i < frames; i++) { l[i] = pcm[i * 2]; r[i] = pcm[i * 2 + 1]; }
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      const startTime = audioCtx.currentTime;
+      src.start(startTime);
+      activeSrc = src;
+      activeBtn = btn;
+      if (btn) btn.classList.add("playing");
+
+      let lastCueIdx = -1;
+      function tick() {
+        if (!activeSrc) return;
+        const elapsed = audioCtx.currentTime - startTime;
+        const pct = Math.min(100, (elapsed / Math.max(0.1, dur)) * 100);
+        progressFill.style.width = `${pct.toFixed(1)}%`;
+        stageTime.textContent = `${fmtTime(elapsed)} / ${fmtTime(dur)}`;
+
+        let idx = -1;
+        for (let i = 0; i < cues.length; i++) {
+          if (elapsed >= cues[i].start_sec && elapsed < cues[i].end_sec) { idx = i; break; }
+        }
+        if (idx === -1 && cues.length && elapsed >= cues[cues.length - 1].start_sec) {
+          idx = cues.length - 1;
+        }
+        if (idx !== -1 && idx !== lastCueIdx) {
+          lastCueIdx = idx;
+          const c = cues[idx];
+          stageTitle.textContent = c.title;
+          stageCaption.textContent = c.caption;
+          stageBadge.textContent = c.badge;
+          stageBadge.className = "cue-badge " + (
+            c.badge.includes("Crunch") || c.badge.includes("Missed") || c.badge.includes("½-Step") || c.badge.includes("Monk")
+              ? "coral"
+              : (c.badge.includes("GOLD") || c.badge.includes("Home") ? "mint" : "")
+          );
+          paintPiano(c.lh_pitches, c.rh_pitches, c.accent_pitches);
+        }
+
+        if (elapsed < dur + 0.15) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          stopPlayback();
+          stageTitle.textContent = "Finished! Try another button above to compare.";
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+      src.onended = () => {
+        if (activeSrc === src) {
+          activeSrc = null;
+          if (activeBtn) { activeBtn.classList.remove("playing"); activeBtn = null; }
+        }
+      };
+    }
+
+    buildLivePiano();
+    await init();
+    wasmStatus.textContent = "● Ready to Listen";
+    stopBtn.onclick = stopPlayback;
+
+    const usePiano = () => patchSel.value === "piano";
+
+    function runStoryId(id) {
+      const p = usePiano();
+      switch (id) {
+        case "ch1": return storyChapter1Genesis(p);
+        case "ch2-flat": return storyChapter2Breathing("flat", p);
+        case "ch2-breathing": return storyChapter2Breathing("breathing", p);
+        case "ch2-frozen": return storyChapter2Breathing("frozen", p);
+        case "ch3-zoom": return storyChapter3MonkZoom(p);
+        case "ruby-clean": return storySoloConcert("ruby-ballad", "clean", 76, p);
+        case "ruby-monk": return storySoloConcert("ruby-ballad", "monk", 76, p);
+        case "ruby-locked": return storySoloConcert("ruby-ballad", "locked", 78, p);
+        case "ch4-clunky": return storyChapter4SwingParity("clunky", p);
+        case "ch4-barry": return storyChapter4SwingParity("barry", p);
+        case "autumn-trio": return storyStandardConcert("autumn-leaves", false, 152, 1, p);
+        case "autumn-locked": return storyStandardConcert("autumn-leaves", true, 152, 1, p);
+        case "midnight-monk": return storySoloConcert("midnight-study", "monk", 72, p);
+        case "coltrane-locked": return storySoloConcert("coltrane-lattice", "locked", 148, p);
+        case "rhythm-locked": return storyStandardConcert("rhythm-changes", true, 168, 2, p);
+        default: return storyChapter1Genesis(p);
+      }
+    }
+
+    document.querySelectorAll(".play-card").forEach(btn => {
+      btn.onclick = () => {
+        const res = runStoryId(btn.dataset.story);
+        playStory(res, btn);
+      };
+    });
+  </script>
+</body>
+</html>

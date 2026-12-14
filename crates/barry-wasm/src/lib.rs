@@ -806,3 +806,609 @@ pub fn render_locked_hands_standard_pcm(
     let buf = render_timeline(&Timeline::from_events(evs), &cfg, &EqualTemperament::default());
     Ok(js_sys::Float32Array::from(buf.samples.as_slice()))
 }
+
+// ============================================================================
+// Guided "Listen & Discover" Story Mode (Long-Form Passages + Synced Visual Cues)
+// ============================================================================
+
+#[derive(serde::Serialize)]
+struct StoryCue {
+    start_sec: f64,
+    end_sec: f64,
+    title: String,
+    caption: String,
+    lh_pitches: Vec<String>,
+    rh_pitches: Vec<String>,
+    accent_pitches: Vec<String>,
+    badge: String,
+}
+
+fn build_story_response(
+    evs: Vec<TimedEvent<NoteEvent>>,
+    cues: Vec<StoryCue>,
+    bpm: f64,
+    swing: f64,
+    strum_ms: f64,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let cfg = AuditionConfig {
+        bpm,
+        swing_ratio: swing,
+        strum_ms,
+        patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
+        ..Default::default()
+    };
+    let buf = render_timeline(&Timeline::from_events(evs), &cfg, &EqualTemperament::default());
+    let obj = js_sys::Object::new();
+    let pcm = js_sys::Float32Array::from(buf.samples.as_slice());
+    let cues_js = serde_wasm_bindgen::to_value(&cues).map_err(to_js_err)?;
+    js_sys::Reflect::set(&obj, &JsValue::from_str("pcm"), &pcm)?;
+    js_sys::Reflect::set(&obj, &JsValue::from_str("cues"), &cues_js)?;
+    js_sys::Reflect::set(&obj, &JsValue::from_str("durationSec"), &JsValue::from_f64(buf.duration_seconds()))?;
+    Ok(obj.into())
+}
+
+/// Chapter 1 (~17s): "All of Music From One Spooky Chord"
+/// Plays B°7, then moves 1 or 2 fingers at a time through G7, Dm6, G6, Quartal, G7b9, and resolves warmly to C6.
+#[wasm_bindgen(js_name = "storyChapter1Genesis")]
+pub fn story_chapter1_genesis(piano: bool) -> Result<JsValue, JsValue> {
+    let bpm = 76.0;
+    let sec_per_beat = 60.0 / bpm;
+    let steps: [(&str, &str, &str, &[&str], &[&str], &[&str], i64); 7] = [
+        (
+            "1. The Spooky Starting Chord (B°7)",
+            "Start with four evenly spaced notes: B, D, F, Ab. It sounds suspended and mysterious—like an old silent movie.",
+            "Origin",
+            &[],
+            &["B3", "D4", "F4", "Ab4"],
+            &["B3", "D4", "F4", "Ab4"],
+            3,
+        ),
+        (
+            "2. Drop ONE Finger Down (Ab → G) = Instant Blues/Jazz!",
+            "We moved JUST ONE finger down a single key (Ab → G). Instantly the mystery snaps into a warm, soulful G7 chord!",
+            "−1 finger",
+            &["G2"],
+            &["B3", "D4", "F4", "G4"],
+            &["G4"],
+            3,
+        ),
+        (
+            "3. Back to Spooky, Now Move That Finger UP (Ab → A) = Soulful Minor!",
+            "Instead of going down, nudge that same note UP one notch (Ab → A). Suddenly it's a velvety, moody D minor 6th chord.",
+            "+1 finger",
+            &["D2"],
+            &["B3", "D4", "F4", "A4"],
+            &["A4"],
+            3,
+        ),
+        (
+            "4. Move Two Neighbors Down = Warm Sunny Major 6th",
+            "Lower two adjacent fingers together (F → E and Ab → G). Now all the tension melts into a bright, cozy G6 chord.",
+            "−2 fingers",
+            &["G2"],
+            &["B3", "D4", "E4", "G4"],
+            &["E4", "G4"],
+            3,
+        ),
+        (
+            "5. Move Two Fingers in OPPOSITE Directions = Modern Film-Score Magic",
+            "Pull one finger down (Ab → G) and push another up (B → C). You just invented the wide, floating 'quartal' sound of modern jazz!",
+            "+1 / −1 contrary",
+            &["G2"],
+            &["C4", "D4", "F4", "G4"],
+            &["C4", "G4"],
+            3,
+        ),
+        (
+            "6. Lean Into Tension (G7♭9)...",
+            "Bring back that spooky B°7 over a low G bass—your ear immediately feels the magnetic pull wanting to come home...",
+            "Magnetic Pull",
+            &["G2", "F3"],
+            &["B3", "D4", "F4", "Ab4"],
+            &["Ab4"],
+            2,
+        ),
+        (
+            "7. ...And Breathe Home (C Major 6th)!",
+            "Every voice glides just one tiny step into a glowing, resolved C6 chord. Almost all of jazz harmony lives right inside those moves.",
+            "Home!",
+            &["C2", "G2"],
+            &["C4", "E4", "G4", "A4"],
+            &["C4", "E4"],
+            4,
+        ),
+    ];
+
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut beat = 0i64;
+    for (title, caption, badge, lh, rh, acc, dur_beats) in steps {
+        let onset = Rational::from_int(beat);
+        let dur = Rational::from_int(dur_beats);
+        for (i, s) in lh.iter().enumerate() {
+            let p: Pitch = s.parse().map_err(to_js_err)?;
+            evs.push(TimedEvent::new(onset, dur, NoteEvent::new(p, 84).with_voice(i)));
+        }
+        for (i, s) in rh.iter().enumerate() {
+            let p: Pitch = s.parse().map_err(to_js_err)?;
+            evs.push(TimedEvent::new(onset, dur, NoteEvent::new(p, 96).with_voice(4 + i)));
+        }
+        cues.push(StoryCue {
+            start_sec: beat as f64 * sec_per_beat,
+            end_sec: (beat + dur_beats) as f64 * sec_per_beat,
+            title: title.into(),
+            caption: caption.into(),
+            lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+            rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+            accent_pitches: acc.iter().map(|s| (*s).into()).collect(),
+            badge: badge.into(),
+        });
+        beat += dur_beats;
+    }
+    build_story_response(evs, cues, bpm, 0.5, 16.0, piano)
+}
+
+/// Chapter 2 (~14–16s): "Turning One Boring Chord Into a Breathing Song"
+/// Compare `"flat"` (static C major) vs `"breathing"` (full 16-step ascending & descending 6th-dim journey)
+/// vs `"frozen"` (melody pinned on top while inner harmony glides underneath).
+#[wasm_bindgen(js_name = "storyChapter2Breathing")]
+pub fn story_chapter2_breathing(mode: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let sd = SixthDimScale::major6(SpelledPitchClass::C);
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+
+    match mode {
+        "flat" => {
+            let bpm = 96.0;
+            let spb = 60.0 / bpm;
+            let lh = ["C2", "G2"];
+            let rh = ["C4", "E4", "G4", "C5"];
+            for bar in 0..4i64 {
+                let onset = Rational::from_int(bar * 4);
+                let dur = Rational::from_int(4);
+                for (i, s) in lh.iter().enumerate() {
+                    evs.push(TimedEvent::new(onset, dur, NoteEvent::new(s.parse().unwrap(), 80).with_voice(i)));
+                }
+                for (i, s) in rh.iter().enumerate() {
+                    evs.push(TimedEvent::new(onset, dur, NoteEvent::new(s.parse().unwrap(), 88).with_voice(4 + i)));
+                }
+                cues.push(StoryCue {
+                    start_sec: (bar * 4) as f64 * spb,
+                    end_sec: ((bar + 1) * 4) as f64 * spb,
+                    title: format!("Bar {} of 4 — Static C Major Chord", bar + 1),
+                    caption: "Same four notes hammered over and over. Technically 'correct', but nothing is moving or breathing.".into(),
+                    lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+                    rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+                    accent_pitches: vec![],
+                    badge: "Static".into(),
+                });
+            }
+            build_story_response(evs, cues, bpm, 0.5, 10.0, piano)
+        }
+        "frozen" => {
+            let bpm = 82.0;
+            let spb = 60.0 / bpm;
+            let start = sd.chord_at(0, SpreadKind::Drop2, 4);
+            let mut seq = move_under_melody(&start, &sd, 5, -1);
+            // Come back up gently to resolve home!
+            seq.push(sd.chord_at(0, SpreadKind::Drop2, 4));
+            let top_str = start.top().to_string();
+            for (idx, v) in seq.iter().enumerate() {
+                let onset = Rational::from_int((idx * 2) as i64);
+                let dur = if idx + 1 == seq.len() { Rational::from_int(4) } else { Rational::from_int(2) };
+                let lh = if idx % 2 == 0 { vec!["C2", "G2"] } else { vec!["C2"] };
+                for (i, s) in lh.iter().enumerate() {
+                    evs.push(TimedEvent::new(onset, dur, NoteEvent::new(s.parse().unwrap(), 78).with_voice(i)));
+                }
+                for (i, &p) in v.pitches().iter().enumerate() {
+                    let vel = if i + 1 == v.pitches().len() { 102 } else { 82 };
+                    evs.push(TimedEvent::new(onset, dur, NoteEvent::new(p, vel).with_voice(4 + i)));
+                }
+                let is_home = idx == 0 || idx + 1 == seq.len();
+                cues.push(StoryCue {
+                    start_sec: (idx * 2) as f64 * spb,
+                    end_sec: (idx * 2 + if idx + 1 == seq.len() { 4 } else { 2 }) as f64 * spb,
+                    title: if is_home {
+                        format!("Top Note {top_str} Frozen — Warm Home Chord")
+                    } else {
+                        format!("Step {idx} — Top Note {top_str} Stays Still, Inner Choir Glides Down!")
+                    },
+                    caption: format!(
+                        "Watch the bright coral note ({top_str}) stay completely pinned on top while the lower voices shift smoothly through Barry's 6th-diminished scale."
+                    ),
+                    lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+                    rh_pitches: v.pitches().iter().map(|p| p.to_string()).collect(),
+                    accent_pitches: vec![top_str.clone()],
+                    badge: if idx % 2 == 0 { "Home Color".into() } else { "Passing Glow".into() },
+                });
+            }
+            build_story_response(evs, cues, bpm, 0.5, 14.0, piano)
+        }
+        _ => {
+            // "breathing": Full 17-chord ascending & descending 6th-diminished journey (~15 seconds!)
+            let bpm = 108.0;
+            let spb = 60.0 / bpm;
+            let mut cycle = sd.harmonized_cycle(SpreadKind::Drop2, 4);
+            let mut down: Vec<_> = cycle.iter().rev().skip(1).cloned().collect();
+            cycle.append(&mut down); // 17 lush steps up & back home!
+            let mut beat = 0i64;
+            for (idx, v) in cycle.iter().enumerate() {
+                let dur_b = if idx + 1 == cycle.len() { 4 } else { 1 };
+                let onset = Rational::from_int(beat);
+                let dur = Rational::from_int(dur_b);
+                let is_tonic = idx % 2 == 0;
+                let lh: Vec<&str> = if idx % 4 == 0 || idx + 1 == cycle.len() {
+                    vec!["C2", "G2"]
+                } else {
+                    vec![]
+                };
+                for (i, s) in lh.iter().enumerate() {
+                    evs.push(TimedEvent::new(onset, Rational::from_int(4), NoteEvent::new(s.parse().unwrap(), 76).with_voice(i)));
+                }
+                for (i, &p) in v.pitches().iter().enumerate() {
+                    evs.push(TimedEvent::new(onset, dur, NoteEvent::new(p, 92).with_voice(4 + i)));
+                }
+                let dir = if idx < 8 { "Climbing Up" } else if idx == 8 { "Top of the Arc!" } else { "Gliding Back Home" };
+                cues.push(StoryCue {
+                    start_sec: beat as f64 * spb,
+                    end_sec: (beat + dur_b) as f64 * spb,
+                    title: format!("{dir} · Step {} ({})", idx + 1, if is_tonic { "Warm Home C6" } else { "Tiny Tension B°7" }),
+                    caption: if is_tonic {
+                        "Every even step lands on a warm, glowing inversion of C6—still just ONE chord, yet it sounds like a whole orchestra."
+                    } else {
+                        "Every odd step slips in the tiny passing diminished chord—creating silky tension that immediately resolves on the next beat!"
+                    }.into(),
+                    lh_pitches: vec!["C2".into(), "G2".into()],
+                    rh_pitches: v.pitches().iter().map(|p| p.to_string()).collect(),
+                    accent_pitches: if is_tonic { vec![] } else { v.pitches().iter().map(|p| p.to_string()).collect() },
+                    badge: if is_tonic { "Home (C6)".into() } else { "Passing (B°7)".into() },
+                });
+                beat += dur_b;
+            }
+            build_story_response(evs, cues, bpm, 0.56, 10.0, piano)
+        }
+    }
+}
+
+/// Chapter 3 (~16s): "The Monk Sea-Salt Crunch — Zooming Inside a 'Wrong' Note"
+/// Plays clean F6 -> isolates the E4+F4 clash -> frames it in Monk's open 10th -> plays a full 4-chord Monk turnaround!
+#[wasm_bindgen(js_name = "storyChapter3MonkZoom")]
+pub fn story_chapter3_monk_zoom(piano: bool) -> Result<JsValue, JsValue> {
+    let bpm = 76.0;
+    let spb = 60.0 / bpm;
+    let steps: [(&str, &str, &str, &[&str], &[&str], &[&str], i64); 6] = [
+        (
+            "1. First, Hear the Smooth, 'Polite' Ending (F6)",
+            "Warm, pretty, completely safe—like a classic Hollywood ending. Zero friction.",
+            "Clean Barry",
+            &["F2", "C3"],
+            &["A3", "C4", "D4", "F4"],
+            &[],
+            3,
+        ),
+        (
+            "2. Now Zoom Into JUST Two Next-Door Piano Keys (E + F)",
+            "By themselves, two neighbors a half-step apart clash harshly—most beginners think they hit a wrong note!",
+            "The Crunch",
+            &[],
+            &["E4", "F4"],
+            &["E4", "F4"],
+            2,
+        ),
+        (
+            "3. Put That Exact Clash Inside Monk's Wide Open-10th Frame!",
+            "Wrap that E+F clash over a deep, wide F–C–A bass. Suddenly the 'mistake' shimmers like stained glass—Monk's iconic Ruby, My Dear ending!",
+            "Monk Magic!",
+            &["F2", "C3", "A3"],
+            &["D4", "E4", "F4"],
+            &["E4", "F4"],
+            4,
+        ),
+        (
+            "4. Now Hear a Full Monk Turnaround: Minor-2nd Cluster (Gm9 → C7♭9)",
+            "Over G minor and C7, Monk keeps the crunchy b9 and 4th right next to the 3rd—creating percussive, singing tension...",
+            "Monk Bite",
+            &["G2", "F3"],
+            &["A3", "Bb3", "D4"],
+            &["A3", "Bb3"],
+            2,
+        ),
+        (
+            "5. ...Into Monk's Famous C7(b9, 13) Crunch...",
+            "B°7's diminished tension + root C retained as a tiny electric rub...",
+            "Retained Borrow",
+            &["C2", "Bb2"],
+            &["Db3", "E3", "A3", "C4"],
+            &["Db3", "C4"],
+            2,
+        ),
+        (
+            "6. ...Landing Right Back on That Shimmering Monk Halo!",
+            "Not a single random note—every crunch is a Barry Harris passing diminished tone held right next to home!",
+            "Theory Proved",
+            &["F2", "C3", "A3"],
+            &["D4", "E4", "F4"],
+            &["E4", "F4"],
+            4,
+        ),
+    ];
+
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut beat = 0i64;
+    for (title, caption, badge, lh, rh, acc, dur_b) in steps {
+        let onset = Rational::from_int(beat);
+        let dur = Rational::from_int(dur_b);
+        for (i, s) in lh.iter().enumerate() {
+            evs.push(TimedEvent::new(onset, dur, NoteEvent::new(s.parse().unwrap(), 86).with_voice(i)));
+        }
+        for (i, s) in rh.iter().enumerate() {
+            evs.push(TimedEvent::new(onset, dur, NoteEvent::new(s.parse().unwrap(), 96).with_voice(4 + i)));
+        }
+        cues.push(StoryCue {
+            start_sec: beat as f64 * spb,
+            end_sec: (beat + dur_b) as f64 * spb,
+            title: title.into(),
+            caption: caption.into(),
+            lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+            rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+            accent_pitches: acc.iter().map(|s| (*s).into()).collect(),
+            badge: badge.into(),
+        });
+        beat += dur_b;
+    }
+    build_story_response(evs, cues, bpm, 0.5, 14.0, piano)
+}
+
+/// Chapter 4 (~11s): "Why Bebop Swings — Foot-Tap Target Lock"
+/// Compare `"clunky"` (plain 7-note scale — foot-taps drift off target!) vs `"barry"` (1 sneaky half-step locks 100% of foot-taps!).
+#[wasm_bindgen(js_name = "storyChapter4SwingParity")]
+pub fn story_chapter4_swing_parity(mode: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let bpm = 132.0;
+    let spb = 60.0 / bpm;
+    let chord: Chord = "G7".parse().unwrap();
+    let ct_pcs = chord.pcset(); // G B D F
+
+    let raw_notes: Vec<(&str, bool)> = if mode == "clunky" {
+        // Plain 7-note Mixolydian descent over 2 octaves (16 eighths = 8 beats) — drifts off chord tones on beats 5-8!
+        vec![
+            ("G5", false), ("F5", false), ("E5", false), ("D5", false),
+            ("C5", false), ("B4", false), ("A4", false), ("G4", false),
+            ("F4", false), ("E4", false), ("D4", false), ("C4", false),
+            ("B3", false), ("A3", false), ("G3", false), ("F3", false),
+        ]
+    } else {
+        // Barry Harris 1-Half-Step rule: inserts sneaky Gb between G and F so EVERY SINGLE foot-tap lands on G, F, D, or B!
+        vec![
+            ("G5", false), ("Gb5", true), ("F5", false), ("E5", false),
+            ("D5", false), ("C5", false), ("B4", false), ("A4", false),
+            ("G4", false), ("Gb4", true), ("F4", false), ("E4", false),
+            ("D4", false), ("C4", false), ("B3", false), ("G3", false),
+        ]
+    };
+
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    // Soft swinging LH G7 shell on beats 1, 3, 5, 7
+    for b in [0i64, 2, 4, 6] {
+        for (vi, s) in ["G2", "F3", "B3"].iter().enumerate() {
+            evs.push(TimedEvent::new(
+                Rational::from_int(b),
+                Rational::from_int(2),
+                NoteEvent::new(s.parse().unwrap(), 62).with_voice(vi),
+            ));
+        }
+    }
+
+    for (idx, (ps, is_extra)) in raw_notes.iter().enumerate() {
+        let p: Pitch = ps.parse().unwrap();
+        let onset = Rational::from_int(idx as i64) * Rational::EIGHTH;
+        let dur = if idx + 1 == raw_notes.len() { Rational::from_int(2) } else { Rational::EIGHTH };
+        evs.push(TimedEvent::new(onset, dur, NoteEvent::new(p, 108).with_voice(5)));
+
+        let on_beat = idx % 2 == 0;
+        let beat_num = idx / 2 + 1;
+        let hit_gold = ct_pcs.contains(p.chroma());
+        let start_s = (idx as f64 * 0.5) * spb;
+        let end_s = start_s + (if idx + 1 == raw_notes.len() { 2.0 } else { 0.5 }) * spb;
+
+        let (title, caption, badge) = if *is_extra {
+            (
+                format!("Beat {beat_num}& · SNEAKY HALF-STEP ({ps})!"),
+                "Barry slips this chromatic note onto the weak off-beat so the NEXT foot-tap lands right on F (chord tone)!".into(),
+                "½-Step Magic".into(),
+            )
+        } else if on_beat && hit_gold {
+            (
+                format!("FOOT-TAP Beat {beat_num} · {ps} — LANDED ON GOLD!"),
+                "Strong beat hits a core G7 chord tone (G, B, D, or F). Your ear hears effortless swing and clarity!".into(),
+                "✓ GOLD".into(),
+            )
+        } else if on_beat {
+            (
+                format!("FOOT-TAP Beat {beat_num} · {ps} — MISSED THE TARGET!"),
+                "Because there are 7 notes in a normal scale (odd number!), the strong beat drifted onto a weak passing note—sounds clunky!".into(),
+                "✗ Missed".into(),
+            )
+        } else {
+            (
+                format!("Off-beat {beat_num}& · {ps}"),
+                "Passing smoothly between foot-taps.".into(),
+                "Passing".into(),
+            )
+        };
+
+        cues.push(StoryCue {
+            start_sec: start_s,
+            end_sec: end_s,
+            title,
+            caption,
+            lh_pitches: vec!["G2".into(), "F3".into(), "B3".into()],
+            rh_pitches: vec![(*ps).into()],
+            accent_pitches: if *is_extra || (on_beat && !hit_gold) { vec![(*ps).into()] } else { vec![] },
+            badge,
+        });
+    }
+
+    build_story_response(evs, cues, bpm, 0.62, 0.0, piano)
+}
+
+/// Full-Length Concert Passage (~20–26s) with Synced Two-Hand Piano Cues!
+#[wasm_bindgen(js_name = "storySoloConcert")]
+pub fn story_solo_concert(slug: &str, style: &str, bpm: f64, piano: bool) -> Result<JsValue, JsValue> {
+    let piece = lookup_solo_piece(slug).ok_or_else(|| JsValue::from_str("unknown solo piece"))?;
+    let st = parse_solo_style(style);
+    let arr = arrange_solo_piano(&piece, st);
+    let spb = 60.0 / bpm;
+
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut last_lh: Vec<String> = Vec::new();
+
+    for sl in arr.slices {
+        let lh_strs: Vec<String> = sl.lh_pitches.iter().map(|p| p.to_string()).collect();
+        if !lh_strs.is_empty() {
+            last_lh = lh_strs.clone();
+        }
+        let rh_strs: Vec<String> = sl.rh_pitches.iter().map(|p| p.to_string()).collect();
+        for (i, p) in sl.lh_pitches.into_iter().enumerate() {
+            evs.push(TimedEvent::new(sl.onset, sl.duration + Rational::EIGHTH, NoteEvent::new(p, 84).with_voice(i)));
+        }
+        let n = sl.rh_pitches.len();
+        for (i, p) in sl.rh_pitches.into_iter().enumerate() {
+            let vel = if i + 1 == n { 104 } else { 76 };
+            evs.push(TimedEvent::new(sl.onset, sl.duration, NoteEvent::new(p, vel).with_voice(4 + i)));
+        }
+
+        let start_s = sl.onset.to_f64() * spb;
+        let end_s = (sl.onset + sl.duration).to_f64() * spb;
+        let is_rub = sl.technique.contains("Rub");
+        let is_inner = sl.technique.contains("Inner Movement");
+        let plain_caption = if is_rub {
+            format!("Monk Bite on {}: keeping a next-door semitone clash right under the singing melody ({}) over a wide left-hand 10th!", sl.chord_symbol, sl.melody_pitch)
+        } else if is_inner {
+            format!("Breathing inner voices on {}: the melody ({}) stays frozen on top while the harmony underneath glides smoothly!", sl.chord_symbol, sl.melody_pitch)
+        } else if st == SoloStyle::LockedHands {
+            format!("Locked-Hands power on {}: both hands move together as one 5-note wall of harmony with {} doubled an octave below!", sl.chord_symbol, sl.melody_pitch)
+        } else {
+            format!("Warm two-hand jazz voicing on {} supporting melody note {} inside Barry's {}.", sl.chord_symbol, sl.melody_pitch, sl.scale_used)
+        };
+
+        let mut acc = vec![sl.melody_pitch.to_string()];
+        if is_rub && rh_strs.len() >= 2 {
+            acc.push(rh_strs[rh_strs.len() - 2].clone());
+        }
+
+        cues.push(StoryCue {
+            start_sec: start_s,
+            end_sec: end_s,
+            title: format!("{} · Melody {}", sl.chord_symbol, sl.melody_pitch),
+            caption: plain_caption,
+            lh_pitches: last_lh.clone(),
+            rh_pitches: rh_strs,
+            accent_pitches: acc,
+            badge: if is_rub { "Monk Crunch".into() } else if is_inner { "Inner Glide".into() } else { format!("{:?}", st) },
+        });
+    }
+
+    build_story_response(evs, cues, bpm, piece.swing, 8.0, piano)
+}
+
+/// Full Swinging Jazz Standard (~16–24s) with Synced Piano & Plain-English Bar Captions
+/// (works in either Single-Note Trio mode OR Roaring 5-Voice Locked-Hands Block-Chord mode!).
+#[wasm_bindgen(js_name = "storyStandardConcert")]
+pub fn story_standard_concert(
+    slug: &str,
+    locked_hands: bool,
+    bpm: f64,
+    seed: u32,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let std = lookup_standard(slug).ok_or_else(|| JsValue::from_str("unknown standard"))?;
+    let line = generate_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, seed as u64)
+        .map_err(to_js_err)?;
+    let trio = build_trio_arrangement(&std.progression, &line, SpreadKind::Drop2);
+    let spb = 60.0 / bpm;
+
+    let mut evs = Vec::new();
+    for ev in trio.bass.events() {
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value, 86).with_voice(0)));
+    }
+
+    let mut cues = Vec::new();
+    if locked_hands {
+        let blocks = harmonize_line_locked_hands(&line, &std.progression);
+        for (i, ev) in blocks.events().iter().enumerate() {
+            let n = ev.value.pitches().len();
+            for (vi, &p) in ev.value.pitches().iter().enumerate() {
+                let vel = if vi + 1 == n { 104 } else { 72 };
+                evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(p, vel).with_voice(1 + vi)));
+            }
+            // Emit cue on every quarter-note downbeat (every 2 eighths) so UI animates smoothly!
+            if i % 2 == 0 {
+                let chord = std
+                    .progression
+                    .events()
+                    .iter()
+                    .find(|c| ev.onset >= c.onset && ev.onset < c.end())
+                    .map(|c| c.value.to_string())
+                    .unwrap_or_default();
+                let start_s = ev.onset.to_f64() * spb;
+                let end_s = start_s + spb;
+                let ps: Vec<String> = ev.value.pitches().iter().map(|p| p.to_string()).collect();
+                let top = ps.last().cloned().unwrap_or_default();
+                cues.push(StoryCue {
+                    start_sec: start_s,
+                    end_sec: end_s,
+                    title: format!("{} · Locked-Hands Solo on {}", std.title, chord),
+                    caption: format!("Every single note of the jazz solo ({top}) is wrapped in a giant 5-note two-hand block chord while the bass walks underneath!"),
+                    lh_pitches: ps.iter().take(1).cloned().collect(),
+                    rh_pitches: ps.iter().skip(1).cloned().collect(),
+                    accent_pitches: vec![top],
+                    badge: "5-Voice Block".into(),
+                });
+            }
+        }
+    } else {
+        for ev in trio.comp.events() {
+            for (vi, &p) in ev.value.pitches().iter().enumerate() {
+                evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(p, 62).with_voice(1 + vi)));
+            }
+        }
+        for (i, ev) in trio.melody.events().iter().enumerate() {
+            evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value.pitch, 108).with_voice(6)));
+            if i % 2 == 0 {
+                let chord = std
+                    .progression
+                    .events()
+                    .iter()
+                    .find(|c| ev.onset >= c.onset && ev.onset < c.end())
+                    .map(|c| c.value.to_string())
+                    .unwrap_or_default();
+                let start_s = ev.onset.to_f64() * spb;
+                let end_s = start_s + spb;
+                let mel = ev.value.pitch.to_string();
+                let bass = trio
+                    .bass
+                    .events()
+                    .iter()
+                    .find(|b| ev.onset >= b.onset && ev.onset < b.end())
+                    .map(|b| vec![b.value.to_string()])
+                    .unwrap_or_default();
+                cues.push(StoryCue {
+                    start_sec: start_s,
+                    end_sec: end_s,
+                    title: format!("{} · Swinging Trio on {}", std.title, chord),
+                    caption: format!("Walking bass + soft chords comping underneath while the improvised solo hits {mel} right on the beat!"),
+                    lh_pitches: bass,
+                    rh_pitches: vec![mel.clone()],
+                    accent_pitches: vec![mel],
+                    badge: "Jazz Trio".into(),
+                });
+            }
+        }
+    }
+
+    build_story_response(evs, cues, bpm, 0.62, 0.0, piano)
+}
