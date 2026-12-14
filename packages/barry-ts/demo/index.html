@@ -3,88 +3,303 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>barry — Interactive Barry Harris Studio (WASM)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230c0b0e'/><text x='16' y='23' text-anchor='middle' font-size='19' fill='%23f59e0b'>♫</text></svg>" />
+  <title>barry — Interactive Barry Harris Studio (Rust + WASM)</title>
   <style>
-    :root { color-scheme: dark; --bg: #0f1117; --card: #171b24; --accent: #f59e0b; --text: #e5e7eb; --muted: #9ca3af; }
-    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 24px; max-width: 1020px; margin-inline: auto; }
-    h1 { margin: 0 0 6px; font-size: 1.7rem; }
-    p.sub { margin: 0 0 24px; color: var(--muted); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-    .card { background: var(--card); border: 1px solid #262c3a; border-radius: 12px; padding: 18px; }
-    .card h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--accent); }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
-    select, input, button { background: #10141d; color: var(--text); border: 1px solid #2e3648; border-radius: 8px; padding: 7px 11px; font-size: 0.9rem; }
-    button { background: var(--accent); color: #111; font-weight: 600; border: none; cursor: pointer; }
-    button.sec { background: #262c3a; color: var(--text); }
-    button:hover { filter: brightness(1.08); }
-    pre { background: #0c0e14; border: 1px solid #232836; border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 0.82rem; line-height: 1.45; margin: 10px 0 0; }
-    label { font-size: 0.82rem; color: var(--muted); }
+    :root {
+      color-scheme: dark;
+      --bg: #0c0b0e;
+      --panel: #16141b;
+      --panel-2: #1f1c26;
+      --border: #2c2838;
+      --accent: #f59e0b;
+      --accent-2: #fb7185;
+      --blue: #60a5fa;
+      --green: #34d399;
+      --text: #f3f0ea;
+      --muted: #a19cab;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top left, #221912 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 11, 14, 0.88);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: baseline; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 1.45rem; letter-spacing: -0.02em; }
+    .badge { font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(245,158,11,0.16); color: var(--accent); border: 1px solid rgba(245,158,11,0.38); }
+    .nav-links { display: flex; gap: 10px; align-items: center; }
+    .nav-links a {
+      text-decoration: none; font-size: 0.85rem; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--border); color: var(--muted); transition: all 0.15s;
+    }
+    .nav-links a.active { background: rgba(245,158,11,0.16); color: var(--accent); border-color: var(--accent); }
+    .nav-links a:hover { color: var(--text); border-color: var(--accent); }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 24px 24px 64px; }
+    .subtitle { color: var(--muted); margin: 0 0 22px; font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 18px; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.32);
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card h2 { margin: 0; font-size: 1.05rem; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+    .num { font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; background: var(--panel-2); color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input[type="text"], input[type="number"], select {
+      background: #100e14; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 11px; font-size: 0.88rem; outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    button {
+      background: var(--accent); color: #141009; font-weight: 700; border: none;
+      border-radius: 8px; padding: 7px 13px; font-size: 0.85rem; cursor: pointer; transition: filter 0.12s;
+    }
+    button:hover { filter: brightness(1.1); }
+    button.sec { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+    button.chip { background: #100e14; color: var(--muted); border: 1px solid var(--border); padding: 4px 10px; font-size: 0.78rem; font-weight: 500; }
+    button.chip:hover, button.chip.active { color: var(--text); border-color: var(--accent); background: rgba(245,158,11,0.16); }
+    .viz-box { background: #0f0d13; border: 1px solid var(--border); border-radius: 10px; padding: 12px; overflow-x: auto; }
+    .split-viz { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+    @media (max-width: 640px) { .split-viz { grid-template-columns: 1fr; } }
+    .step-list { display: flex; flex-direction: column; gap: 5px; max-height: 310px; overflow-y: auto; }
+    .step-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: #121018; border: 1px solid #242030; border-radius: 8px; padding: 6px 10px;
+      cursor: pointer; font-family: ui-monospace, monospace; font-size: 0.8rem;
+    }
+    .step-item:hover, .step-item.active { border-color: var(--accent); background: rgba(245,158,11,0.11); }
+    .role-t { color: var(--green); font-weight: 700; }
+    .role-d { color: var(--accent-2); font-weight: 700; }
+    .borrow-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .b-card {
+      background: #121018; border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .b-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .b-card .sym { font-weight: 700; color: var(--accent); font-size: 0.92rem; }
+    .b-card .notes { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+    .beat-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+    .beat-cell {
+      min-width: 58px; text-align: center; padding: 7px 6px; border-radius: 8px;
+      border: 1px solid var(--border); background: #121018;
+    }
+    .beat-cell.downbeat { border-color: rgba(52,211,153,0.55); background: rgba(52,211,153,0.10); }
+    .beat-cell.extra { border-color: rgba(251,113,133,0.65); background: rgba(251,113,133,0.14); }
+    .beat-cell .p { font-weight: 700; font-size: 0.9rem; font-family: ui-monospace, monospace; }
+    .beat-cell .b { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+    pre {
+      background: #0f0d13; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin: 0; font-size: 0.8rem; line-height: 1.48; overflow-x: auto;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #ddd6ce;
+    }
+    label { font-size: 0.8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+    .status-pill { font-size: 0.78rem; color: var(--green); }
   </style>
 </head>
 <body>
-  <h1>barry — Interactive Barry Harris Studio</h1>
-  <p class="sub">Pure-Rust <code>barry-core</code> + <code>amadeus-audio</code> Rhodes synth compiled to WebAssembly. Serve this folder locally (e.g. <code>python3 -m http.server</code>) after running <code>npm run build:wasm</code>.</p>
+  <header>
+    <div class="brand">
+      <h1>barry</h1>
+      <span class="badge">Layer 2 · Barry Harris Superset (Rust + WASM)</span>
+      <span id="wasmStatus" class="status-pill">Loading WASM…</span>
+    </div>
+    <nav class="nav-links">
+      <a href="/amadeus/packages/amadeus-ts/demo/">← amadeus Core Studio</a>
+      <a href="/barry/packages/barry-ts/demo/" class="active">barry (Barry Harris) Studio</a>
+    </nav>
+  </header>
 
-  <div class="grid">
-    <section class="card">
-      <h2>1. Four Scales of Chords &amp; Guitar Drop Voicings</h2>
-      <div class="row">
-        <select id="tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>Ab</option><option>G</option><option>D</option></select>
-        <select id="kind">
-          <option value="major6">Major 6th Dim</option>
-          <option value="minor6">Minor 6th Dim</option>
-          <option value="dom7">Dominant 7th Dim</option>
-          <option value="dom7b5">Dominant 7b5 Dim</option>
-        </select>
-        <select id="spread"><option value="drop2">Drop 2</option><option value="drop3">Drop 3</option><option value="close">Close</option><option value="drop24">Drop 2+4</option></select>
-      </div>
-      <div class="row">
-        <button id="playCycle">Play Cycle</button>
-        <button id="playContrary" class="sec">Contrary Motion</button>
-        <button id="playUnder" class="sec">Static Melody</button>
-      </div>
-      <pre id="cycleOut">Loading WASM…</pre>
-    </section>
+  <main>
+    <p class="subtitle">
+      Live interactive demos of <code>barry-core</code>: Four Scales of Chords, Alan Kingstone guitar Drop-2/Drop-3 cycles, 1/2/3-note borrowing, contrary motion &amp; static-melody counterpoint, descending half-step parity laws, and 5 jazz standards with a swinging 3-part Rhodes trio.
+    </p>
 
-    <section class="card">
-      <h2>2. Jazz Standards Trio (Walking Bass + Drop-2 + Bebop)</h2>
-      <div class="row">
-        <select id="standard"></select>
-        <select id="soloVoice">
-          <option value="all">Full Trio</option>
-          <option value="melody">Solo Melody</option>
-          <option value="comp">Solo Comping</option>
-          <option value="bass">Solo Bass</option>
-        </select>
-      </div>
-      <div class="row">
-        <label>BPM <input id="bpm" type="number" value="164" min="80" max="280" style="width:68px" /></label>
-        <label>Swing <input id="swing" type="range" min="0.50" max="0.67" step="0.01" value="0.62" /><span id="swingVal">0.62</span></label>
-        <label>Seed <input id="seed" type="number" value="1" min="1" max="999" style="width:60px" /></label>
-      </div>
-      <div class="row">
-        <button id="playStd">Play Swinging Trio</button>
-      </div>
-      <pre id="stdOut"></pre>
-    </section>
-  </div>
+    <div class="grid">
+      <!-- DEMO 1: Four Scales of Chords + Guitar Drop-2/3 -->
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="num">01</span> Four Scales of Chords &amp; Guitar Drop Cycles</h2>
+          <button id="b1Play">▶ Play Full Cycle</button>
+        </div>
+        <div class="row">
+          <select id="b1Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>Ab</option><option>G</option><option>D</option></select>
+          <select id="b1Kind">
+            <option value="major6">Major 6th Diminished</option>
+            <option value="minor6">Minor 6th Diminished</option>
+            <option value="dom7">Dominant 7th Diminished</option>
+            <option value="dom7b5">Dominant 7b5 Diminished (T6)</option>
+          </select>
+          <select id="b1Spread"><option value="drop2">Drop 2</option><option value="drop3">Drop 3</option><option value="close">Close</option><option value="drop24">Drop 2+4</option></select>
+        </div>
+        <div class="viz-box split-viz">
+          <div id="b1Piano"></div>
+          <div id="b1Fret"></div>
+        </div>
+        <div class="step-list" id="b1Steps"></div>
+      </section>
+
+      <!-- DEMO 2: 1/2/3-Note Borrowing Lab -->
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="num">02</span> 1 / 2 / 3-Note Borrowing Lab</h2>
+          <span style="font-size:0.78rem; color:var(--muted)">Click any card to hear it</span>
+        </div>
+        <div class="row">
+          <select id="b2Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>G</option></select>
+          <select id="b2Kind">
+            <option value="major6">Major 6th Dim</option>
+            <option value="minor6">Minor 6th Dim</option>
+            <option value="dom7">Dom 7th Dim</option>
+          </select>
+          <select id="b2Count">
+            <option value="1">Borrow 1 Note (Maj7, Fmaj7, Am(maj7)…)</option>
+            <option value="2">Borrow 2 Notes (Dm7, Em7, Fm(maj7)…)</option>
+            <option value="3">Borrow 3 Notes (G7, E7, Bm7b5…)</option>
+          </select>
+        </div>
+        <div class="borrow-grid" id="b2Grid"></div>
+      </section>
+
+      <!-- DEMO 3: Horizontal Counterpoint ("Movers vs. Hitters") -->
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="num">03</span> Horizontal Counterpoint: Movers vs. Hitters</h2>
+        </div>
+        <div class="row">
+          <select id="b3Tonic"><option>C</option><option>Bb</option><option>F</option><option>Eb</option><option>G</option></select>
+          <select id="b3Kind"><option value="major6">Major 6th Dim</option><option value="minor6">Minor 6th Dim</option></select>
+          <button id="b3PlayContrary">▶ Contrary Expansion</button>
+          <button id="b3PlayUnder" class="sec">▶ Static-Melody Inner Motion</button>
+        </div>
+        <div class="viz-box" id="b3Viz"></div>
+        <pre id="b3Out"></pre>
+      </section>
+
+      <!-- DEMO 4: Chord-to-6th-Diminished Mapper & Four Brothers -->
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="num">04</span> Chord-to-Scale Mapper &amp; Four Brothers</h2>
+        </div>
+        <div class="row">
+          <input id="b4Sym" type="text" value="G7" style="width:120px" />
+          <div class="row" id="b4Presets">
+            <button class="chip">G7</button>
+            <button class="chip">G7alt</button>
+            <button class="chip">Cmaj7</button>
+            <button class="chip">Dm7</button>
+            <button class="chip">Bm7b5</button>
+            <button class="chip">G9sus4</button>
+          </div>
+        </div>
+        <pre id="b4Out"></pre>
+      </section>
+
+      <!-- DEMO 5: Single-Note Bebop Half-Step Parity Lab -->
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="num">05</span> Bebop Descending Half-Step Parity Rules</h2>
+          <button id="b5Play">▶ Play Swinging Line</button>
+        </div>
+        <div class="row">
+          <select id="b5Tonic"><option>G</option><option>C</option><option>F</option><option>Bb</option><option>D</option></select>
+          <select id="b5Family">
+            <option value="dominant">Dominant 7th (Mixolydian)</option>
+            <option value="major">Major (C6 Downbeats)</option>
+            <option value="minor6">Minor 6th</option>
+            <option value="dorian">Dorian (m7)</option>
+          </select>
+          <input id="b5Start" type="text" value="G5" style="width:68px" />
+          <select id="b5Hs">
+            <option value="">Auto Rule</option>
+            <option value="0">0 Half-Steps</option>
+            <option value="1">1 Half-Step</option>
+            <option value="2">2 Half-Steps</option>
+            <option value="3">3 Half-Steps</option>
+          </select>
+        </div>
+        <div class="viz-box">
+          <div id="b5Summary" style="font-size:0.84rem; color:var(--green); margin-bottom:10px; font-weight:600"></div>
+          <div class="beat-strip" id="b5Strip"></div>
+        </div>
+      </section>
+
+      <!-- DEMO 6: 5 Built-In Jazz Standards Trio Studio -->
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="num">06</span> 5 Jazz Standards Trio Studio (Bass + Comp + Bebop)</h2>
+          <button id="b6Play">▶ Play Trio</button>
+        </div>
+        <div class="row">
+          <select id="b6Std" style="flex:1"></select>
+          <select id="b6Voice">
+            <option value="all">Full Trio</option>
+            <option value="melody">Solo Bebop Line</option>
+            <option value="comp">Solo Drop-2 Comping</option>
+            <option value="bass">Solo Walking Bass</option>
+          </select>
+        </div>
+        <div class="row">
+          <label>BPM <input id="b6Bpm" type="number" value="164" min="80" max="280" style="width:68px" /></label>
+          <label>Swing <input id="b6Swing" type="range" min="0.50" max="0.67" step="0.01" value="0.62" /><span id="b6SwingVal">0.62</span></label>
+          <label>Seed <input id="b6Seed" type="number" value="1" min="1" max="999" style="width:60px" /></label>
+        </div>
+        <pre id="b6Out"></pre>
+      </section>
+    </div>
+  </main>
 
   <script type="module">
     import init, {
+      analyzeAndReharmonize,
+      borrowCards,
+      contraryCycleData,
+      descendCards,
+      fourBrothers,
       guitarCycle,
       listStandards,
+      mapChordToScales,
       renderContraryPcm,
       renderCyclePcm,
+      renderDescendPcm,
       renderStandardTrioPcm,
       renderUnderMelodyPcm,
+      renderVoicingPcm,
+      underMelodyData,
     } from "../pkg/barry_wasm.js";
 
     let audioCtx = null;
-    let currentSource = null;
+    let currentSrc = null;
 
     function playPcm(pcm) {
       if (!audioCtx) audioCtx = new AudioContext({ sampleRate: 44100 });
-      if (currentSource) { try { currentSource.stop(); } catch {} }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (currentSrc) { try { currentSrc.stop(); } catch {} }
       const frames = Math.floor(pcm.length / 2);
       const buf = audioCtx.createBuffer(2, frames, 44100);
       const l = buf.getChannelData(0), r = buf.getChannelData(1);
@@ -93,47 +308,193 @@
       src.buffer = buf;
       src.connect(audioCtx.destination);
       src.start();
-      currentSource = src;
+      currentSrc = src;
+    }
+
+    const PC_MAP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    function pitchToMidi(p) {
+      const m = /^([A-G])([#b]*)(-?\d+)$/.exec(p);
+      if (!m) return 60;
+      let alt = 0;
+      for (const ch of m[2]) alt += ch === "#" ? 1 : -1;
+      return (Number(m[3]) + 1) * 12 + PC_MAP[m[1]] + alt;
+    }
+
+    function renderPianoSvg(pitches, startMidi = 43, octaves = 2) {
+      const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
+      const activeSet = new Set(pitches.map(pitchToMidi));
+      const whites = [], blacks = [];
+      let wx = 0;
+      const wW = 24, wH = 78, bW = 15, bH = 48;
+      for (let m = startMidi; m < startMidi + octaves * 12; m++) {
+        const pc = m % 12;
+        const hit = activeSet.has(m);
+        if (!isBlack(pc)) {
+          whites.push(`<rect x="${wx}" y="0" width="${wW - 1}" height="${wH}" rx="2.5" fill="${hit ? "#f59e0b" : "#e7e5e4"}" stroke="#111" stroke-width="1"/>`);
+          wx += wW;
+        } else {
+          blacks.push(`<rect x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="2" fill="${hit ? "#fb7185" : "#18181b"}" stroke="#111" stroke-width="1"/>`);
+        }
+      }
+      return `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block; max-width:${wx}px">${whites.join("")}${blacks.join("")}</svg>`;
+    }
+
+    function renderFretBoxSvg(boxStr) {
+      if (!boxStr) return `<div style="color:var(--muted); font-size:0.75rem; width:130px; text-align:center">No 4-fret shape</div>`;
+      const frets = boxStr.split(/\s+/).map(t => t === "x" ? null : Number(t));
+      const fretted = frets.filter(f => f !== null && f > 0);
+      const minF = fretted.length ? Math.max(1, Math.min(...fretted)) : 1;
+      const W = 132, H = 88, x0 = 22, y0 = 18, sGap = 18, fGap = 14;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+      svg += `<text x="2" y="${y0 + 11}" fill="#a19cab" font-size="9" font-family="monospace">${minF}fr</text>`;
+      for (let f = 0; f <= 4; f++) {
+        const y = y0 + f * fGap;
+        svg += `<line x1="${x0}" y1="${y}" x2="${x0 + 5 * sGap}" y2="${y}" stroke="#3f394e" stroke-width="${f === 0 && minF === 1 ? 2.5 : 1}"/>`;
+      }
+      for (let s = 0; s < 6; s++) {
+        const x = x0 + s * sGap;
+        svg += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + 4 * fGap}" stroke="#575068" stroke-width="1.2"/>`;
+        const fr = frets[s];
+        if (fr == null) svg += `<text x="${x - 3}" y="${y0 - 5}" fill="#716b7d" font-size="9">×</text>`;
+        else if (fr === 0) svg += `<circle cx="${x}" cy="${y0 - 7}" r="3.5" fill="none" stroke="#34d399" stroke-width="1.4"/>`;
+        else {
+          const cy = y0 + (fr - minF + 0.5) * fGap;
+          svg += `<circle cx="${x}" cy="${cy}" r="5.5" fill="#f59e0b"/><text x="${x}" y="${cy + 3}" text-anchor="middle" fill="#111" font-size="8" font-weight="700">${fr}</text>`;
+        }
+      }
+      return svg + `</svg>`;
+    }
+
+    function renderTrajectorySvg(steps) {
+      const midis = steps.map(s => s.map(pitchToMidi));
+      const flat = midis.flat();
+      const minM = Math.min(...flat) - 2, maxM = Math.max(...flat) + 2;
+      const W = 480, H = 96, padX = 28, padY = 14;
+      const stepX = midis.length > 1 ? (W - padX * 2) / (midis.length - 1) : 0;
+      const yFor = m => H - padY - ((m - minM) / Math.max(1, maxM - minM)) * (H - padY * 2);
+      const colors = ["#60a5fa", "#34d399", "#fb7185", "#f59e0b"];
+      let lines = "", dots = "";
+      for (let v = 0; v < 4; v++) {
+        const pts = midis.map((m, i) => `${padX + i * stepX},${yFor(m[v])}`).join(" ");
+        lines += `<polyline fill="none" stroke="${colors[v]}" stroke-width="2.2" points="${pts}"/>`;
+        midis.forEach((m, i) => { dots += `<circle cx="${padX + i * stepX}" cy="${yFor(m[v])}" r="3.5" fill="${colors[v]}"/>`; });
+      }
+      return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block">${lines}${dots}</svg>`;
     }
 
     await init();
+    document.getElementById("wasmStatus").textContent = "● WASM Ready";
+
+    // Demo 1: Four Scales of Chords
+    let b1Rows = [];
+    function updateB1() {
+      b1Rows = guitarCycle(b1Tonic.value, b1Kind.value, b1Spread.value, 3);
+      function selectStep(idx) {
+        const [notes, fret] = b1Rows[idx];
+        b1Piano.innerHTML = renderPianoSvg(notes, 43, 2);
+        b1Fret.innerHTML = renderFretBoxSvg(fret);
+        b1Steps.querySelectorAll(".step-item").forEach((el, i) => el.classList.toggle("active", i === idx));
+      }
+      b1Steps.innerHTML = b1Rows.map(([notes, fret], i) =>
+        `<div class="step-item ${i === 0 ? "active" : ""}" data-i="${i}"><span><span class="${i % 2 === 0 ? "role-t" : "role-d"}">${i % 2 === 0 ? "Tonic" : "Dim7 "}</span> step ${i}: ${notes.join(" ")}</span><span style="color:var(--muted)">${fret ?? "—"}</span></div>`
+      ).join("");
+      b1Steps.querySelectorAll(".step-item").forEach(el => {
+        el.onclick = () => {
+          const i = Number(el.dataset.i);
+          selectStep(i);
+          playPcm(renderVoicingPcm(b1Rows[i][0], 115));
+        };
+      });
+      selectStep(0);
+    }
+    [b1Tonic, b1Kind, b1Spread].forEach(el => el.addEventListener("change", updateB1));
+    b1Play.onclick = () => playPcm(renderCyclePcm(b1Tonic.value, b1Kind.value, b1Spread.value, 4, 128));
+
+    // Demo 2: Borrowing Lab
+    function updateB2() {
+      const cards = borrowCards(b2Tonic.value, b2Kind.value, Number(b2Count.value), "drop2", 4)
+        .slice()
+        .sort((a, b) => Number(Boolean(b.detected)) - Number(Boolean(a.detected)));
+      b2Grid.innerHTML = cards.map((c, i) =>
+        `<div class="b-card" data-i="${i}"><div class="sym">${c.detected ?? "Color Voicing"}</div><div class="notes">${c.pitches.join(" ")}</div><div class="notes">voices: ${c.moved_voices.join(", ")}</div></div>`
+      ).join("");
+      b2Grid.querySelectorAll(".b-card").forEach(el => {
+        el.onclick = () => playPcm(renderVoicingPcm(cards[Number(el.dataset.i)].pitches, 110));
+      });
+    }
+    [b2Tonic, b2Kind, b2Count].forEach(el => el.addEventListener("change", updateB2));
+
+    // Demo 3: Horizontal Counterpoint
+    function showB3(mode) {
+      const data = mode === "contrary"
+        ? contraryCycleData(b3Tonic.value, b3Kind.value, "drop2", 4)
+        : underMelodyData(b3Tonic.value, b3Kind.value, "drop2", 4);
+      b3Viz.innerHTML = renderTrajectorySvg(data);
+      const label = mode === "contrary" ? "Contrary-Motion Expansion (outer voices move in opposite directions)" : `Static-Melody Inner Movement (top voice ${data[0][data[0].length - 1]} pinned)`;
+      b3Out.textContent = label + "\n" + data.map((s, i) => `  step ${i}: [ ${s.join(" ")} ]`).join("\n");
+    }
+    b3PlayContrary.onclick = () => { showB3("contrary"); playPcm(renderContraryPcm(b3Tonic.value, b3Kind.value, "drop2", 4, 112)); };
+    b3PlayUnder.onclick = () => { showB3("under"); playPcm(renderUnderMelodyPcm(b3Tonic.value, b3Kind.value, "drop2", 4, 104)); };
+    [b3Tonic, b3Kind].forEach(el => el.addEventListener("change", () => showB3("under")));
+
+    // Demo 4: Chord-to-Scale Mapper
+    function updateB4() {
+      try {
+        const maps = mapChordToScales(b4Sym.value.trim());
+        const bros = fourBrothers(b4Sym.value.trim());
+        const lines = maps.map((m, i) => `${i + 1}. ${m.role}\n   → ${m.rationale}`);
+        if (bros) lines.push("", `Four Brothers (shared diminished parent): ${bros.join("  ·  ")}`);
+        b4Out.textContent = lines.join("\n");
+      } catch (e) { b4Out.textContent = String(e); }
+    }
+    b4Sym.addEventListener("input", updateB4);
+    b4Presets.querySelectorAll("button").forEach(b => b.onclick = () => { b4Sym.value = b.textContent; updateB4(); });
+
+    // Demo 5: Half-Step Parity Lab
+    function updateB5() {
+      try {
+        const hsVal = b5Hs.value === "" ? undefined : Number(b5Hs.value);
+        const res = descendCards(b5Tonic.value, b5Family.value, b5Start.value.trim(), 9, hsVal);
+        b5Summary.textContent = `${res.device}  ·  Downbeat Chord-Tone Lock: ${Math.round(res.downbeat_ratio * 100)}%`;
+        b5Strip.innerHTML = res.notes.map((n, i) => {
+          const beatNum = Math.floor(i / 2) + 1;
+          const beatLbl = i % 2 === 0 ? `Beat ${beatNum}` : `${beatNum}&`;
+          const cls = n.role === "HalfStepExtra" ? "extra" : (n.downbeat ? "downbeat" : "");
+          return `<div class="beat-cell ${cls}"><div class="p">${n.pitch}</div><div class="b">${beatLbl} · ${n.role === "HalfStepExtra" ? "½-step" : n.role === "ChordTone" ? "CT" : "scale"}</div></div>`;
+        }).join("");
+      } catch (e) {
+        b5Summary.textContent = String(e);
+        b5Strip.innerHTML = "";
+      }
+    }
+    [b5Tonic, b5Family, b5Hs].forEach(el => el.addEventListener("change", updateB5));
+    b5Start.addEventListener("input", updateB5);
+    b5Play.onclick = () => {
+      const hsVal = b5Hs.value === "" ? undefined : Number(b5Hs.value);
+      playPcm(renderDescendPcm(b5Tonic.value, b5Family.value, b5Start.value.trim(), 9, hsVal, 178, 0.62));
+    };
+
+    // Demo 6: 5 Jazz Standards Trio
     const standards = listStandards();
-    const stdSel = document.getElementById("standard");
-    for (const s of standards) {
+    standards.forEach(s => {
       const opt = document.createElement("option");
       opt.value = s.slug;
       opt.textContent = `${s.title} (${s.key_name})`;
-      stdSel.appendChild(opt);
-    }
-
-    function refreshCycle() {
-      const t = document.getElementById("tonic").value;
-      const k = document.getElementById("kind").value;
-      const sp = document.getElementById("spread").value;
-      const rows = guitarCycle(t, k, sp, 3);
-      document.getElementById("cycleOut").textContent = rows
-        .map(([notes, fret], i) => `step ${i} [${i % 2 === 0 ? "Tonic" : "Dim7 "}]: ${notes.join(" ").padEnd(18)} | guitar: ${fret ?? "—"}`)
-        .join("\n");
-    }
-
-    function refreshStd() {
-      const s = standards.find(x => x.slug === stdSel.value);
+      b6Std.appendChild(opt);
+    });
+    function updateB6() {
+      const s = standards.find(x => x.slug === b6Std.value);
       if (!s) return;
-      document.getElementById("bpm").value = Math.round(s.default_bpm);
-      document.getElementById("stdOut").textContent = `${s.title}\nKey: ${s.key_name}\nChanges: ${s.chords.join(" | ")}`;
+      b6Bpm.value = Math.round(s.default_bpm);
+      const [, reharms] = analyzeAndReharmonize(s.chords.slice(0, 8), 4);
+      const reharmLines = reharms.slice(1, 4).map(r => `  [${r.technique}] ${r.label}`).join("\n");
+      b6Out.textContent = `Changes (${s.key_name}):\n  ${s.chords.join(" | ")}\n\nBarry Harris Reharmonization Options:\n${reharmLines}`;
     }
+    b6Std.addEventListener("change", updateB6);
+    b6Swing.addEventListener("input", () => { b6SwingVal.textContent = b6Swing.value; });
+    b6Play.onclick = () => playPcm(renderStandardTrioPcm(b6Std.value, b6Voice.value, Number(b6Bpm.value), Number(b6Swing.value), Number(b6Seed.value)));
 
-    ["tonic", "kind", "spread"].forEach(id => document.getElementById(id).addEventListener("change", refreshCycle));
-    stdSel.addEventListener("change", refreshStd);
-    document.getElementById("swing").addEventListener("input", e => { document.getElementById("swingVal").textContent = e.target.value; });
-
-    document.getElementById("playCycle").onclick = () => playPcm(renderCyclePcm(tonic.value, kind.value, spread.value, 4, 128));
-    document.getElementById("playContrary").onclick = () => playPcm(renderContraryPcm(tonic.value, kind.value, spread.value, 4, 112));
-    document.getElementById("playUnder").onclick = () => playPcm(renderUnderMelodyPcm(tonic.value, kind.value, spread.value, 4, 104));
-    document.getElementById("playStd").onclick = () => playPcm(renderStandardTrioPcm(stdSel.value, soloVoice.value, Number(bpm.value), Number(swing.value), Number(seed.value)));
-
-    refreshCycle();
-    refreshStd();
+    updateB1(); updateB2(); showB3("under"); updateB4(); updateB5(); updateB6();
   </script>
 </body>
 </html>

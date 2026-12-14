@@ -265,3 +265,132 @@ pub fn render_under_melody_pcm(tonic: &str, kind: &str, spread: &str, steps: usi
     let buf = render_timeline(&Timeline::from_events(events), &AuditionConfig { bpm, ..Default::default() }, &EqualTemperament::default());
     Ok(js_sys::Float32Array::from(buf.samples.as_slice()))
 }
+
+#[wasm_bindgen(js_name = "contraryCycleData")]
+pub fn contrary_cycle_data_js(tonic: &str, kind: &str, spread: &str, steps: usize) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let seq: Vec<Vec<String>> = contrary_motion_cycle(&sd, parse_spread(spread), 4, steps, true)
+        .into_iter()
+        .map(|v| v.pitches().iter().map(|p| p.to_string()).collect())
+        .collect();
+    serde_wasm_bindgen::to_value(&seq).map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "underMelodyData")]
+pub fn under_melody_data_js(tonic: &str, kind: &str, spread: &str, steps: usize) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let start = sd.chord_at(0, parse_spread(spread), 4);
+    let seq: Vec<Vec<String>> = move_under_melody(&start, &sd, steps, -1)
+        .into_iter()
+        .map(|v| v.pitches().iter().map(|p| p.to_string()).collect())
+        .collect();
+    serde_wasm_bindgen::to_value(&seq).map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "renderVoicingPcm")]
+pub fn render_voicing_pcm(pitches: Vec<String>, bpm: f64) -> Result<js_sys::Float32Array, JsValue> {
+    let parsed: Vec<Pitch> = pitches.iter().map(|s| s.parse()).collect::<Result<_, _>>().map_err(to_js_err)?;
+    let evs = parsed
+        .into_iter()
+        .enumerate()
+        .map(|(i, p)| TimedEvent::new(Rational::ZERO, Rational::from_int(2), NoteEvent::new(p, 96).with_voice(i)))
+        .collect();
+    let buf = render_timeline(&Timeline::from_events(evs), &AuditionConfig { bpm, ..Default::default() }, &EqualTemperament::default());
+    Ok(js_sys::Float32Array::from(buf.samples.as_slice()))
+}
+
+#[wasm_bindgen(js_name = "renderDescendPcm")]
+pub fn render_descend_pcm(
+    tonic: &str,
+    family: &str,
+    start_pitch: &str,
+    num_notes: usize,
+    hs_count: Option<u8>,
+    bpm: f64,
+    swing: f64,
+) -> Result<js_sys::Float32Array, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let start: Pitch = start_pitch.parse().map_err(to_js_err)?;
+    let phrase = descend_with_half_steps(spc, parse_family(family)?, start, num_notes, hs_count).map_err(to_js_err)?;
+    let tl = phrase.timeline.map_values(|ap| NoteEvent::new(ap.pitch, 100));
+    let cfg = AuditionConfig {
+        bpm,
+        swing_ratio: swing,
+        strum_ms: 0.0,
+        patch: SynthPatch::ElectricPiano,
+        ..Default::default()
+    };
+    let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+    Ok(js_sys::Float32Array::from(buf.samples.as_slice()))
+}
+
+#[wasm_bindgen(js_name = "borrowCards")]
+pub fn borrow_cards_js(tonic: &str, kind: &str, count: u8, spread: &str, octave: i16) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let base = sd.chord_at(0, parse_spread(spread), octave);
+    #[derive(serde::Serialize)]
+    struct Card {
+        pitches: Vec<String>,
+        borrow_count: u8,
+        moved_voices: Vec<usize>,
+        detected: Option<String>,
+    }
+    let cards: Vec<Card> = all_borrows(&base, &sd, count)
+        .into_iter()
+        .take(10)
+        .map(|b| Card {
+            pitches: b.voicing.pitches().iter().map(|p| p.to_string()).collect(),
+            borrow_count: b.borrow_count,
+            moved_voices: b.moved_voices,
+            detected: b.detected_symbol,
+        })
+        .collect();
+    serde_wasm_bindgen::to_value(&cards).map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "descendCards")]
+pub fn descend_cards_js(
+    tonic: &str,
+    family: &str,
+    start_pitch: &str,
+    num_notes: usize,
+    hs_count: Option<u8>,
+) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let start: Pitch = start_pitch.parse().map_err(to_js_err)?;
+    let phrase = descend_with_half_steps(spc, parse_family(family)?, start, num_notes, hs_count).map_err(to_js_err)?;
+    #[derive(serde::Serialize)]
+    struct NoteRow {
+        pitch: String,
+        role: String,
+        provenance: String,
+        downbeat: bool,
+    }
+    #[derive(serde::Serialize)]
+    struct Out {
+        device: String,
+        downbeat_ratio: f64,
+        notes: Vec<NoteRow>,
+    }
+    let notes = phrase
+        .timeline
+        .events()
+        .iter()
+        .enumerate()
+        .map(|(i, e)| NoteRow {
+            pitch: e.value.pitch.to_string(),
+            role: format!("{:?}", e.value.role),
+            provenance: e.value.provenance.clone(),
+            downbeat: i % 2 == 0,
+        })
+        .collect();
+    serde_wasm_bindgen::to_value(&Out {
+        device: phrase.device,
+        downbeat_ratio: phrase.downbeat_chord_tone_ratio,
+        notes,
+    })
+    .map_err(to_js_err)
+}

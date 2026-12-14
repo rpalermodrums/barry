@@ -1,6 +1,9 @@
 import init, {
   allBorrows,
   analyzeAndReharmonize,
+  borrowCards,
+  contraryCycleData,
+  descendCards,
   descendHalfSteps,
   fourBrothers,
   guitarCycle,
@@ -10,8 +13,11 @@ import init, {
   renderBebopLinePcm,
   renderContraryPcm,
   renderCyclePcm,
+  renderDescendPcm,
   renderStandardTrioPcm,
   renderUnderMelodyPcm,
+  renderVoicingPcm,
+  underMelodyData,
 } from "../pkg/barry_wasm.js";
 
 let initialized = false;
@@ -92,6 +98,9 @@ export async function playStandardTrio(
 export {
   allBorrows,
   analyzeAndReharmonize,
+  borrowCards,
+  contraryCycleData,
+  descendCards,
   descendHalfSteps,
   fourBrothers,
   guitarCycle,
@@ -101,6 +110,9 @@ export {
   renderBebopLinePcm,
   renderContraryPcm,
   renderCyclePcm,
+  renderDescendPcm,
   renderStandardTrioPcm,
   renderUnderMelodyPcm,
+  renderVoicingPcm,
+  underMelodyData,
 };
