@@ -1,6 +1,6 @@
 //! WebAssembly bindings (`wasm-bindgen`) for `barry` (Barry Harris superset).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use amadeus_audio::{render_timeline, AuditionConfig, DrumGroove, SynthPatch};
 use amadeus_core::{
@@ -10,18 +10,19 @@ use amadeus_io::{encode_midi_bytes, MidiOptions, NoteEvent};
 use barry_core::{
     all_5432_phrases, all_borrows, analyze_progression, arrange_solo_piano,
     augmented_three_majors, augmented_three_minors, barry_chromatic_scale, bipolar_morph,
-    build_trio_arrangement, builtin_solo_pieces, builtin_standards, chromatic_scale_rule,
-    classical_rosetta_catalog, collapse_ii_v_to_dominant, contrary_motion_cycle,
-    contrary_split_cycle, cross_parent_hops, descend_with_half_steps, descend_with_metric_start,
-    dominant_eight_triads, dominant_four_minors, double_diminished_scale,
-    essential_scale_arpeggios, explain_any_voicing, four_brothers, four_resolutions_to_tonic,
-    generate_bebop_line, generate_jam_chorus, generate_phrased_bebop_line, guitar_drop_cycle,
-    harmonize_line_locked_hands, insert_diminished_bridges, lookup_solo_piece, lookup_standard,
-    map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
+    build_trio_arrangement, builtin_chart_templates, builtin_solo_pieces, builtin_standards,
+    chromatic_scale_rule, classical_rosetta_catalog, collapse_ii_v_to_dominant,
+    contrary_motion_cycle, contrary_split_cycle, cross_parent_hops, descend_with_half_steps,
+    descend_with_metric_start, dominant_eight_triads, dominant_four_minors,
+    double_diminished_scale, essential_scale_arpeggios, explain_any_voicing, four_brothers,
+    four_resolutions_to_tonic, generate_bebop_line, generate_jam_chorus,
+    generate_phrased_bebop_line, guitar_drop_cycle, harmonize_line_locked_hands,
+    insert_diminished_bridges, lookup_solo_piece, lookup_standard, map_chord_to_scales,
+    modal_rosetta_catalog, monk_voicing_corpus, move_under_melody, parse_custom_chart,
     pretty_chord_waterfall, put_minor_in_front_of_dominants, reharmonize_progression,
     rhythm_before_notes_demo, sixth_dim_triads, sixth_dim_two_voice, AugmentedParent,
     BebopScaleFamily, BipolarMove, ChromaticSkipStyle, CompingStyle, ContrarySplit,
-    DiminishedParent, FrontlineMode, JamRequest, MetricStart, MotionMode, RhythmLabMode,
+    DiminishedParent, FrontlineMode, JamChorus, JamRequest, MetricStart, MotionMode, RhythmLabMode,
     SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle, SpreadKind, TasteProfile,
     TwoVoiceMode,
 };
@@ -2772,6 +2773,152 @@ fn current_jam_frontline() -> FrontlineMode {
     }
 }
 
+thread_local! {
+    static JAM_CUSTOM_CHART: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Set (or clear with empty string) the active user-authored custom chord chart for Jam Radio (`song_slug = "__custom__"`).
+#[wasm_bindgen(js_name = "setJamCustomChart")]
+pub fn set_jam_custom_chart_js(chart_text: &str) -> Result<JsValue, JsValue> {
+    if chart_text.trim().is_empty() {
+        JAM_CUSTOM_CHART.with(|c| *c.borrow_mut() = None);
+        return Ok(JsValue::NULL);
+    }
+    let parsed = parse_custom_chart(chart_text).map_err(to_js_err)?;
+    JAM_CUSTOM_CHART.with(|c| *c.borrow_mut() = Some(chart_text.to_string()));
+    serde_wasm_bindgen::to_value(&parsed).map_err(to_js_err)
+}
+
+/// Parse any user-written jazz chord chart and return its bar-by-bar Barry Harris Harmonic X-Ray.
+#[wasm_bindgen(js_name = "parseCustomChart")]
+pub fn parse_custom_chart_js(chart_text: &str) -> Result<JsValue, JsValue> {
+    let parsed = parse_custom_chart(chart_text).map_err(to_js_err)?;
+    serde_wasm_bindgen::to_value(&parsed).map_err(to_js_err)
+}
+
+/// Return the 6 built-in custom-chart starter templates (Blue Bossa, Satin Doll, Solar, Moment's Notice, etc.).
+#[wasm_bindgen(js_name = "chartTemplates")]
+pub fn chart_templates_js() -> Result<JsValue, JsValue> {
+    serde_wasm_bindgen::to_value(&builtin_chart_templates()).map_err(to_js_err)
+}
+
+fn active_custom_chart_for(song_slug: &str) -> Option<String> {
+    if song_slug == "__custom__" {
+        JAM_CUSTOM_CHART.with(|c| c.borrow().clone())
+    } else {
+        None
+    }
+}
+
+/// Apply authentic eighth-note swing warping so Web MIDI Out matches the audio synth pocket.
+#[inline]
+fn swing_warp_beat(beat: f64, swing_ratio: f64) -> f64 {
+    let whole = beat.floor();
+    let frac = beat - whole;
+    let sr = swing_ratio.clamp(0.50, 0.72);
+    if frac <= 0.5 {
+        whole + (frac / 0.5) * sr
+    } else {
+        whole + sr + ((frac - 0.5) / 0.5) * (1.0 - sr)
+    }
+}
+
+/// Pack multi-channel live MIDI events as a flat stride-5 `Vec<f64>`:
+/// `[start_sec, duration_sec, channel_0_15, midi_note, velocity, ...]`.
+/// Channels: `0` Bass, `1` Comp, `2` Lead H1, `3` Counter H2, `4` Horn 3, `9` GM Jazz Drums.
+fn build_live_midi_events(
+    chorus: &JamChorus,
+    bpm: f64,
+    swing_ratio: f64,
+    drums_enabled: bool,
+) -> Vec<f64> {
+    let spb = 60.0 / bpm;
+    let mut events: Vec<(f64, f64, u8, u8, u8)> = Vec::with_capacity(chorus.notes.len() + 256);
+
+    for n in &chorus.notes {
+        let ch: u8 = match n.voice_index {
+            0 => 0,
+            1..=4 => 1,
+            5 => 2,
+            6 => 3,
+            _ => 4,
+        };
+        let b0 = n.onset.to_f64();
+        let b1 = (n.onset + n.duration).to_f64();
+        let s0 = swing_warp_beat(b0, swing_ratio) * spb;
+        let s1 = swing_warp_beat(b1, swing_ratio) * spb;
+        let dur = (s1 - s0).max(0.035);
+        let midi = (n.pitch.semitones() as i32 + 12).clamp(21, 108) as u8;
+        events.push((s0, dur, ch, midi, n.velocity.clamp(1, 127)));
+    }
+
+    if drums_enabled {
+        let total_beats_int = chorus.total_beats.floor() as usize;
+        let groove = chorus.groove_name.as_str();
+        for beat_i in 0..total_beats_int {
+            let b = beat_i as f64;
+            let in_bar = beat_i % 4;
+            let bar_idx = beat_i / 4;
+            match groove {
+                "bossa" => {
+                    // Ride / closed hat 8ths + surdo kick (1, &2, 3, &4) + cross-stick clave
+                    events.push((b * spb, 0.10, 9, 42, 62));
+                    events.push(((b + 0.5) * spb, 0.10, 9, 42, 48));
+                    if in_bar == 0 || in_bar == 2 {
+                        events.push((b * spb, 0.12, 9, 36, 78));
+                    }
+                    if in_bar == 1 || in_bar == 3 {
+                        events.push(((b + 0.5) * spb, 0.10, 9, 36, 56));
+                    }
+                    let clave = (bar_idx % 2 == 0 && matches!(in_bar, 0 | 2))
+                        || (bar_idx % 2 == 1 && matches!(in_bar, 1 | 3));
+                    if clave {
+                        events.push((b * spb, 0.08, 9, 37, 74));
+                    }
+                }
+                "boombap" => {
+                    events.push((swing_warp_beat(b, swing_ratio) * spb, 0.09, 9, 42, 66));
+                    events.push((swing_warp_beat(b + 0.5, swing_ratio) * spb, 0.09, 9, 42, 50));
+                    if in_bar == 0 {
+                        events.push((b * spb, 0.14, 9, 36, 98));
+                    } else if in_bar == 2 {
+                        events.push((swing_warp_beat(b + 0.5, swing_ratio) * spb, 0.14, 9, 36, 86));
+                    }
+                    if in_bar == 1 || in_bar == 3 {
+                        events.push((b * spb, 0.12, 9, 38, 94));
+                    }
+                }
+                _ => {
+                    // Classic jazz spang-a-lang ride (51), hi-hat foot chick on 2 & 4 (44), feathered kick (36)
+                    let ride_vel = if in_bar == 1 || in_bar == 3 { 80 } else { 70 };
+                    events.push((b * spb, 0.16, 9, 51, ride_vel));
+                    if in_bar == 1 || in_bar == 3 {
+                        events.push((swing_warp_beat(b + 0.5, swing_ratio) * spb, 0.12, 9, 51, 62));
+                        events.push((b * spb, 0.10, 9, 44, 72));
+                    }
+                    // Feathered 4-beat jazz kick
+                    events.push((b * spb, 0.10, 9, 36, 44));
+                    // Subtle snare comp ghost every 4th bar on &4
+                    if bar_idx % 4 == 3 && in_bar == 3 {
+                        events.push((swing_warp_beat(b + 0.5, swing_ratio) * spb, 0.09, 9, 38, 52));
+                    }
+                }
+            }
+        }
+    }
+
+    events.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut flat = Vec::with_capacity(events.len() * 5);
+    for (s0, dur, ch, midi, vel) in events {
+        flat.push(s0);
+        flat.push(dur);
+        flat.push(ch as f64);
+        flat.push(midi as f64);
+        flat.push(vel as f64);
+    }
+    flat
+}
+
 fn resolve_solo_patch(style: CompingStyle, mode: SoloMode, chorus_index: u32) -> (Option<SynthPatch>, &'static str) {
     if matches!(mode, SoloMode::LockedHands | SoloMode::SamplerChop | SoloMode::CompOnly) {
         return (None, "🎹 Keyboard Ensemble");
@@ -2893,6 +3040,7 @@ pub fn story_concept_stretch_js(
         bass_enabled: true,
         comp_enabled: true,
         solo_enabled: true,
+        custom_chart: None,
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let bpm = chorus.bpm;
@@ -3006,6 +3154,7 @@ pub fn render_jam_chorus_js(
         bass_enabled,
         comp_enabled,
         solo_enabled,
+        custom_chart: active_custom_chart_for(song_slug),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
 
@@ -3077,6 +3226,9 @@ pub fn render_jam_chorus_js(
     )
     .unwrap_or_default();
 
+    let live_midi_flat = build_live_midi_events(&chorus, bpm, chorus.swing_ratio, drums_enabled);
+    let midi_events_arr = js_sys::Float64Array::from(live_midi_flat.as_slice());
+
     let cues: Vec<JamCueJs> = chorus
         .cues
         .into_iter()
@@ -3125,6 +3277,7 @@ pub fn render_jam_chorus_js(
 
     set("pcm", pcm_arr.into())?;
     set("midiBytes", midi_arr.into())?;
+    set("midiEvents", midi_events_arr.into())?;
     set("sampleRate", JsValue::from_f64(buf.sample_rate as f64))?;
     set("musicalDurationSec", JsValue::from_f64(musical_duration_sec))?;
     set("bufferDurationSec", JsValue::from_f64(buf.duration_seconds()))?;
@@ -3196,6 +3349,7 @@ pub fn render_sampler_pad_js(
         bass_enabled: true,
         comp_enabled: true,
         solo_enabled: true,
+        custom_chart: active_custom_chart_for(song_slug),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let pad = chorus
@@ -3303,6 +3457,7 @@ pub fn preview_jam_chorus_js(
         bass_enabled: true,
         comp_enabled: true,
         solo_enabled: true,
+        custom_chart: active_custom_chart_for(song_slug),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let (solo_patch, solo_inst_base) = resolve_solo_patch(style, mode, chorus.chorus_index);

@@ -17,6 +17,7 @@ pub use amadeus_core as amadeus;
 
 pub mod analysis;
 pub mod borrowing;
+pub mod chart;
 pub mod ensemble;
 pub mod error;
 pub mod genesis;
@@ -41,6 +42,9 @@ pub use borrowing::{
     all_borrows, borrow, expand_static_chord, explain_as_borrow, BorrowExplanation,
     BorrowedVoicing, StepDir,
 };
+pub use chart::{
+    builtin_chart_templates, parse_custom_chart, ChartBarXray, ChartTemplate, CustomChart,
+};
 pub use ensemble::{
     apply_frontline_arrangement, harmonize_barry_horn_below, FrontlineArrangement, FrontlineMode,
 };
@@ -50,8 +54,8 @@ pub use genesis::{
     HypercubeVertexClass, WholeToneFamily,
 };
 pub use jam::{
-    generate_jam_chorus, CompingStyle, JamChorus, JamCue, JamNote, JamRequest, ProgressionBarInfo,
-    SamplerPadInfo, SoloMode,
+    generate_jam_chorus, generate_jam_chorus_for_standard, CompingStyle, JamChorus, JamCue,
+    JamNote, JamRequest, ProgressionBarInfo, SamplerPadInfo, SoloMode,
 };
 pub use lattice::{
     cross_parent_hops, dominant_eight_triads, dominant_four_minors, DiminishedTriad,

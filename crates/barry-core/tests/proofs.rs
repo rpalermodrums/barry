@@ -701,6 +701,7 @@ fn continuous_jam_comping_soloing_and_sampler_proof() {
             bass_enabled: true,
             comp_enabled: true,
             solo_enabled: true,
+            custom_chart: None,
         };
         let ch = generate_jam_chorus(&req).unwrap();
         assert!(!ch.notes.is_empty(), "empty notes on {}", std.slug);
@@ -1363,4 +1364,82 @@ fn unified_barry_theory_of_theories_rosetta_proof() {
         let tl = rhythm_before_notes_demo(c, SixthDimKind::Major6Dim, rmode);
         assert!(tl.len() >= 15, "Rhythm Lab {rmode:?} must generate complete 2-bar demonstration");
     }
+}
+
+#[test]
+fn custom_chart_parser_and_full_ensemble_jam_proof() {
+    use barry_core::{
+        builtin_chart_templates, generate_jam_chorus, parse_custom_chart, CompingStyle,
+        FrontlineMode, JamRequest, SoloMode, SoloStretch, TasteProfile,
+    };
+
+    // 1. All 6 starter templates parse cleanly & generate full ensemble choruses!
+    let templates = builtin_chart_templates();
+    assert_eq!(templates.len(), 6);
+    for tpl in &templates {
+        let parsed = parse_custom_chart(&tpl.chart_text)
+            .unwrap_or_else(|e| panic!("template `{}` failed to parse: {e}", tpl.slug));
+        assert!(parsed.total_bars >= 12, "template `{}` should be >=12 bars", tpl.slug);
+        assert!((parsed.total_beats - parsed.total_bars as f64 * 4.0).abs() < 0.01);
+        assert_eq!(parsed.section_by_bar.len(), parsed.total_bars);
+
+        let chorus = generate_jam_chorus(&JamRequest {
+            song_slug: "__custom__".into(),
+            comp_style: CompingStyle::from_str_loose(&tpl.groove),
+            solo_mode: SoloMode::BebopSolo,
+            solo_stretch: SoloStretch::Develop,
+            solo_taste: TasteProfile::Storyteller,
+            frontline_mode: FrontlineMode::CounterpointDuet,
+            chorus_index: 1,
+            seed: 7,
+            custom_chart: Some(tpl.chart_text.clone()),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("jam failed for template `{}`: {e}", tpl.slug));
+
+        assert_eq!(chorus.total_bars, parsed.total_bars);
+        assert!(!chorus.notes.is_empty());
+        assert!(chorus.notes.iter().any(|n| n.voice_index == 0), "must have bass");
+        assert!(chorus.notes.iter().any(|n| (1..=4).contains(&n.voice_index)), "must have comp");
+        assert!(chorus.notes.iter().any(|n| n.voice_index == 5), "must have lead horn");
+        assert!(chorus.notes.iter().any(|n| n.voice_index == 6), "must have counter horn");
+    }
+
+    // 2. Real Book + iReal Pro shorthands, `%` repeats, `/` split repeats, slash chords & Barry X-Ray!
+    let ireal_chart = "\
+title: iReal Stress Test
+key: Bb major
+bpm: 152
+
+[A] | Cmi7 | F7b9 | Bb^7 | Eb^7/G |
+    | Ah7 | D7alt | G-6 | % |
+[B] | Dm7 G7 | Cm7 / | F7b9 | Bb69 |";
+    let parsed = parse_custom_chart(ireal_chart).expect("iReal shorthands must parse cleanly");
+    assert_eq!(parsed.title, "iReal Stress Test");
+    assert_eq!(parsed.total_bars, 12);
+    assert_eq!(parsed.total_beats, 48.0);
+    assert_eq!(parsed.section_by_bar[0], "A");
+    assert_eq!(parsed.section_by_bar[8], "B");
+    // Verify II-V detection & Minor II-V detection in Barry X-Ray
+    assert!(parsed.bars[0].movement_hint.contains("II–V"), "Cmi7 -> F7b9 must detect II-V");
+    assert!(parsed.bars[4].movement_hint.contains("Minor II–V"), "Ah7 -> D7alt must detect Minor II-V");
+    assert!(parsed.bars[1].four_brothers.len() == 4, "F7b9 must list all 4 Brothers");
+
+    // 3. GO HARD + 3-Horn Shout over custom chart!
+    let go_hard_custom = generate_jam_chorus(&JamRequest {
+        song_slug: "__custom__".into(),
+        comp_style: CompingStyle::SwingSyncopated,
+        solo_mode: SoloMode::BebopSolo,
+        solo_stretch: SoloStretch::GoHard,
+        solo_taste: TasteProfile::Architect,
+        frontline_mode: FrontlineMode::ThreeHornShout,
+        chorus_index: 2,
+        seed: 13,
+        custom_chart: Some(ireal_chart.into()),
+        ..Default::default()
+    })
+    .expect("custom chart GO HARD + 3-Horn Shout must render cleanly");
+    assert_eq!(go_hard_custom.song_title, "iReal Stress Test");
+    assert!(go_hard_custom.taste_critique.is_some());
+    assert!(go_hard_custom.notes.iter().any(|n| n.voice_index == 7), "must have 3rd horn voice");
 }

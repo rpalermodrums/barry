@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use amadeus_audio::{play_buffer, render_timeline, AuditionConfig, SynthPatch};
+use amadeus_audio::{play_buffer, render_timeline, AuditionConfig, DrumGroove, SynthPatch};
 use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
@@ -9,11 +9,14 @@ use amadeus_io::{
 };
 use barry_core::{
     all_borrows, analyze_progression, arrange_solo_piano, audit_melody, build_trio_arrangement,
-    builtin_solo_pieces, builtin_standards, contrary_motion_cycle, descend_with_half_steps,
-    dominant_eight_triads, dominant_four_minors, explain_any_voicing, four_brothers,
-    generate_bebop_line, guitar_drop_cycle, harmonize_melody, lookup_solo_piece, lookup_standard,
-    map_chord_to_scales, monk_voicing_corpus, move_under_melody, reharmonize_progression,
-    BebopScaleFamily, HarmonizeConfig, SixthDimKind, SixthDimScale, SoloStyle, SpreadKind,
+    builtin_chart_templates, builtin_solo_pieces, builtin_standards, classical_rosetta_catalog,
+    contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads, dominant_four_minors,
+    explain_any_voicing, explain_chord_via_rosetta, four_brothers, generate_bebop_line,
+    generate_jam_chorus, guitar_drop_cycle, harmonize_melody, lookup_solo_piece, lookup_standard,
+    map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
+    parse_custom_chart, reharmonize_progression, BebopScaleFamily, CompingStyle, FrontlineMode,
+    HarmonizeConfig, JamRequest, SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle,
+    SpreadKind, TasteProfile,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -276,6 +279,85 @@ enum Command {
         play: bool,
         #[arg(long)]
         bpm: Option<f64>,
+    },
+    /// Parse ANY custom jazz chord chart (Real Book / iReal style), print Barry Harmonic X-Ray, and optionally jam/export WAV or 5-channel MIDI!
+    Chart {
+        /// Inline chord chart string (e.g. `| Dm7 | G7 | Cmaj7 | A7alt |`), or omit with `--file` / `--template`
+        text: Option<String>,
+        /// Read chart text from a file
+        #[arg(long)]
+        file: Option<PathBuf>,
+        /// Load a built-in starter template (`blue-bossa`, `satin-doll`, `solar`, `moments-notice`, `another-you`, `c-minor-blues`)
+        #[arg(long)]
+        template: Option<String>,
+        /// List available chart starter templates
+        #[arg(long)]
+        list_templates: bool,
+        #[arg(long, default_value = "swing")]
+        comp: String,
+        #[arg(long, default_value = "bebop")]
+        solo: String,
+        #[arg(long, default_value = "storyteller")]
+        taste: String,
+        #[arg(long, default_value = "single")]
+        frontline: String,
+        #[arg(long, default_value = "auto")]
+        stretch: String,
+        #[arg(long, default_value_t = 1)]
+        chorus: u32,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long)]
+        bpm: Option<f64>,
+        #[arg(long)]
+        play: bool,
+        #[arg(long)]
+        wav: Option<PathBuf>,
+        #[arg(long)]
+        midi: Option<PathBuf>,
+    },
+    /// Full v6/v7 Barry Ensemble Jam (Taste Critic, 5 Frontline Modes, GO HARD, 5-channel DAW MIDI & WAV)
+    Jam {
+        #[arg(default_value = "autumn-leaves")]
+        slug: String,
+        #[arg(long, default_value = "swing")]
+        comp: String,
+        #[arg(long, default_value = "bebop")]
+        solo: String,
+        #[arg(long, default_value = "storyteller")]
+        taste: String,
+        #[arg(long, default_value = "single")]
+        frontline: String,
+        #[arg(long, default_value = "auto")]
+        stretch: String,
+        #[arg(long, default_value_t = 1)]
+        chorus: u32,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = 0)]
+        transpose: i8,
+        #[arg(long)]
+        bpm: Option<f64>,
+        #[arg(long)]
+        play: bool,
+        #[arg(long)]
+        wav: Option<PathBuf>,
+        #[arg(long)]
+        midi: Option<PathBuf>,
+    },
+    /// Barry Harris "Theory of Theories" Rosetta Stone: translate Berklee modes, classical cadences, or any chord
+    Rosetta {
+        #[arg(long, default_value = "C")]
+        tonic: String,
+        /// Explain any chord symbol via Barry's Rosetta Stone (e.g. `G7alt`, `Dm7b5`, `Fmaj7#11`)
+        #[arg(long)]
+        chord: Option<String>,
+        /// Show all 14 Berklee Modes -> Barry Harris translations
+        #[arg(long)]
+        modes: bool,
+        /// Show all 7 Classical Chromatic Harmony -> Barry Harris cadences (Fr+6, Ger+6, Neapolitan, etc.)
+        #[arg(long)]
+        classical: bool,
     },
 }
 
@@ -655,6 +737,264 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             if play {
                 emit(&Timeline::from_events(evs), bpm.unwrap_or(p.default_bpm), p.swing, 8.0, true, None, None, None, None, &p.slug)?;
+            }
+        }
+        Command::Chart {
+            text,
+            file,
+            template,
+            list_templates,
+            comp,
+            solo,
+            taste,
+            frontline,
+            stretch,
+            chorus,
+            seed,
+            bpm,
+            play,
+            wav,
+            midi,
+        } => {
+            let templates = builtin_chart_templates();
+            if list_templates {
+                println!("Built-in Custom Chart Starter Templates:");
+                for t in &templates {
+                    println!("  {:<18} {:<34} ({:.0} BPM · {})", t.slug, t.title, t.bpm, t.groove);
+                }
+                return Ok(());
+            }
+            let raw_text = if let Some(tpl_slug) = template {
+                templates
+                    .into_iter()
+                    .find(|t| t.slug.eq_ignore_ascii_case(&tpl_slug))
+                    .ok_or_else(|| format!("unknown template `{tpl_slug}` — use `--list-templates`"))?
+                    .chart_text
+            } else if let Some(path) = file {
+                std::fs::read_to_string(&path)?
+            } else if let Some(inline) = text {
+                inline
+            } else {
+                return Err("provide an inline chart string, `--file <path>`, or `--template <slug>`".into());
+            };
+
+            let parsed = parse_custom_chart(&raw_text)?;
+            println!(
+                "Chart: {} | Key: {} | {} bars ({:.0} beats) | {:.0} BPM",
+                parsed.title, parsed.key_label, parsed.total_bars, parsed.total_beats, parsed.default_bpm
+            );
+            println!("Barry Harris Harmonic X-Ray:");
+            for b in &parsed.bars {
+                println!(
+                    "  Bar {:>2} [{:<3}] {:<10} ({:.0}b) → {:<22} | {:<18} | {}",
+                    b.bar_index + 1,
+                    b.section_label,
+                    b.chord_symbol,
+                    b.duration_beats,
+                    b.scale_name,
+                    b.movement_hint,
+                    b.barry_tip
+                );
+            }
+
+            if play || wav.is_some() || midi.is_some() {
+                let eff_comp = if comp == "swing" && parsed.suggested_comp_style != "swing" {
+                    CompingStyle::from_str_loose(&parsed.suggested_comp_style)
+                } else {
+                    CompingStyle::from_str_loose(&comp)
+                };
+                let req = JamRequest {
+                    song_slug: "__custom__".into(),
+                    comp_style: eff_comp,
+                    solo_mode: SoloMode::from_str_loose(&solo),
+                    solo_stretch: SoloStretch::from_str_loose(&stretch),
+                    solo_taste: TasteProfile::from_str_loose(&taste),
+                    frontline_mode: FrontlineMode::from_str_loose(&frontline),
+                    chorus_index: chorus.max(1),
+                    seed,
+                    transpose_semitones: 0,
+                    bpm_override: bpm,
+                    swing_override: None,
+                    bass_enabled: true,
+                    comp_enabled: true,
+                    solo_enabled: true,
+                    custom_chart: Some(raw_text),
+                };
+                run_jam_request(&req, play, wav, midi)?;
+            }
+        }
+        Command::Jam {
+            slug,
+            comp,
+            solo,
+            taste,
+            frontline,
+            stretch,
+            chorus,
+            seed,
+            transpose,
+            bpm,
+            play,
+            wav,
+            midi,
+        } => {
+            let req = JamRequest {
+                song_slug: slug,
+                comp_style: CompingStyle::from_str_loose(&comp),
+                solo_mode: SoloMode::from_str_loose(&solo),
+                solo_stretch: SoloStretch::from_str_loose(&stretch),
+                solo_taste: TasteProfile::from_str_loose(&taste),
+                frontline_mode: FrontlineMode::from_str_loose(&frontline),
+                chorus_index: chorus.max(1),
+                seed,
+                transpose_semitones: transpose.clamp(-6, 6),
+                bpm_override: bpm,
+                swing_override: None,
+                bass_enabled: true,
+                comp_enabled: true,
+                solo_enabled: true,
+                custom_chart: None,
+            };
+            run_jam_request(&req, play, wav, midi)?;
+        }
+        Command::Rosetta {
+            tonic,
+            chord,
+            modes,
+            classical,
+        } => {
+            let spc: SpelledPitchClass = tonic.parse()?;
+            if let Some(sym) = chord {
+                let ch: Chord = sym.parse()?;
+                let m = explain_chord_via_rosetta(&ch);
+                println!("Barry Rosetta Stone for {sym}:");
+                println!("  Textbook Mode:  {} ({})", m.textbook_mode, m.example_chord);
+                println!("  Barry Scale:    {}", m.barry_scale_name);
+                println!("  Barry Formula:  {}", m.barry_formula);
+                println!("  Insight:        {}", m.insight);
+                return Ok(());
+            }
+            let show_modes = modes || !classical;
+            let show_classical = classical || !modes;
+            if show_modes {
+                println!("14 Berklee Modes → Barry Harris Rosetta Stone (Tonic: {spc}):");
+                for m in modal_rosetta_catalog(spc) {
+                    println!(
+                        "  {:<24} ({:<10}) = {:<24} | {}",
+                        m.textbook_mode, m.example_chord, m.barry_scale_name, m.barry_formula
+                    );
+                }
+            }
+            if show_classical {
+                println!("\n7 Classical Chromatic Harmony Cadences → Barry Harris (Key: {spc}):");
+                for c in classical_rosetta_catalog(spc) {
+                    println!(
+                        "  {:<30} [{}] → {} ({})",
+                        c.classical_name, c.parent_dim, c.barry_derivation, c.composer_reference
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn run_jam_request(
+    req: &JamRequest,
+    play: bool,
+    wav: Option<PathBuf>,
+    midi: Option<PathBuf>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let chorus = generate_jam_chorus(req)?;
+    println!(
+        "\nJam: {} ({}) | {} | {} | {} | {:.0} BPM",
+        chorus.song_title,
+        chorus.key_label,
+        chorus.comp_style.label(),
+        chorus.solo_mode.label(),
+        chorus.ensemble_tag,
+        chorus.bpm
+    );
+    println!("  Arc:   {}", chorus.chorus_arc_label);
+    println!("  Motif: {} | Notes: {}", chorus.motif_name, chorus.notes.len());
+    if let Some(ref tc) = chorus.taste_critique {
+        println!(
+            "  Taste Critic ({}): {:.0}/100 — Space {:.0}, Climax {:.0} (Bar {}), Motif {:.0}, Rhythm {:.0}, Singability {:.0}, Tension {:.0}",
+            chorus.solo_taste.label(),
+            tc.overall_score,
+            tc.space_balance,
+            tc.climax_architecture,
+            tc.climax_bar,
+            tc.motivic_cohesion,
+            tc.rhythmic_variety,
+            tc.melodic_singability,
+            tc.tension_release
+        );
+    }
+
+    if play || wav.is_some() || midi.is_some() {
+        let evs: Vec<TimedEvent<NoteEvent>> = chorus
+            .notes
+            .iter()
+            .map(|n| {
+                let ch = match n.voice_index {
+                    0 => 0,
+                    1..=4 => 1,
+                    5 => 2,
+                    6 => 3,
+                    _ => 4,
+                };
+                TimedEvent::new(
+                    n.onset,
+                    n.duration,
+                    NoteEvent::new(n.pitch, n.velocity)
+                        .with_voice(n.voice_index)
+                        .with_channel(ch),
+                )
+            })
+            .collect();
+        let tl = Timeline::from_events(evs);
+        if let Some(mp) = midi {
+            let bytes = encode_midi_bytes(
+                &tl,
+                &MidiOptions {
+                    bpm: chorus.bpm,
+                    swing_ratio: chorus.swing_ratio,
+                    track_name: chorus.song_title.clone(),
+                    ..Default::default()
+                },
+            )?;
+            std::fs::write(&mp, bytes)?;
+            println!("Wrote 5-ch MIDI: {}", mp.display());
+        }
+        if play || wav.is_some() {
+            let groove = match chorus.groove_name.as_str() {
+                "bossa" => DrumGroove::Bossa,
+                "boombap" => DrumGroove::BoomBap,
+                "brushes" => DrumGroove::BalladBrushes,
+                _ => DrumGroove::Swing,
+            };
+            let cfg = AuditionConfig {
+                bpm: chorus.bpm,
+                swing_ratio: chorus.swing_ratio,
+                strum_ms: 14.0,
+                melody_boost_db: 2.8,
+                patch: SynthPatch::WarmPiano,
+                solo_patch: Some(SynthPatch::TenorSax),
+                swing_drums: true,
+                drum_groove: groove,
+                min_total_beats: Some(chorus.total_beats),
+                upright_bass_voice0: true,
+                room_ambience: true,
+                ..Default::default()
+            };
+            let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+            if let Some(wp) = wav {
+                write_wav_file(&wp, &buf.samples, buf.sample_rate, 2)?;
+                println!("Wrote WAV:      {} ({:.2}s)", wp.display(), buf.duration_seconds());
+            }
+            if play {
+                play_buffer(&buf)?;
             }
         }
     }

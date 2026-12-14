@@ -4,6 +4,7 @@ import init, {
   arrangeSoloPiece,
   bipolarMorph,
   borrowCards,
+  chartTemplates,
   contraryCycleData,
   descendCards,
   descendHalfSteps,
@@ -17,14 +18,20 @@ import init, {
   listStandards,
   mapChordToScales,
   monkCorpus,
+  parseCustomChart,
   previewJamChorus,
   renderBebopLinePcm,
+  renderClassicalRosetta,
   renderContraryPcm,
   renderCyclePcm,
   renderDescendPcm,
+  renderEssentialArpeggio,
   renderJamChorus,
   renderLockedHandsStandardPcm,
   renderMetricStartPcm,
+  renderModalRosetta,
+  renderPrettyChords,
+  renderRhythmLab,
   renderSamplerPad,
   renderSoloPiecePcm,
   renderStandardTrioPcm,
@@ -33,8 +40,12 @@ import init, {
   renderVoicingPcm,
   renderVoicingStyledPcm,
   renderWorkshopPhrasePcm,
+  rosettaCatalog,
+  setJamCustomChart,
+  setJamFrontline,
   setJamSoloInstrument,
   setJamSoloStretch,
+  setJamSoloTaste,
   setJamSwingOverride,
   setStoryPlaybackOptions,
   storyChapter1Genesis,
@@ -137,12 +148,84 @@ export async function playStandardTrio(
   await playStereoPcm(pcm);
 }
 
+/**
+ * Sample-accurate Web MIDI output bridge for streaming Barry's 5-channel ensemble + GM Drums
+ * (`Ch 1` Bass, `Ch 2` Comp, `Ch 3` Lead H1, `Ch 4` Counter H2, `Ch 5` Horn 3, `Ch 10` Drums)
+ * straight into Ableton Live, Logic, or hardware synths via IAC Driver / USB MIDI.
+ */
+export class BarryWebMidiOut {
+  private access: MIDIAccess | null = null;
+  public output: MIDIOutput | null = null;
+  public enabledChannels = new Set<number>([0, 1, 2, 3, 4, 9]);
+
+  async connect(): Promise<MIDIOutput[]> {
+    const nav = navigator as Navigator & { requestMIDIAccess?: () => Promise<MIDIAccess> };
+    if (!nav.requestMIDIAccess) {
+      throw new Error("Web MIDI API not supported in this browser");
+    }
+    this.access = await nav.requestMIDIAccess();
+    const outs = [...this.access.outputs.values()];
+    if (!this.output && outs.length > 0) {
+      this.output = outs[0];
+    }
+    return outs;
+  }
+
+  selectPort(portId: string): void {
+    this.allNotesOff();
+    this.output = this.access?.outputs.get(portId) ?? null;
+  }
+
+  /** Schedule a slice of stride-5 `midiEvents` (`[startSec, durSec, ch, note, vel, ...]`) onto the active output. */
+  scheduleWindow(
+    midiEvents: Float64Array,
+    cursorIndex: number,
+    chorusStartAudioSec: number,
+    audioNowSec: number,
+    perfNowMs: number,
+    lookaheadSec = 0.14,
+  ): number {
+    if (!this.output) return cursorIndex;
+    const perfOriginMs = perfNowMs - audioNowSec * 1000;
+    let idx = cursorIndex;
+    while (idx + 4 < midiEvents.length) {
+      const evStartAudio = chorusStartAudioSec + midiEvents[idx];
+      if (evStartAudio > audioNowSec + lookaheadSec) break;
+      const durSec = midiEvents[idx + 1];
+      const ch = midiEvents[idx + 2] | 0;
+      const note = midiEvents[idx + 3] | 0;
+      const vel = midiEvents[idx + 4] | 0;
+      idx += 5;
+      if (evStartAudio < audioNowSec - 0.06) continue;
+      if (!this.enabledChannels.has(ch)) continue;
+      const onMs = Math.max(perfNowMs, perfOriginMs + evStartAudio * 1000);
+      const offMs = onMs + Math.max(30, durSec * 1000);
+      this.output.send([0x90 | (ch & 0x0f), note & 0x7f, vel & 0x7f], onMs);
+      this.output.send([0x80 | (ch & 0x0f), note & 0x7f, 0], offMs);
+    }
+    return idx;
+  }
+
+  allNotesOff(): void {
+    if (!this.output) return;
+    for (let ch = 0; ch < 16; ch++) {
+      try {
+        this.output.send([0xb0 | ch, 123, 0]);
+        this.output.send([0xb0 | ch, 120, 0]);
+      } catch {
+        // ignore disconnected port errors
+      }
+    }
+  }
+}
+
 export {
   allBorrows,
   analyzeAndReharmonize,
   arrangeSoloPiece,
   bipolarMorph,
   borrowCards,
+  chartTemplates,
   contraryCycleData,
   descendCards,
   descendHalfSteps,
@@ -156,14 +239,20 @@ export {
   listStandards,
   mapChordToScales,
   monkCorpus,
+  parseCustomChart,
   previewJamChorus,
   renderBebopLinePcm,
+  renderClassicalRosetta,
   renderContraryPcm,
   renderCyclePcm,
   renderDescendPcm,
+  renderEssentialArpeggio,
   renderJamChorus,
   renderLockedHandsStandardPcm,
   renderMetricStartPcm,
+  renderModalRosetta,
+  renderPrettyChords,
+  renderRhythmLab,
   renderSamplerPad,
   renderSoloPiecePcm,
   renderStandardTrioPcm,
@@ -172,8 +261,12 @@ export {
   renderVoicingPcm,
   renderVoicingStyledPcm,
   renderWorkshopPhrasePcm,
+  rosettaCatalog,
+  setJamCustomChart,
+  setJamFrontline,
   setJamSoloInstrument,
   setJamSoloStretch,
+  setJamSoloTaste,
   setJamSwingOverride,
   setStoryPlaybackOptions,
   storyChapter1Genesis,

@@ -567,6 +567,50 @@
     .hist-item strong { color: var(--text); }
     .hist-item .meta { color: var(--muted); }
     .hist-item button { padding: 4px 8px; font-size: 0.73rem; }
+
+    /* Live Web MIDI Out Strip & Custom Chart Studio */
+    .midi-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+      padding: 8px 12px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(56, 189, 248, 0.07));
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      margin-top: -6px;
+    }
+    .midi-bar select { width: auto; min-width: 170px; max-width: 240px; padding: 5px 8px; font-size: 0.76rem; }
+    .midi-ch-pill {
+      padding: 4px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      background: var(--bg-soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .midi-ch-pill.on { background: var(--mint-soft); border-color: var(--mint); color: #a7f3d0; }
+    .midi-tx { font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--mint); margin-left: auto; }
+    .chart-drawer {
+      background: var(--card); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: var(--radius);
+      padding: 14px 16px; display: none; flex-direction: column; gap: 10px;
+    }
+    .chart-drawer.open { display: flex; }
+    .chart-tpl-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tpl-pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 650;
+      background: var(--bg-soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .tpl-pill:hover, .tpl-pill.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+    .chart-editor {
+      width: 100%; min-height: 112px; resize: vertical;
+      background: #0d0c13; color: #f6f3ee; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; line-height: 1.5;
+    }
+    .chart-editor:focus { outline: none; border-color: var(--gold); }
+    .xray-strip {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 6px;
+      max-height: 170px; overflow-y: auto; padding-right: 4px;
+    }
+    .xray-chip {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 8px; font-size: 0.72rem; line-height: 1.35;
+    }
+    .xray-chip .xc-top { display: flex; justify-content: space-between; font-weight: 750; color: var(--text); }
+    .xray-chip .xc-sc { color: var(--gold); font-weight: 650; }
+    .xray-chip .xc-mv { color: var(--sky); }
   </style>
 </head>
 <body>
@@ -600,6 +644,7 @@
       <button id="skipNowBtn" class="btn-sec">⏭ Next Tune</button>
       <button id="flipSeedBtn" class="btn-sec">🎲 New Solo Idea</button>
       <button id="saveMidiBtn" class="btn-sec" title="Exports 5-channel Standard MIDI: Ch1 Bass · Ch2 Comp · Ch3 Horn 1 · Ch4 Horn 2 · Ch5 Horn 3">↓ Multi-Ch MIDI</button>
+      <button id="toggleChartDrawerBtn" class="btn-sec" title="Paste ANY jazz progression (Real Book or iReal Pro) and jam with Barry's full ensemble + Harmonic X-Ray!">📝 Custom Chart</button>
       <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; color:var(--mint); font-weight:650; cursor:pointer; padding:4px 8px; border-radius:8px; background:var(--mint-soft); border:1px solid rgba(52,211,153,0.35);">
         <input type="checkbox" id="liveApplyChk" checked /> ⚡ Instant Apply
       </label>
@@ -689,6 +734,46 @@
       <button class="frontline-pill" data-frontline="3horn" title="Supersax / Thad Jones 3-horn Barry 6th-Diminished open-triad shout section!">🎷 3-Horn Supersax Shout</button>
       <button class="frontline-pill" data-frontline="dual" title="Two contrasting front-line soloists trading 4-bar solos with complementary TasteProfiles + 2-horn harmonized tag!">🎙️ Dual Soloists (Chase)</button>
       <span style="margin-left:auto; font-size:0.73rem; color:var(--violet); font-weight:700;" id="ensembleMini">Stereo L/R + Multi-Ch MIDI</span>
+    </section>
+
+    <!-- Live Multi-Channel Web MIDI Out (DAW / Hardware Synth Bridge) -->
+    <section class="midi-bar" id="midiOutBar">
+      <span class="sp-lbl" style="color:var(--mint)">🎹 Live MIDI Out (DAW):</span>
+      <button id="connectMidiBtn" class="btn-sec" style="padding:5px 10px; font-size:0.76rem;">🔌 Connect Web MIDI</button>
+      <select id="midiPortSel" disabled><option value="">No MIDI Output Connected</option></select>
+      <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; color:var(--gold); font-weight:650; cursor:pointer;">
+        <input type="checkbox" id="dawOnlyChk" /> DAW Only (Mute Synth)
+      </label>
+      <button class="midi-ch-pill on" data-mch="0" title="MIDI Ch 1: Upright Bass">Ch1 Bass</button>
+      <button class="midi-ch-pill on" data-mch="1" title="MIDI Ch 2: Piano/Rhodes Comp">Ch2 Comp</button>
+      <button class="midi-ch-pill on" data-mch="2" title="MIDI Ch 3: Lead Horn 1">Ch3 Lead</button>
+      <button class="midi-ch-pill on" data-mch="3" title="MIDI Ch 4: Counter/Harmony Horn 2">Ch4 H2</button>
+      <button class="midi-ch-pill on" data-mch="4" title="MIDI Ch 5: Horn 3 Shout">Ch5 H3</button>
+      <button class="midi-ch-pill on" data-mch="9" title="MIDI Ch 10: GM Jazz Drum Kit">Ch10 Drums</button>
+      <span class="midi-tx" id="midiTxStatus">Standby · Stream to Ableton / Logic / IAC</span>
+    </section>
+
+    <!-- Custom Chord Chart Studio (Real Book / iReal Pro Parser + Instant Barry Harmonic X-Ray) -->
+    <section class="chart-drawer" id="chartDrawer">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:0.95rem; color:var(--gold)">📝 Custom Chord Chart Studio &amp; Barry Harmonic X-Ray</strong>
+          <span style="font-size:0.76rem; color:var(--muted); margin-left:8px;">Real Book barlines <code>| Dm7 G7 | Cmaj7 | % |</code>, iReal shorthands (<code>^7</code>, <code>h7</code>, <code>-7</code>), &amp; sections <code>[A]</code> / <code>[B]</code></span>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="jamCustomChartBtn" class="btn-primary" style="padding:6px 14px; font-size:0.8rem;">▶ Jam This Chart Now</button>
+          <button id="closeChartDrawerBtn" class="btn-sec" style="padding:6px 10px; font-size:0.76rem;">✕ Close</button>
+        </div>
+      </div>
+      <div class="chart-tpl-row" id="chartTplRow">
+        <span class="sp-lbl">Starter Charts:</span>
+      </div>
+      <textarea id="customChartInput" class="chart-editor" spellcheck="false"></textarea>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;">
+        <span id="chartParseStatus" style="color:var(--mint); font-weight:650;">Ready</span>
+        <span style="color:var(--muted)">Every bar automatically maps to Barry's 6th-Diminished scale, Diminished Parent &amp; cadence rule</span>
+      </div>
+      <div class="xray-strip" id="chartXrayStrip"></div>
     </section>
 
     <section class="grid-main">
@@ -981,9 +1066,12 @@
 
   <script type="module">
     import init, {
+      chartTemplates,
       jamCatalog,
+      parseCustomChart,
       previewJamChorus,
       renderSamplerPad,
+      setJamCustomChart,
       setJamFrontline,
       setJamSoloInstrument,
       setJamSoloStretch,
@@ -1383,19 +1471,89 @@
       modeIdx: 0,
       keyShift: 0,
       tempoScale: 1.0,
+      customChartText: "",
+      customChartTitle: "Custom Chart",
       currentDisplay: null,
       history: [],
     };
 
     let audioCtx = null;
-    let scheduledQueue = []; // { startTime, musicalEndTime, data, src }
+    let masterGain = null;
+    let scheduledQueue = []; // { startTime, musicalEndTime, data, src, displayed, midiCursor }
     let nextScheduleTime = 0;
     let schedulerInterval = null;
+    let midiInterval = null;
     let rafId = null;
     let lastCueKey = "";
 
+    // Live Multi-Channel Web MIDI Out State
+    const midiOutState = {
+      access: null,
+      port: null,
+      enabledChannels: new Set([0, 1, 2, 3, 4, 9]),
+      dawOnly: false,
+      txCount: 0,
+    };
+
+    function sendMidiAllNotesOff() {
+      if (!midiOutState.port) return;
+      for (let ch = 0; ch < 16; ch++) {
+        try {
+          midiOutState.port.send([0xb0 | ch, 123, 0]);
+          midiOutState.port.send([0xb0 | ch, 120, 0]);
+        } catch {}
+      }
+    }
+
+    function syncMasterGain() {
+      if (!audioCtx || !masterGain) return;
+      const target = midiOutState.dawOnly ? 0.0 : 1.0;
+      masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.015);
+    }
+
+    function midiSchedulerTick() {
+      if (!state.playing || !audioCtx || !midiOutState.port) return;
+      const audioNow = audioCtx.currentTime;
+      const perfNow = performance.now();
+      const perfOrigin = perfNow - audioNow * 1000;
+      const lookaheadSec = 0.14;
+      for (const entry of scheduledQueue) {
+        const evs = entry.data && entry.data.midiEvents;
+        if (!evs || !evs.length) continue;
+        let idx = entry.midiCursor || 0;
+        while (idx + 4 < evs.length) {
+          const evStartAudio = entry.startTime + evs[idx];
+          if (evStartAudio > audioNow + lookaheadSec) break;
+          const durSec = evs[idx + 1];
+          const ch = evs[idx + 2] | 0;
+          const note = evs[idx + 3] | 0;
+          const vel = evs[idx + 4] | 0;
+          idx += 5;
+          if (evStartAudio < audioNow - 0.06) continue;
+          if (!midiOutState.enabledChannels.has(ch)) continue;
+          const onMs = Math.max(perfNow, perfOrigin + evStartAudio * 1000);
+          const offMs = onMs + Math.max(30, durSec * 1000);
+          try {
+            midiOutState.port.send([0x90 | (ch & 0x0f), note & 0x7f, vel & 0x7f], onMs);
+            midiOutState.port.send([0x80 | (ch & 0x0f), note & 0x7f, 0], offMs);
+            midiOutState.txCount += 1;
+          } catch {}
+        }
+        entry.midiCursor = idx;
+      }
+      const txEl = document.getElementById("midiTxStatus");
+      if (txEl && midiOutState.port) {
+        txEl.textContent = `● Live → ${midiOutState.port.name} (${midiOutState.txCount} notes)`;
+      }
+    }
+
     function ensureAudio() {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = midiOutState.dawOnly ? 0.0 : 1.0;
+        masterGain.connect(audioCtx.destination);
+      }
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
 
@@ -1467,6 +1625,7 @@
         bassEnabled: state.bass,
         compEnabled: state.comp,
         soloEnabled: state.solo,
+        customChart: songSel.value === "__custom__" ? state.customChartText : "",
       };
     }
 
@@ -1476,6 +1635,7 @@
       setJamSoloTaste(spec.soloTaste || "storyteller");
       setJamFrontline(spec.frontlineMode || "single");
       setJamSoloInstrument(spec.soloInstrument || "auto");
+      setJamCustomChart(spec.songSlug === "__custom__" ? (spec.customChart || "") : "");
       return previewJamChorus(
         spec.songSlug,
         spec.compStyle,
@@ -1812,14 +1972,14 @@
         const audioBuf = pcmToAudioBuffer(data.pcm, data.sampleRate || 32000);
         const src = audioCtx.createBufferSource();
         src.buffer = audioBuf;
-        src.connect(audioCtx.destination);
+        src.connect(masterGain || audioCtx.destination);
 
         const startTime = Math.max(nextScheduleTime, audioCtx.currentTime + 0.06);
         src.start(startTime);
         const musicalEndTime = startTime + data.musicalDurationSec;
         nextScheduleTime = musicalEndTime;
 
-        const entry = { startTime, musicalEndTime, data, src, displayed: false };
+        const entry = { startTime, musicalEndTime, data, src, displayed: false, midiCursor: 0 };
         scheduledQueue.push(entry);
         pushHistory(data);
 
@@ -1942,6 +2102,7 @@
       }
       scheduledQueue = [];
       lastCueKey = "";
+      sendMidiAllNotesOff();
     }
 
     function startRadio() {
@@ -1958,6 +2119,7 @@
 
       pumpQueue(sessionGen);
       schedulerInterval = setInterval(schedulerTick, 350);
+      midiInterval = setInterval(midiSchedulerTick, 25);
       rafId = requestAnimationFrame(visualLoop);
     }
 
@@ -1966,8 +2128,10 @@
       sessionGen += 1;
       workerBusy = false;
       if (schedulerInterval) clearInterval(schedulerInterval);
+      if (midiInterval) clearInterval(midiInterval);
       if (rafId) cancelAnimationFrame(rafId);
       schedulerInterval = null;
+      midiInterval = null;
       rafId = null;
       stopAllSources();
       togglePlayBtn.textContent = "▶ Start Endless Jam";
@@ -2199,6 +2363,188 @@
         state.playing ? stopRadio() : startRadio();
       }
     });
+
+    // -------------------------------------------------------------------------
+    // Live Multi-Channel Web MIDI Out Wiring (Ableton / Logic / IAC / Hardware)
+    // -------------------------------------------------------------------------
+    const connectMidiBtn = document.getElementById("connectMidiBtn");
+    const midiPortSel = document.getElementById("midiPortSel");
+    const dawOnlyChk = document.getElementById("dawOnlyChk");
+    const midiTxStatus = document.getElementById("midiTxStatus");
+
+    function refreshMidiPorts() {
+      if (!midiOutState.access) return;
+      const prevId = midiOutState.port ? midiOutState.port.id : "";
+      const outs = [...midiOutState.access.outputs.values()];
+      midiPortSel.innerHTML = "";
+      if (outs.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No MIDI Outputs Found (Enable IAC Driver)";
+        midiPortSel.appendChild(opt);
+        midiPortSel.disabled = true;
+        midiOutState.port = null;
+        midiTxStatus.textContent = "Connected · 0 output ports found";
+        return;
+      }
+      midiPortSel.disabled = false;
+      for (const out of outs) {
+        const opt = document.createElement("option");
+        opt.value = out.id;
+        opt.textContent = out.name || out.id;
+        midiPortSel.appendChild(opt);
+      }
+      const chosen = outs.find(o => o.id === prevId) || outs[0];
+      midiOutState.port = chosen;
+      midiPortSel.value = chosen.id;
+      midiTxStatus.textContent = `● Ready → ${chosen.name}`;
+    }
+
+    connectMidiBtn.onclick = async () => {
+      if (!navigator.requestMIDIAccess) {
+        midiTxStatus.textContent = "Web MIDI unavailable in this browser (use Chrome/Edge/Brave)";
+        return;
+      }
+      try {
+        midiOutState.access = await navigator.requestMIDIAccess();
+        midiOutState.access.onstatechange = refreshMidiPorts;
+        refreshMidiPorts();
+        connectMidiBtn.textContent = "🔄 Refresh MIDI";
+      } catch (err) {
+        midiTxStatus.textContent = `MIDI access denied: ${err}`;
+      }
+    };
+
+    midiPortSel.onchange = () => {
+      sendMidiAllNotesOff();
+      if (!midiOutState.access) return;
+      midiOutState.port = midiOutState.access.outputs.get(midiPortSel.value) || null;
+      midiOutState.txCount = 0;
+      midiTxStatus.textContent = midiOutState.port ? `● Ready → ${midiOutState.port.name}` : "Disconnected";
+    };
+
+    dawOnlyChk.onchange = () => {
+      midiOutState.dawOnly = dawOnlyChk.checked;
+      syncMasterGain();
+    };
+
+    document.querySelectorAll(".midi-ch-pill").forEach(btn => {
+      btn.onclick = () => {
+        const ch = Number(btn.dataset.mch);
+        if (midiOutState.enabledChannels.has(ch)) {
+          midiOutState.enabledChannels.delete(ch);
+          btn.classList.remove("on");
+          if (midiOutState.port) {
+            try { midiOutState.port.send([0xb0 | ch, 123, 0]); } catch {}
+          }
+        } else {
+          midiOutState.enabledChannels.add(ch);
+          btn.classList.add("on");
+        }
+      };
+    });
+
+    // -------------------------------------------------------------------------
+    // Custom Chord Chart Studio & Instant Barry Harris Harmonic X-Ray
+    // -------------------------------------------------------------------------
+    const toggleChartDrawerBtn = document.getElementById("toggleChartDrawerBtn");
+    const closeChartDrawerBtn = document.getElementById("closeChartDrawerBtn");
+    const jamCustomChartBtn = document.getElementById("jamCustomChartBtn");
+    const chartDrawer = document.getElementById("chartDrawer");
+    const chartTplRow = document.getElementById("chartTplRow");
+    const customChartInput = document.getElementById("customChartInput");
+    const chartParseStatus = document.getElementById("chartParseStatus");
+    const chartXrayStrip = document.getElementById("chartXrayStrip");
+
+    const templates = chartTemplates();
+    let activeParsedChart = null;
+
+    function ensureCustomSongOption(title, bars, bpm) {
+      let opt = songSel.querySelector('option[value="__custom__"]');
+      if (!opt) {
+        opt = document.createElement("option");
+        opt.value = "__custom__";
+        songSel.prepend(opt);
+      }
+      opt.textContent = `📝 ${title} (${bars} bars · ${Math.round(bpm)} BPM)`;
+    }
+
+    function updateChartXray() {
+      const text = customChartInput.value;
+      try {
+        const parsed = parseCustomChart(text);
+        activeParsedChart = parsed;
+        state.customChartText = text;
+        state.customChartTitle = parsed.title;
+        chartParseStatus.style.color = "var(--mint)";
+        chartParseStatus.textContent = `✓ ${parsed.title} · Key: ${parsed.key_label} · ${parsed.total_bars} bars (${Math.round(parsed.total_beats)} beats) · ${Math.round(parsed.default_bpm)} BPM`;
+        chartXrayStrip.innerHTML = "";
+        for (const b of parsed.bars) {
+          const el = document.createElement("div");
+          el.className = "xray-chip";
+          el.title = b.barry_tip;
+          el.innerHTML = `
+            <div class="xc-top"><span>Bar ${b.bar_index + 1} [${b.section_label}] · ${b.chord_symbol}</span><span>${b.parent_dim}</span></div>
+            <div class="xc-sc">${b.scale_name}</div>
+            <div class="xc-mv">${b.movement_hint}</div>
+          `;
+          chartXrayStrip.appendChild(el);
+        }
+        jamCustomChartBtn.disabled = false;
+      } catch (err) {
+        activeParsedChart = null;
+        chartParseStatus.style.color = "var(--rose)";
+        chartParseStatus.textContent = `⚠ ${err}`;
+        jamCustomChartBtn.disabled = true;
+      }
+    }
+
+    for (const tpl of templates) {
+      const btn = document.createElement("button");
+      btn.className = "tpl-pill";
+      btn.textContent = tpl.title;
+      btn.title = tpl.subtitle;
+      btn.onclick = () => {
+        chartTplRow.querySelectorAll(".tpl-pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        customChartInput.value = tpl.chart_text;
+        updateChartXray();
+      };
+      chartTplRow.appendChild(btn);
+    }
+    if (templates.length > 0) {
+      customChartInput.value = templates[0].chart_text;
+      const firstPill = chartTplRow.querySelector(".tpl-pill");
+      if (firstPill) firstPill.classList.add("active");
+      updateChartXray();
+    }
+
+    customChartInput.addEventListener("input", updateChartXray);
+    toggleChartDrawerBtn.onclick = () => {
+      chartDrawer.classList.toggle("open");
+      if (chartDrawer.classList.contains("open")) updateChartXray();
+    };
+    closeChartDrawerBtn.onclick = () => chartDrawer.classList.remove("open");
+
+    jamCustomChartBtn.onclick = () => {
+      updateChartXray();
+      if (!activeParsedChart) return;
+      ensureCustomSongOption(activeParsedChart.title, activeParsedChart.total_bars, activeParsedChart.default_bpm);
+      songSel.value = "__custom__";
+      autoSongChk.checked = false;
+      if (activeParsedChart.suggested_comp_style === "bossa") {
+        styleSel.value = "bossa";
+      }
+      state.chorusCounter = 0;
+      state.chorusesOnSong = 0;
+      if (state.playing) {
+        jumpToFreshChorus();
+      } else {
+        const preview = previewSpec(computeNextSpec(false));
+        applyChorusHeader(preview);
+        startRadio();
+      }
+    };
 
     // Boot initial preview (opens in 2-Voice Counterpoint Duet — immediately showcases Taste Critic + Stereo Bandstand!)
     updateLabels();

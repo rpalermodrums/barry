@@ -10,6 +10,7 @@ use amadeus_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::chart::parse_custom_chart;
 use crate::ensemble::{apply_frontline_arrangement, FrontlineMode};
 use crate::error::BarryError;
 use crate::sixth_dim::{map_chord_to_scales, SixthDimScale, SpreadKind};
@@ -128,6 +129,10 @@ pub struct JamRequest {
     pub bass_enabled: bool,
     pub comp_enabled: bool,
     pub solo_enabled: bool,
+    /// Optional user-authored chord chart text (Real Book / iReal style). When present and non-empty,
+    /// overrides `song_slug` so the full Barry engine plays the user's custom progression!
+    #[serde(default)]
+    pub custom_chart: Option<String>,
 }
 
 impl Default for JamRequest {
@@ -147,6 +152,7 @@ impl Default for JamRequest {
             bass_enabled: true,
             comp_enabled: true,
             solo_enabled: true,
+            custom_chart: None,
         }
     }
 }
@@ -1461,10 +1467,36 @@ fn build_crate_dig_pads(
 }
 
 /// Generate a complete, bar-exact, voice-led, musically breathing Barry Harris chorus (or 8-pad Sampler Chop!).
+/// Supports both built-in standards (`req.song_slug`) and arbitrary user charts (`req.custom_chart`).
 pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
+    if let Some(ref raw) = req.custom_chart {
+        if !raw.trim().is_empty() {
+            let parsed = parse_custom_chart(raw)?;
+            let std = parsed.to_jazz_standard();
+            return generate_jam_chorus_for_standard(&std, req, Some(&parsed.section_by_bar));
+        }
+    }
+
     let std: JazzStandard = lookup_standard(&req.song_slug)
         .or_else(|| builtin_standards().into_iter().next())
         .ok_or_else(|| BarryError::InvalidHalfStepRule("no built-in standards".into()))?;
+    generate_jam_chorus_for_standard(&std, req, None)
+}
+
+/// Generate a complete Barry Harris chorus for any [`JazzStandard`] (built-in or parsed from a custom chart).
+pub fn generate_jam_chorus_for_standard(
+    std: &JazzStandard,
+    req: &JamRequest,
+    custom_sections: Option<&[String]>,
+) -> Result<JamChorus, BarryError> {
+    let sec_for = |bar_idx: usize, total_bars: usize| -> String {
+        if let Some(secs) = custom_sections {
+            if let Some(s) = secs.get(bar_idx) {
+                return s.clone();
+            }
+        }
+        section_label_for(&std.slug, bar_idx, total_bars)
+    };
 
     let shift_iv = transpose_interval(req.transpose_semitones);
     let transposed_events: Vec<TimedEvent<Chord>> = std
@@ -1514,7 +1546,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         let b_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
         progression_bars.push(ProgressionBarInfo {
             bar_index: b_idx,
-            section_label: section_label_for(&std.slug, b_idx, total_bars),
+            section_label: sec_for(b_idx, total_bars),
             start_beat: ev.onset.to_f64(),
             duration_beats: ev.duration.to_f64(),
             chord_symbol: ev.value.format(SymbolStyle::Ascii),
@@ -1610,8 +1642,8 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
 
         chopped_notes.sort_by(|a, b| a.onset.cmp(&b.onset));
         return Ok(JamChorus {
-            song_slug: std.slug,
-            song_title: std.title,
+            song_slug: std.slug.clone(),
+            song_title: std.title.clone(),
             key_label: key_name_transposed(&std.key_name, req.transpose_semitones),
             comp_style: req.comp_style,
             solo_mode: req.solo_mode,
@@ -1677,7 +1709,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                     let beat = ev.onset.to_f64();
                     let end_b = ev.end().to_f64();
                     let bar_i = (beat / 4.0).floor() as usize;
-                    let sec = section_label_for(&std.slug, bar_i, total_bars);
+                    let sec = sec_for(bar_i, total_bars);
                     let p_role = format!("{sec} · Head Theme Statement");
 
                     if let Some((ws, we, ref wr)) = cur_win {
@@ -1964,7 +1996,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             .map(|(_, p)| p.to_string())
             .take(5)
             .collect();
-        let sec_lbl = section_label_for(&std.slug, bar_idx, total_bars);
+        let sec_lbl = sec_for(bar_idx, total_bars);
         let period_arc = bar_solos
             .first()
             .map(|(_, _, _, _, pr, _)| pr.clone())
@@ -2047,8 +2079,8 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
     all_notes.sort_by(|a, b| a.onset.cmp(&b.onset));
 
     Ok(JamChorus {
-        song_slug: std.slug,
-        song_title: std.title,
+        song_slug: std.slug.clone(),
+        song_title: std.title.clone(),
         key_label: key_name_transposed(&std.key_name, req.transpose_semitones),
         comp_style: req.comp_style,
         solo_mode: req.solo_mode,

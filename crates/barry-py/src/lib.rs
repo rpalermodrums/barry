@@ -1,19 +1,22 @@
 //! Single-import Python superset bindings (`PyO3` `abi3-py311`) for `barry`.
 //! Re-exports all `amadeus` types directly in the same extension module (zero cross-cdylib downcast issues!).
 
-use amadeus_audio::{play_buffer, render_timeline, AuditionConfig, SynthPatch};
+use amadeus_audio::{play_buffer, render_timeline, AuditionConfig, DrumGroove, SynthPatch};
 use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
-use amadeus_io::NoteEvent;
+use amadeus_io::{encode_midi_bytes, MidiOptions, NoteEvent};
 use barry_core::{
     all_borrows, arrange_solo_piano, barry_chromatic_scale, build_trio_arrangement,
-    builtin_standards, contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads,
-    dominant_four_minors, explain_any_voicing, explain_as_borrow,
-    four_brothers as core_four_brothers, four_resolutions_to_tonic, generate_bebop_line,
+    builtin_chart_templates, builtin_standards, classical_rosetta_catalog, contrary_motion_cycle,
+    descend_with_half_steps, dominant_eight_triads, dominant_four_minors, explain_any_voicing,
+    explain_as_borrow, explain_chord_via_rosetta, four_brothers as core_four_brothers,
+    four_resolutions_to_tonic, generate_bebop_line, generate_jam_chorus,
     generate_phrased_bebop_line, guitar_drop_cycle, lookup_solo_piece, lookup_standard,
-    map_chord_to_scales, monk_voicing_corpus, move_under_melody, reharmonize_progression,
-    BebopScaleFamily, ChromaticSkipStyle, SixthDimKind, SixthDimScale, SoloStyle, SpreadKind,
+    map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
+    parse_custom_chart, reharmonize_progression, BebopScaleFamily, ChromaticSkipStyle,
+    CompingStyle, FrontlineMode, JamRequest, SixthDimKind, SixthDimScale, SoloMode, SoloStretch,
+    SoloStyle, SpreadKind, TasteProfile,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -387,6 +390,235 @@ fn play_phrased_standard(slug: &str, bpm: Option<f64>, seed: u64) -> PyResult<()
     play_buffer(&buf).map_err(to_py_err)
 }
 
+#[pyfunction]
+fn parse_chart_json(chart_text: &str) -> PyResult<String> {
+    let parsed = parse_custom_chart(chart_text).map_err(to_py_err)?;
+    serde_json::to_string(&parsed).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn chart_templates_json() -> PyResult<String> {
+    serde_json::to_string(&builtin_chart_templates()).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (
+    slug="autumn-leaves",
+    comp="swing",
+    solo="bebop",
+    taste="storyteller",
+    frontline="single",
+    stretch="auto",
+    chorus=1,
+    seed=1,
+    transpose=0,
+    bpm=None,
+    custom_chart=None
+))]
+#[allow(clippy::too_many_arguments)]
+fn jam_chorus_json(
+    slug: &str,
+    comp: &str,
+    solo: &str,
+    taste: &str,
+    frontline: &str,
+    stretch: &str,
+    chorus: u32,
+    seed: u64,
+    transpose: i8,
+    bpm: Option<f64>,
+    custom_chart: Option<String>,
+) -> PyResult<String> {
+    let req = JamRequest {
+        song_slug: slug.into(),
+        comp_style: CompingStyle::from_str_loose(comp),
+        solo_mode: SoloMode::from_str_loose(solo),
+        solo_stretch: SoloStretch::from_str_loose(stretch),
+        solo_taste: TasteProfile::from_str_loose(taste),
+        frontline_mode: FrontlineMode::from_str_loose(frontline),
+        chorus_index: chorus.max(1),
+        seed,
+        transpose_semitones: transpose.clamp(-6, 6),
+        bpm_override: bpm,
+        swing_override: None,
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+        custom_chart,
+    };
+    let out = generate_jam_chorus(&req).map_err(to_py_err)?;
+    serde_json::to_string(&out).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (
+    slug="autumn-leaves",
+    comp="swing",
+    solo="bebop",
+    taste="storyteller",
+    frontline="single",
+    stretch="auto",
+    chorus=1,
+    seed=1,
+    transpose=0,
+    bpm=None,
+    custom_chart=None
+))]
+#[allow(clippy::too_many_arguments)]
+fn jam_midi_bytes(
+    slug: &str,
+    comp: &str,
+    solo: &str,
+    taste: &str,
+    frontline: &str,
+    stretch: &str,
+    chorus: u32,
+    seed: u64,
+    transpose: i8,
+    bpm: Option<f64>,
+    custom_chart: Option<String>,
+) -> PyResult<Vec<u8>> {
+    let req = JamRequest {
+        song_slug: slug.into(),
+        comp_style: CompingStyle::from_str_loose(comp),
+        solo_mode: SoloMode::from_str_loose(solo),
+        solo_stretch: SoloStretch::from_str_loose(stretch),
+        solo_taste: TasteProfile::from_str_loose(taste),
+        frontline_mode: FrontlineMode::from_str_loose(frontline),
+        chorus_index: chorus.max(1),
+        seed,
+        transpose_semitones: transpose.clamp(-6, 6),
+        bpm_override: bpm,
+        swing_override: None,
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+        custom_chart,
+    };
+    let ch = generate_jam_chorus(&req).map_err(to_py_err)?;
+    let evs: Vec<TimedEvent<NoteEvent>> = ch
+        .notes
+        .iter()
+        .map(|n| {
+            let midi_ch = match n.voice_index {
+                0 => 0,
+                1..=4 => 1,
+                5 => 2,
+                6 => 3,
+                _ => 4,
+            };
+            TimedEvent::new(
+                n.onset,
+                n.duration,
+                NoteEvent::new(n.pitch, n.velocity)
+                    .with_voice(n.voice_index)
+                    .with_channel(midi_ch),
+            )
+        })
+        .collect();
+    encode_midi_bytes(
+        &Timeline::from_events(evs),
+        &MidiOptions {
+            bpm: ch.bpm,
+            swing_ratio: ch.swing_ratio,
+            track_name: ch.song_title,
+            ..Default::default()
+        },
+    )
+    .map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (
+    slug="autumn-leaves",
+    comp="swing",
+    solo="bebop",
+    taste="storyteller",
+    frontline="single",
+    stretch="auto",
+    chorus=1,
+    seed=1,
+    bpm=None,
+    custom_chart=None
+))]
+#[allow(clippy::too_many_arguments)]
+fn play_jam(
+    slug: &str,
+    comp: &str,
+    solo: &str,
+    taste: &str,
+    frontline: &str,
+    stretch: &str,
+    chorus: u32,
+    seed: u64,
+    bpm: Option<f64>,
+    custom_chart: Option<String>,
+) -> PyResult<()> {
+    let req = JamRequest {
+        song_slug: slug.into(),
+        comp_style: CompingStyle::from_str_loose(comp),
+        solo_mode: SoloMode::from_str_loose(solo),
+        solo_stretch: SoloStretch::from_str_loose(stretch),
+        solo_taste: TasteProfile::from_str_loose(taste),
+        frontline_mode: FrontlineMode::from_str_loose(frontline),
+        chorus_index: chorus.max(1),
+        seed,
+        transpose_semitones: 0,
+        bpm_override: bpm,
+        swing_override: None,
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+        custom_chart,
+    };
+    let ch = generate_jam_chorus(&req).map_err(to_py_err)?;
+    let evs: Vec<TimedEvent<NoteEvent>> = ch
+        .notes
+        .iter()
+        .map(|n| TimedEvent::new(n.onset, n.duration, NoteEvent::new(n.pitch, n.velocity).with_voice(n.voice_index)))
+        .collect();
+    let groove = match ch.groove_name.as_str() {
+        "bossa" => DrumGroove::Bossa,
+        "boombap" => DrumGroove::BoomBap,
+        "brushes" => DrumGroove::BalladBrushes,
+        _ => DrumGroove::Swing,
+    };
+    let cfg = AuditionConfig {
+        bpm: ch.bpm,
+        swing_ratio: ch.swing_ratio,
+        patch: SynthPatch::WarmPiano,
+        solo_patch: Some(SynthPatch::TenorSax),
+        swing_drums: true,
+        drum_groove: groove,
+        min_total_beats: Some(ch.total_beats),
+        upright_bass_voice0: true,
+        room_ambience: true,
+        ..Default::default()
+    };
+    let buf = render_timeline(&Timeline::from_events(evs), &cfg, &EqualTemperament::default());
+    play_buffer(&buf).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn rosetta_explain_chord(symbol: &str) -> PyResult<String> {
+    let ch: Chord = symbol.parse().map_err(to_py_err)?;
+    serde_json::to_string(&explain_chord_via_rosetta(&ch)).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (tonic="C"))]
+fn rosetta_modes_json(tonic: &str) -> PyResult<String> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_py_err)?;
+    serde_json::to_string(&modal_rosetta_catalog(spc)).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (tonic="C"))]
+fn rosetta_classical_json(tonic: &str) -> PyResult<String> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_py_err)?;
+    serde_json::to_string(&classical_rosetta_catalog(spc)).map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -413,5 +645,13 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(chromatic_scale, m)?)?;
     m.add_function(wrap_pyfunction!(four_resolutions, m)?)?;
     m.add_function(wrap_pyfunction!(play_phrased_standard, m)?)?;
+    m.add_function(wrap_pyfunction!(parse_chart_json, m)?)?;
+    m.add_function(wrap_pyfunction!(chart_templates_json, m)?)?;
+    m.add_function(wrap_pyfunction!(jam_chorus_json, m)?)?;
+    m.add_function(wrap_pyfunction!(jam_midi_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(play_jam, m)?)?;
+    m.add_function(wrap_pyfunction!(rosetta_explain_chord, m)?)?;
+    m.add_function(wrap_pyfunction!(rosetta_modes_json, m)?)?;
+    m.add_function(wrap_pyfunction!(rosetta_classical_json, m)?)?;
     Ok(())
 }

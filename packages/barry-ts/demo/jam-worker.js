@@ -1,5 +1,6 @@
 import init, {
   renderJamChorus,
+  setJamCustomChart,
   setJamFrontline,
   setJamSoloInstrument,
   setJamSoloStretch,
@@ -19,6 +20,7 @@ self.onmessage = async (ev) => {
     setJamSoloTaste(spec.soloTaste || "storyteller");
     setJamFrontline(spec.frontlineMode || "single");
     setJamSoloInstrument(spec.soloInstrument || "auto");
+    setJamCustomChart(spec.songSlug === "__custom__" ? (spec.customChart || "") : "");
     const data = renderJamChorus(
       spec.songSlug,
       spec.compStyle,
@@ -34,10 +36,11 @@ self.onmessage = async (ev) => {
       spec.soloEnabled
     );
     const renderMs = Math.round(performance.now() - t0);
-    // Zero-copy transfer of the stereo Float32Array PCM + MIDI bytes back to the main thread!
+    // Zero-copy transfer of the stereo Float32Array PCM + MIDI bytes + live MIDI events back to the main thread!
     const transfers = [];
     if (data.pcm && data.pcm.buffer) transfers.push(data.pcm.buffer);
     if (data.midiBytes && data.midiBytes.buffer) transfers.push(data.midiBytes.buffer);
+    if (data.midiEvents && data.midiEvents.buffer) transfers.push(data.midiEvents.buffer);
     self.postMessage({ id, ok: true, renderMs, data }, transfers);
   } catch (err) {
     self.postMessage({ id, ok: false, error: String(err) });
