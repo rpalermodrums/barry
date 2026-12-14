@@ -834,11 +834,28 @@ fn build_story_response(
     strum_ms: f64,
     piano: bool,
 ) -> Result<JsValue, JsValue> {
+    build_story_response_ex(evs, cues, bpm, swing, strum_ms, piano, false, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_story_response_ex(
+    evs: Vec<TimedEvent<NoteEvent>>,
+    cues: Vec<StoryCue>,
+    bpm: f64,
+    swing: f64,
+    strum_ms: f64,
+    piano: bool,
+    swing_drums: bool,
+    upright_bass: bool,
+) -> Result<JsValue, JsValue> {
     let cfg = AuditionConfig {
         bpm,
         swing_ratio: swing,
         strum_ms,
         patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
+        swing_drums,
+        upright_bass_voice0: upright_bass,
+        room_ambience: true,
         ..Default::default()
     };
     let buf = render_timeline(&Timeline::from_events(evs), &cfg, &EqualTemperament::default());
@@ -1254,8 +1271,10 @@ pub fn story_chapter4_swing_parity(mode: &str, piano: bool) -> Result<JsValue, J
         });
     }
 
-    build_story_response(evs, cues, bpm, 0.62, 0.0, piano)
+    build_story_response_ex(evs, cues, bpm, 0.62, 0.0, piano, true, true)
 }
+
+
 
 /// Full-Length Concert Passage (~20–26s) with Synced Two-Hand Piano Cues!
 #[wasm_bindgen(js_name = "storySoloConcert")]
@@ -1413,8 +1432,10 @@ pub fn story_standard_concert(
         }
     }
 
-    build_story_response(evs, cues, bpm, 0.62, 0.0, piano)
+    build_story_response_ex(evs, cues, bpm, 0.62, 0.0, piano, true, true)
 }
+
+
 
 // ============================================================================
 // v0.4 Live Workshop Endpoints (True Chromatic Skip, Metric Starts, 2/3-Voice,
@@ -1833,5 +1854,139 @@ pub fn story_phrased_bebop(
             });
         }
     }
-    build_story_response(evs, cues, bpm, 0.62, 0.0, piano)
+    build_story_response_ex(evs, cues, bpm, 0.62, 0.0, piano, true, true)
+}
+
+/// Interactive "Monk Sea-Salt Dial" (3 tactile levels on F major ending: Polite -> Open 10th -> Full Monk Crunch!).
+#[wasm_bindgen(js_name = "storyMonkDial")]
+pub fn story_monk_dial(level: u8, piano: bool) -> Result<JsValue, JsValue> {
+    let (title, caption, badge, lh, rh, acc): (&str, &str, &str, &[&str], &[&str], &[&str]) = match level {
+        0 => (
+            "0% · Polite & Smooth (F6)",
+            "Warm, balanced, zero friction. Pure home chord with every voice politely spaced apart.",
+            "Smooth",
+            &["F2", "C3"],
+            &["A3", "C4", "D4", "F4"],
+            &[],
+        ),
+        1 => (
+            "50% · Wide Open-10th Frame",
+            "Spread the left hand wide (F–C–A): suddenly the bass opens up like a cathedral, ready to hold dissonance cleanly.",
+            "Open 10th",
+            &["F2", "C3", "A3"],
+            &["C4", "D4", "F4"],
+            &["A3"],
+        ),
+        _ => (
+            "100% · Full Monk Sea-Salt Crunch!",
+            "Drop E4 right underneath F4 inside that wide open-10th frame—a next-door minor-2nd clash that shimmers instead of clashing!",
+            "Monk Crunch!",
+            &["F2", "C3", "A3"],
+            &["D4", "E4", "F4"],
+            &["E4", "F4"],
+        ),
+    };
+    let mut evs = Vec::new();
+    for (i, s) in lh.iter().enumerate() {
+        evs.push(TimedEvent::new(Rational::ZERO, Rational::from_int(4), NoteEvent::new(s.parse().unwrap(), 86).with_voice(i)));
+    }
+    for (i, s) in rh.iter().enumerate() {
+        evs.push(TimedEvent::new(Rational::ZERO, Rational::from_int(4), NoteEvent::new(s.parse().unwrap(), 96).with_voice(4 + i)));
+    }
+    let cues = vec![StoryCue {
+        start_sec: 0.0,
+        end_sec: 3.2,
+        title: title.into(),
+        caption: caption.into(),
+        lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+        rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+        accent_pitches: acc.iter().map(|s| (*s).into()).collect(),
+        badge: badge.into(),
+    }];
+    build_story_response(evs, cues, 76.0, 0.5, 16.0, piano)
+}
+
+/// Chapter 6 (~13s): "One Song, Two Ways of Seeing Music" — Traditional School (`amadeus` lens)
+/// vs. Barry Harris Horizontal Breath (`barry` lens) on the exact same jazz turnaround (`Dm7 -> G7 -> Cmaj7`)!
+#[wasm_bindgen(js_name = "storyTwoLenses")]
+pub fn story_two_lenses(mode: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let bpm = 86.0;
+    let spb = 60.0 / bpm;
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+
+    if mode == "school" {
+        let blocks: [(&str, &str, &[&str], &[&str], i64); 6] = [
+            ("Traditional Lens · Chord 1: Dm7 (ii7)", "Textbooks treat this as a separate D Dorian scale chord.", &["D2"], &["F3", "A3", "C4", "E4"], 3),
+            ("Traditional Lens · Chord 2: G7 (V7)", "Now switch mental gears to a second scale: G Mixolydian.", &["G2"], &["F3", "A3", "B3", "E4"], 3),
+            ("Traditional Lens · Chord 3: Cmaj7 (Imaj7)", "Switch gears a third time: C Ionian major scale.", &["C2"], &["E3", "G3", "B3", "D4"], 4),
+            ("Traditional Lens · Turnaround: A7 (V7/ii)", "Add a secondary dominant chord block...", &["A2"], &["G3", "B3", "C#4", "F#4"], 2),
+            ("Traditional Lens · Dm7 → G7", "Separate vertical blocks stacked one after another...", &["D2", "G2"], &["F3", "A3", "B3", "D4"], 2),
+            ("Traditional Lens · Resolve Cmaj7", "Clean and correct—like reading chords off a vertical spreadsheet.", &["C2", "G2"], &["E3", "G3", "B3", "D4"], 4),
+        ];
+        let mut beat = 0i64;
+        for (t, cap, lh, rh, db) in blocks {
+            let on = Rational::from_int(beat);
+            let dur = Rational::from_int(db);
+            for (i, s) in lh.iter().enumerate() {
+                evs.push(TimedEvent::new(on, dur, NoteEvent::new(s.parse().unwrap(), 84).with_voice(i)));
+            }
+            for (i, s) in rh.iter().enumerate() {
+                evs.push(TimedEvent::new(on, dur, NoteEvent::new(s.parse().unwrap(), 92).with_voice(4 + i)));
+            }
+            cues.push(StoryCue {
+                start_sec: beat as f64 * spb,
+                end_sec: (beat + db) as f64 * spb,
+                title: t.into(),
+                caption: cap.into(),
+                lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+                rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+                accent_pitches: vec![],
+                badge: "Textbook Lens".into(),
+            });
+            beat += db;
+        }
+    } else {
+        // Barry Harris Horizontal Breath: collapses Dm7-G7 into ONE flowing Important Minor (Dm6 Dim) breath -> B°7 -> C6 Dim -> Fm6 -> C6!
+        let dm6 = SixthDimScale::minor6(SpelledPitchClass::D);
+        let c6 = SixthDimScale::major6(SpelledPitchClass::C);
+        let fm6 = SixthDimScale::minor6(SpelledPitchClass::F);
+        let steps: Vec<(&str, &str, &str, Vec<&str>, Vec<Pitch>, i64)> = vec![
+            ("Barry Lens · One Unified Breath (Dm6 = ii & V Together!)", "Barry collapses Dm7 + G7 into ONE singing D minor 6th world—no mental gear-switching!", "Important Minor", vec!["D2"], dm6.chord_at(0, SpreadKind::Drop2, 4).pitches().to_vec(), 2),
+            ("Barry Lens · Passing Dim7 Glide inside Dm6...", "...gliding smoothly through Dm6's passing diminished chord as the bass steps to G...", "Passing Dim", vec!["G2"], dm6.chord_at(1, SpreadKind::Drop2, 4).pitches().to_vec(), 2),
+            ("Barry Lens · Upper Dm6 Inversion over G7...", "...floating up one step on the exact same chord-scale (giving a lush G13 sound)...", "G13 Glow", vec!["G2"], dm6.chord_at(2, SpreadKind::Drop2, 4).pitches().to_vec(), 2),
+            ("Barry Lens · Breathe Into C6 Home...", "...landing effortlessly into C6...", "Home (C6)", vec!["C2", "G2"], c6.chord_at(0, SpreadKind::Drop2, 4).pitches().to_vec(), 2),
+            ("Barry Lens · Passing B°7 Inside Home!", "...instead of sitting still on C, breathe through B°7...", "Passing B°7", vec!["C2"], c6.chord_at(1, SpreadKind::Drop2, 4).pitches().to_vec(), 2),
+            ("Barry Lens · Gospel Plagal Minor (Fm6)...", "...borrow Barry's heart-melting F minor 6th on the 4th...", "Plagal Fm6", vec!["F2"], fm6.chord_at(0, SpreadKind::Drop2, 4).pitches().to_vec(), 3),
+            ("Barry Lens · Warm Final C6 Resolution!", "One continuous horizontal song—every single chord moving like a choir!", "Home!", vec!["C2", "G2"], c6.chord_at(0, SpreadKind::Drop2, 4).pitches().to_vec(), 4),
+        ];
+        let mut beat = 0i64;
+        for (t, cap, badge, lh, rh, db) in steps {
+            let on = Rational::from_int(beat);
+            let dur = Rational::from_int(db);
+            for (i, s) in lh.iter().enumerate() {
+                evs.push(TimedEvent::new(on, dur, NoteEvent::new(s.parse().unwrap(), 84).with_voice(i)));
+            }
+            for (i, &p) in rh.iter().enumerate() {
+                evs.push(TimedEvent::new(on, dur, NoteEvent::new(p, 94).with_voice(4 + i)));
+            }
+            cues.push(StoryCue {
+                start_sec: beat as f64 * spb,
+                end_sec: (beat + db) as f64 * spb,
+                title: t.into(),
+                caption: cap.into(),
+                lh_pitches: lh.into_iter().map(String::from).collect(),
+                rh_pitches: rh.iter().map(|p| p.to_string()).collect(),
+                accent_pitches: if badge.contains("Passing") || badge.contains("Fm6") {
+                    rh.iter().take(1).map(|p| p.to_string()).collect()
+                } else {
+                    vec![]
+                },
+                badge: badge.into(),
+            });
+            beat += db;
+        }
+    }
+
+    build_story_response(evs, cues, bpm, 0.56, 14.0, piano)
 }
