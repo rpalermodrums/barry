@@ -539,8 +539,8 @@ pub fn improvise_barry_solo(
                 // -------------------------------------------------------------
                 SoloistStyle::BluesSoul => {
                     let root_pc = chord.root.chroma() as i32;
-                    // Find singing 3rd, 5th, 6th in range
-                    let third_m = pick_guide_target(chord, 74, LO + 2, HI - 4);
+                    // Anchor smoothly near `cur_midi` so Bridge-to-A transitions never leap abruptly!
+                    let third_m = pick_guide_target(chord, cur_midi.clamp(70, 79), LO + 2, HI - 4);
                     let fifth_m = step_in_pool(&chord_pool, third_m, 1);
                     let sixth_m = (third_m..=HI)
                         .find(|m| m.rem_euclid(12) == (root_pc + 9) % 12)

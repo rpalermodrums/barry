@@ -281,6 +281,34 @@ fn all_five_builtin_standards_trio_and_melody_harmonization() {
 
     let standards = builtin_standards();
     assert_eq!(standards.len(), 10);
+    // Verify EVERY built-in standard uses its canonical FULL form (12, 16, 32, 36, or 64 bars)!
+    let expected_bars: [(&str, i64); 10] = [
+        ("autumn-leaves", 32),
+        ("rhythm-changes", 32),
+        ("all-the-things", 36),
+        ("jazz-blues", 12),
+        ("cherokee-bridge", 64),
+        ("blue-bossa", 16),
+        ("so-what-modal", 32),
+        ("giant-steps-cycle", 16),
+        ("minor-blues", 12),
+        ("dusty-rhodes-loop", 16),
+    ];
+    for (slug, bars) in expected_bars {
+        let s = standards.iter().find(|x| x.slug == slug).unwrap();
+        assert_eq!(
+            s.progression.total_duration(),
+            Rational::from_int(bars * 4),
+            "{slug} must be its exact full {bars}-bar form"
+        );
+        if let Some(ref mel) = s.melody {
+            assert_eq!(
+                mel.total_duration(),
+                Rational::from_int(bars * 4),
+                "{slug} head melody must span the complete {bars}-bar form"
+            );
+        }
+    }
     for std in standards {
         let line = generate_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, 7)
             .unwrap_or_else(|e| panic!("bebop line failed on {}: {e}", std.slug));

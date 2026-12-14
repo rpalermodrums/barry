@@ -781,12 +781,14 @@ fn build_crate_dig_pads(
     total_beats: f64,
     rng: &mut u64,
 ) -> Vec<SamplerPadInfo> {
-    let pad_beats = ((total_beats / 8.0).max(2.0) * 2.0).round() / 2.0;
+    // Keep each MPC chop tight (2 or 4 beats) while sampling 8 evenly-spaced anchor points across the FULL form!
+    let pad_beats: f64 = if total_beats >= 64.0 { 4.0 } else { 2.0 };
+    let sample_stride = (total_beats / 8.0).max(2.0);
     let mut pads = Vec::with_capacity(8);
     let mut prev_center = 58.0;
 
     for pad_i in 0..8_usize {
-        let p_start = pad_i as f64 * pad_beats;
+        let p_start = pad_i as f64 * sample_stride;
         let span = progression
             .events()
             .iter()

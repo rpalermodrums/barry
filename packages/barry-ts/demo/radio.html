@@ -229,12 +229,16 @@
       transition: width 0.08s linear;
     }
 
-    /* Lead-Sheet Chord Grid */
+    /* Lead-Sheet Chord Grid — cleanly scrolls full 32/36/64-bar forms! */
     .chord-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
-      gap: 7px;
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      gap: 6px;
       margin-bottom: 14px;
+      max-height: 192px;
+      overflow-y: auto;
+      padding-right: 4px;
+      scroll-behavior: smooth;
     }
     .chord-cell {
       background: var(--bg-soft);
@@ -1130,9 +1134,11 @@
             nowScale.textContent = `${cue.chord_symbol} → ${cue.scale_name}`;
             paintStage(cue.lh_pitches, cue.rh_pitches, cue.solo_pitches);
 
-            // Highlight lead-sheet chord tile (or MPC pad)
+            // Highlight lead-sheet chord tile and auto-scroll smoothly through full 32/36/64-bar forms!
             chordGrid.querySelectorAll(".chord-cell").forEach((el, i) => {
-              el.classList.toggle("active", cue.pad_index == null && i === activeCueIdx);
+              const isAct = cue.pad_index == null && i === activeCueIdx;
+              el.classList.toggle("active", isAct);
+              if (isAct) el.scrollIntoView({ block: "nearest", inline: "nearest" });
             });
             if (cue.pad_index != null) {
               padGrid.querySelectorAll(".mpc-pad").forEach(el => {
