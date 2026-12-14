@@ -1,7 +1,9 @@
 import init, {
   renderJamChorus,
+  setJamFrontline,
   setJamSoloInstrument,
   setJamSoloStretch,
+  setJamSoloTaste,
   setJamSwingOverride,
 } from "../pkg/barry_wasm.js";
 
@@ -14,6 +16,8 @@ self.onmessage = async (ev) => {
     const t0 = performance.now();
     setJamSwingOverride(Number(spec.swingOverride || 0));
     setJamSoloStretch(spec.soloStretch || "auto");
+    setJamSoloTaste(spec.soloTaste || "storyteller");
+    setJamFrontline(spec.frontlineMode || "single");
     setJamSoloInstrument(spec.soloInstrument || "auto");
     const data = renderJamChorus(
       spec.songSlug,

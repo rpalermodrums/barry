@@ -17,6 +17,7 @@ pub use amadeus_core as amadeus;
 
 pub mod analysis;
 pub mod borrowing;
+pub mod ensemble;
 pub mod error;
 pub mod genesis;
 pub mod jam;
@@ -24,10 +25,12 @@ pub mod lattice;
 pub mod melody;
 pub mod movement;
 pub mod reharm;
+pub mod rosetta;
 pub mod sixth_dim;
 pub mod solo_piano;
 pub mod soloist;
 pub mod standards;
+pub mod taste;
 pub mod theory;
 pub mod workshop;
 
@@ -37,6 +40,9 @@ pub use analysis::{
 pub use borrowing::{
     all_borrows, borrow, expand_static_chord, explain_as_borrow, BorrowExplanation,
     BorrowedVoicing, StepDir,
+};
+pub use ensemble::{
+    apply_frontline_arrangement, harmonize_barry_horn_below, FrontlineArrangement, FrontlineMode,
 };
 pub use error::BarryError;
 pub use genesis::{
@@ -63,6 +69,13 @@ pub use movement::{
     HarmonizedSlice, Texture,
 };
 pub use reharm::{reharmonize_progression, ReharmCandidate, ReharmTechnique};
+pub use rosetta::{
+    augmented_three_majors, augmented_three_minors, classical_rosetta_catalog,
+    double_diminished_scale, essential_scale_arpeggios, explain_chord_via_rosetta,
+    modal_rosetta_catalog, pretty_chord_waterfall, rhythm_before_notes_demo, AugmentedChildTriad,
+    AugmentedParent, ClassicalRosettaEntry, DoubleDiminishedScale, EssentialArpeggio,
+    ModalRosettaEntry, PrettyChordStep, RhythmLabMode,
+};
 pub use sixth_dim::{
     important_minor, map_chord_to_scales, tritones_minor, DegreeRole, MappingRole, ScaleMapping,
     SixthDimKind, SixthDimScale, SpreadKind,
@@ -72,10 +85,14 @@ pub use solo_piano::{
     ChordMelodyPiece, MelodyNote, SoloPianoArrangement, SoloPianoSlice, SoloStyle,
 };
 pub use soloist::{
-    improvise_barry_solo, improvise_barry_solo_extended, PhraseWindow, SoloStretch, SoloistChorus,
-    SoloistNote, SoloistStyle,
+    improvise_barry_solo, improvise_barry_solo_extended, improvise_barry_solo_with_taste,
+    PhraseWindow, SoloStretch, SoloistChorus, SoloistNote, SoloistStyle,
 };
 pub use standards::{builtin_standards, lookup_standard, JazzStandard};
+pub use taste::{
+    critique_solo_taste, motif_kernel_library, MotifKernel, MotifTransform, TasteCritique,
+    TasteProfile,
+};
 pub use theory::{
     bipolar_morph, closest_bipolar_origin, explain_any_voicing, monk_voicing_corpus, BipolarClass,
     BipolarMorphResult, BipolarMove, LhAnchorKind, MonkVoicingStudy, RetainedBorrowRub,

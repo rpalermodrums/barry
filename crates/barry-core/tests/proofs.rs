@@ -691,6 +691,8 @@ fn continuous_jam_comping_soloing_and_sampler_proof() {
             comp_style: style,
             solo_mode: mode,
             solo_stretch: barry_core::SoloStretch::AutoBuild,
+            solo_taste: barry_core::TasteProfile::Storyteller,
+            frontline_mode: barry_core::FrontlineMode::SingleSoloist,
             chorus_index: (idx as u32) + 1,
             seed: 42 + idx as u64,
             transpose_semitones: shift,
@@ -992,5 +994,373 @@ fn barry_master_soloist_contour_and_barline_resolution_proof() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn taste_and_solo_construction_architecture_proof() {
+    use barry_core::{improvise_barry_solo_with_taste, SoloStretch, SoloistStyle, TasteProfile};
+
+    let al = barry_core::lookup_standard("autumn-leaves").unwrap();
+    let rc = barry_core::lookup_standard("rhythm-changes").unwrap();
+    let jb = barry_core::lookup_standard("jazz-blues").unwrap();
+
+    // 1. Verify all 4 TasteProfiles on Autumn Leaves & Rhythm Changes produce high-craft TasteCritiques!
+    let mut al_silences = std::collections::BTreeMap::new();
+    for taste in [
+        TasteProfile::Storyteller,
+        TasteProfile::Minimalist,
+        TasteProfile::Architect,
+        TasteProfile::Virtuoso,
+    ] {
+        for std in [&al, &rc, &jb] {
+            let solo = improvise_barry_solo_with_taste(
+                &std.progression,
+                std.start_solo_pitch,
+                SoloistStyle::Bebop,
+                SoloStretch::Develop,
+                taste,
+                2,
+                42,
+            );
+            let crit = solo
+                .taste_critique
+                .as_ref()
+                .expect("taste_critique must be attached by generate-and-audition selector");
+            assert!(
+                crit.overall_score >= 76.0,
+                "taste score too low on {} ({taste:?}): {:.1} — {}",
+                std.slug,
+                crit.overall_score,
+                crit.verdict
+            );
+            assert!(
+                solo.barline_resolution_rate >= 0.72,
+                "barline resolution must stay >= 72% on {} ({taste:?}), got {}",
+                std.slug,
+                solo.barline_resolution_rate
+            );
+            for w in solo.notes.windows(2) {
+                let diff = (w[1].pitch.semitones() as i32 - w[0].pitch.semitones() as i32).abs();
+                assert!(
+                    diff <= 14,
+                    "jagged leap {diff} st on {} ({taste:?})",
+                    std.slug
+                );
+            }
+            if std.slug == "autumn-leaves" {
+                println!("[Taste Benchmark · Autumn Leaves · {:<11?}] {}", taste, crit.verdict);
+                println!(
+                    "    space={:.0} climax={:.0} motif={:.0} rhythm={:.0} sing={:.0} t/r={:.0}",
+                    crit.space_balance,
+                    crit.climax_architecture,
+                    crit.motivic_cohesion,
+                    crit.rhythmic_variety,
+                    crit.melodic_singability,
+                    crit.tension_release
+                );
+                al_silences.insert(taste.short_id(), crit.silence_ratio);
+            }
+        }
+    }
+
+    // 2. Prove Minimalist (Miles) genuinely leaves measurably MORE space than Virtuoso (Bird/Trane)!
+    let min_sil = al_silences["minimalist"];
+    let virt_sil = al_silences["virtuoso"];
+    assert!(
+        min_sil >= virt_sil + 0.08,
+        "Minimalist must leave significantly more breathing silence than Virtuoso (min={:.2} vs virt={:.2})",
+        min_sil,
+        virt_sil
+    );
+
+    // 3. Prove Storyteller & Architect achieve genuine pitch-contour motivic recall + Golden-Ratio climax!
+    for taste in [TasteProfile::Storyteller, TasteProfile::Architect] {
+        let s = improvise_barry_solo_with_taste(
+            &al.progression,
+            al.start_solo_pitch,
+            SoloistStyle::Bebop,
+            SoloStretch::Develop,
+            taste,
+            2,
+            42,
+        );
+        let crit = s.taste_critique.as_ref().unwrap();
+        assert!(
+            crit.motif_recall_count >= 2,
+            "{taste:?} must exhibit >= 2 verified pitch-contour motif recalls, got {}",
+            crit.motif_recall_count
+        );
+        assert!(
+            crit.climax_architecture >= 72.0,
+            "{taste:?} must achieve strong Golden-Ratio climax architecture (>= 72), got {:.1}",
+            crit.climax_architecture
+        );
+    }
+
+    // 4. Prove TasteProfiles compose orthogonally with GO HARD (e.g. Miles Minimalist GO HARD & Architect GO HARD)!
+    for taste in [TasteProfile::Minimalist, TasteProfile::Architect, TasteProfile::Virtuoso] {
+        let gh = improvise_barry_solo_with_taste(
+            &al.progression,
+            al.start_solo_pitch,
+            SoloistStyle::Bebop,
+            SoloStretch::GoHard,
+            taste,
+            4,
+            99,
+        );
+        let crit = gh.taste_critique.as_ref().unwrap();
+        println!("[Taste Benchmark · Autumn Leaves GO HARD · {:<11?}] {}", taste, crit.verdict);
+        assert!(crit.overall_score >= 72.0);
+        assert!(gh.double_time_note_count >= 8);
+    }
+}
+
+#[test]
+fn multi_voice_counterpoint_and_barry_horn_section_proof() {
+    use barry_core::{
+        generate_jam_chorus, CompingStyle, FrontlineMode, JamRequest, SoloMode, SoloStretch,
+        TasteProfile,
+    };
+
+    // 1. Counterpoint Duet: emits independent Voice 6 counterlines + breathing-rest answers!
+    let duet = generate_jam_chorus(&JamRequest {
+        song_slug: "autumn-leaves".into(),
+        comp_style: CompingStyle::SwingSyncopated,
+        solo_mode: SoloMode::BebopSolo,
+        solo_stretch: SoloStretch::Develop,
+        solo_taste: TasteProfile::Storyteller,
+        frontline_mode: FrontlineMode::CounterpointDuet,
+        chorus_index: 2,
+        seed: 42,
+        ..Default::default()
+    })
+    .unwrap();
+    let v5_duet: Vec<_> = duet.notes.iter().filter(|n| n.voice_index == 5).collect();
+    let v6_duet: Vec<_> = duet.notes.iter().filter(|n| n.voice_index == 6).collect();
+    assert!(!v5_duet.is_empty(), "CounterpointDuet must preserve Lead Voice 5");
+    assert!(
+        v6_duet.len() >= 10,
+        "CounterpointDuet must weave substantial independent Voice 6 counterpoint, got {}",
+        v6_duet.len()
+    );
+    assert!(
+        duet.cues.iter().any(|c| !c.counter_pitches.is_empty()),
+        "CounterpointDuet cues must expose counter_pitches for live Grand Staff display"
+    );
+
+    // 2. Two-Horn Barry 6th-Dim Soli & Three-Horn Supersax Shout:
+    //    Verify exact voice counts AND ZERO harsh minor-2nd / major-2nd (< 3 st) horn rubs!
+    for (mode, expected_voices) in [
+        (FrontlineMode::TwoHornSoli, 2usize),
+        (FrontlineMode::ThreeHornShout, 3usize),
+    ] {
+        let ch = generate_jam_chorus(&JamRequest {
+            song_slug: "autumn-leaves".into(),
+            comp_style: CompingStyle::SwingSyncopated,
+            solo_mode: SoloMode::BebopSolo,
+            solo_stretch: SoloStretch::Develop,
+            solo_taste: TasteProfile::Storyteller,
+            frontline_mode: mode,
+            chorus_index: 2,
+            seed: 42,
+            ..Default::default()
+        })
+        .unwrap();
+
+        let mut by_onset: std::collections::BTreeMap<Rational, Vec<i16>> = std::collections::BTreeMap::new();
+        for n in &ch.notes {
+            if n.voice_index >= 5 {
+                by_onset.entry(n.onset).or_default().push(n.pitch.semitones());
+            }
+        }
+        let mut multi_hits = 0usize;
+        for (on, mut ms) in by_onset {
+            ms.sort_unstable();
+            ms.dedup();
+            if ms.len() >= expected_voices {
+                multi_hits += 1;
+            }
+            for w in ms.windows(2) {
+                assert!(
+                    w[1] - w[0] >= 3,
+                    "muddy < 3 semitone horn rub ({:?}) in {mode:?} at onset {on}",
+                    ms
+                );
+            }
+        }
+        assert!(
+            multi_hits >= 25,
+            "{mode:?} must harmonize lead solo with >= {expected_voices} clean Barry horn voices, got {multi_hits} slices"
+        );
+    }
+
+    // 3. Dual Soloists: Voice 5 solos Bars 1-4, Voice 6 solos Bars 5-8, AND both unite on final 4-bar tag!
+    let dual = generate_jam_chorus(&JamRequest {
+        song_slug: "autumn-leaves".into(),
+        comp_style: CompingStyle::SwingSyncopated,
+        solo_mode: SoloMode::BebopSolo,
+        solo_stretch: SoloStretch::Develop,
+        solo_taste: TasteProfile::Storyteller,
+        frontline_mode: FrontlineMode::DualSoloists,
+        chorus_index: 2,
+        seed: 42,
+        ..Default::default()
+    })
+    .unwrap();
+    let v5_b1_4 = dual
+        .notes
+        .iter()
+        .filter(|n| n.voice_index == 5 && n.onset.to_f64() < 16.0)
+        .count();
+    let v6_b5_8 = dual
+        .notes
+        .iter()
+        .filter(|n| n.voice_index == 6 && n.onset.to_f64() >= 16.0 && n.onset.to_f64() < 32.0)
+        .count();
+    let final_tag_v5 = dual
+        .notes
+        .iter()
+        .filter(|n| n.voice_index == 5 && n.onset.to_f64() >= 112.0)
+        .count();
+    let final_tag_v6 = dual
+        .notes
+        .iter()
+        .filter(|n| n.voice_index == 6 && n.onset.to_f64() >= 112.0)
+        .count();
+    assert!(v5_b1_4 >= 4, "DualSoloists Voice 5 must lead Bars 1–4, got {v5_b1_4}");
+    assert!(v6_b5_8 >= 4, "DualSoloists Voice 6 must answer Bars 5–8, got {v6_b5_8}");
+    assert!(
+        final_tag_v5 >= 3 && final_tag_v6 >= 3,
+        "DualSoloists must unite both horns on the final 4-bar tag (v5={final_tag_v5}, v6={final_tag_v6})"
+    );
+}
+
+#[test]
+fn unified_barry_theory_of_theories_rosetta_proof() {
+    use barry_core::{
+        augmented_three_majors, augmented_three_minors, classical_rosetta_catalog,
+        double_diminished_scale, essential_scale_arpeggios, modal_rosetta_catalog,
+        pretty_chord_waterfall, rhythm_before_notes_demo, AugmentedParent, DiminishedParent,
+        RhythmLabMode, SixthDimKind, WholeToneFamily,
+    };
+
+    // 1. DUAL GENESIS THEOREM (12 = 4 × 3 Augmented Parents partition WT0 & WT1):
+    //    - Lowering 1 note of A0..A3 yields ALL 12 Major Triads (exact `{x+4, x+8, x-1}` = Major Triad!)
+    //    - Raising 1 note of A0..A3 yields ALL 12 Minor Triads (exact `{x+1, x+4, x+8}` = Minor Triad!)
+    let mut aug_pcs = std::collections::BTreeSet::new();
+    let mut maj_roots = std::collections::BTreeSet::new();
+    let mut min_roots = std::collections::BTreeSet::new();
+    for ap in AugmentedParent::ALL {
+        let wt = ap.whole_tone_parent();
+        for pc in ap.pcs() {
+            aug_pcs.insert(pc);
+            assert_eq!(
+                pc % 2 == 0,
+                wt == WholeToneFamily::W0,
+                "AugmentedParent {ap:?} must live strictly inside its WholeToneFamily"
+            );
+        }
+        let majs = augmented_three_majors(ap, 4);
+        assert_eq!(majs.len(), 3);
+        for m in &majs {
+            maj_roots.insert(m.root.chroma());
+            let mut expected = ap.pcs().to_vec();
+            let pos = expected.iter().position(|&x| x == m.moved_pc_from).unwrap();
+            expected[pos] = m.moved_pc_to;
+            expected.sort_unstable();
+            let mut got: Vec<u8> = m.pitches.iter().map(|p| p.chroma()).collect();
+            got.sort_unstable();
+            assert_eq!(got, expected, "Lower-1 Augmented child must equal exact Major Triad pitches!");
+        }
+        let mins = augmented_three_minors(ap, 4);
+        assert_eq!(mins.len(), 3);
+        for m in &mins {
+            min_roots.insert(m.root.chroma());
+            let mut expected = ap.pcs().to_vec();
+            let pos = expected.iter().position(|&x| x == m.moved_pc_from).unwrap();
+            expected[pos] = m.moved_pc_to;
+            expected.sort_unstable();
+            let mut got: Vec<u8> = m.pitches.iter().map(|p| p.chroma()).collect();
+            got.sort_unstable();
+            assert_eq!(got, expected, "Raise-1 Augmented child must equal exact Minor Triad pitches!");
+        }
+    }
+    assert_eq!(aug_pcs.len(), 12, "4 Augmented Parents must partition all 12 chromatic notes");
+    assert_eq!(maj_roots.len(), 12, "Lower-1 across A0..A3 must generate all 12 Major Triads");
+    assert_eq!(min_roots.len(), 12, "Raise-1 across A0..A3 must generate all 12 Minor Triads");
+
+    // 2. DOUBLE-DIMINISHED THEOREM (D_a ∪ D_b = exact 8-note Octatonic = Chromatic \ D_c):
+    for (p1, p2) in [
+        (DiminishedParent::D0, DiminishedParent::D1),
+        (DiminishedParent::D1, DiminishedParent::D2),
+        (DiminishedParent::D0, DiminishedParent::D2),
+    ] {
+        let dd = double_diminished_scale(p1, p2);
+        assert_eq!(dd.pcs.len(), 8, "Double-Diminished must have 8 pitch classes");
+        for &ex in &dd.excluded_parent.pcs() {
+            assert!(!dd.pcs.contains(&ex), "Excluded parent pc {ex} must not appear in D_a ∪ D_b");
+        }
+        assert_eq!(dd.major_triad_roots.len(), 4, "Every Double-Diminished holds 4 symmetric Major Triads");
+        assert_eq!(dd.minor_triad_roots.len(), 4, "Every Double-Diminished holds 4 symmetric Minor Triads");
+    }
+
+    // 3. CLASSICAL AUGMENTED 6TH THEOREM IN ALL 12 KEYS:
+    //    - Fr+6 = Lower 2 opposite notes of parent Dim7 (`Dom7b5`)
+    //    - Ger+6 = Lower 1 note of parent Dim7 (`bVI7`)
+    //    - It+6  = Exact 3-note subset of Ger+6
+    for pc in 0..12_u8 {
+        let tonic = SpelledPitchClass::from_chroma(pc, amadeus_core::SpellingPreference::Flat);
+        let cat = classical_rosetta_catalog(tonic);
+        assert_eq!(cat.len(), 7);
+        let fr = cat.iter().find(|e| e.id == "fr-aug6").unwrap();
+        let ger = cat.iter().find(|e| e.id == "ger-aug6").unwrap();
+        let it = cat.iter().find(|e| e.id == "it-aug6").unwrap();
+        assert_eq!(fr.signature_pcs.len(), 4);
+        assert_eq!(ger.signature_pcs.len(), 4);
+        assert_eq!(it.signature_pcs.len(), 3);
+        for &x in &it.signature_pcs {
+            assert!(ger.signature_pcs.contains(&x), "It+6 must be exact 3-note shell of Ger+6 in key {tonic}");
+        }
+        // Verify Fr+6 is symmetrically invariant under T6 (Two Tritones = Dom7b5!)
+        for &x in &fr.signature_pcs {
+            assert!(
+                fr.signature_pcs.contains(&((x + 6) % 12)),
+                "Fr+6 must be T6-symmetric (Barry Dom7b5) in key {tonic}"
+            );
+        }
+    }
+
+    // 4. ALL 14 BERKLEE MODES -> BARRY ROSETTA STONE + 4 ESSENTIAL ARPEGGIOS + PRETTY CHORDS + RHYTHM LAB:
+    let c = "C".parse::<SpelledPitchClass>().unwrap();
+    let g = "G".parse::<SpelledPitchClass>().unwrap();
+    let modes = modal_rosetta_catalog(c);
+    assert_eq!(modes.len(), 14, "Must map all 14 core Berklee/academic modes to Barry Harris");
+    for m in &modes {
+        assert!(!m.demo_rh.is_empty() && !m.demo_scale_pitches.is_empty());
+    }
+
+    let arps_g7 = essential_scale_arpeggios(g, "dominant");
+    assert_eq!(arps_g7.len(), 4);
+    assert_eq!(arps_g7[1].chord_symbol, "Bm7b5");
+    assert_eq!(arps_g7[2].chord_symbol, "Dm7");
+    assert_eq!(arps_g7[3].chord_symbol, "Fmaj7");
+
+    let pretty = pretty_chord_waterfall(c);
+    assert_eq!(pretty.len(), 8);
+    // Verify stationary tonic pedal bass across all 8 Chopin/Bill Evans steps
+    for step in &pretty {
+        assert_eq!(step.lh_pitches[0].chroma(), 0);
+        assert_eq!(step.rh_pitches.len(), 4);
+    }
+
+    for rmode in [
+        RhythmLabMode::DownbeatEighths,
+        RhythmLabMode::UpbeatDisplaced,
+        RhythmLabMode::TripletCycle3v8,
+        RhythmLabMode::Hemiola3v4,
+    ] {
+        let tl = rhythm_before_notes_demo(c, SixthDimKind::Major6Dim, rmode);
+        assert!(tl.len() >= 15, "Rhythm Lab {rmode:?} must generate complete 2-bar demonstration");
     }
 }

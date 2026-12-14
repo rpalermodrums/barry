@@ -10,10 +10,12 @@ use amadeus_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::ensemble::{apply_frontline_arrangement, FrontlineMode};
 use crate::error::BarryError;
 use crate::sixth_dim::{map_chord_to_scales, SixthDimScale, SpreadKind};
-use crate::soloist::{improvise_barry_solo_extended, PhraseWindow, SoloStretch, SoloistStyle};
+use crate::soloist::{improvise_barry_solo_with_taste, PhraseWindow, SoloStretch, SoloistStyle};
 use crate::standards::{builtin_standards, lookup_standard, JazzStandard};
+use crate::taste::{TasteCritique, TasteProfile};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CompingStyle {
@@ -114,6 +116,10 @@ pub struct JamRequest {
     pub comp_style: CompingStyle,
     pub solo_mode: SoloMode,
     pub solo_stretch: SoloStretch,
+    #[serde(default)]
+    pub solo_taste: TasteProfile,
+    #[serde(default)]
+    pub frontline_mode: FrontlineMode,
     pub chorus_index: u32,
     pub seed: u64,
     pub transpose_semitones: i8,
@@ -131,6 +137,8 @@ impl Default for JamRequest {
             comp_style: CompingStyle::SwingSyncopated,
             solo_mode: SoloMode::BebopSolo,
             solo_stretch: SoloStretch::AutoBuild,
+            solo_taste: TasteProfile::Storyteller,
+            frontline_mode: FrontlineMode::SingleSoloist,
             chorus_index: 1,
             seed: 1,
             transpose_semitones: 0,
@@ -171,6 +179,7 @@ pub struct JamCue {
     pub lh_pitches: Vec<String>,
     pub rh_pitches: Vec<String>,
     pub solo_pitches: Vec<String>,
+    pub counter_pitches: Vec<String>,
     pub pad_index: Option<u8>,
 }
 
@@ -201,6 +210,11 @@ pub struct JamChorus {
     pub key_label: String,
     pub comp_style: CompingStyle,
     pub solo_mode: SoloMode,
+    pub solo_taste: TasteProfile,
+    pub frontline_mode: FrontlineMode,
+    pub ensemble_tag: String,
+    pub motif_name: String,
+    pub taste_critique: Option<TasteCritique>,
     pub chorus_index: u32,
     pub chorus_arc_label: String,
     pub extension_techniques: Vec<String>,
@@ -1589,6 +1603,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 lh_pitches: lh_p,
                 rh_pitches: rh_p,
                 solo_pitches: solo_p,
+                counter_pitches: Vec::new(),
                 pad_index: Some(pad_id),
             });
         }
@@ -1600,6 +1615,11 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             key_label: key_name_transposed(&std.key_name, req.transpose_semitones),
             comp_style: req.comp_style,
             solo_mode: req.solo_mode,
+            solo_taste: req.solo_taste,
+            frontline_mode: req.frontline_mode,
+            ensemble_tag: "🎛️ 8-Pad Crate-Dig Chop Flip".into(),
+            motif_name: "MPC Chop Flip".into(),
+            taste_critique: None,
             chorus_index: req.chorus_index,
             chorus_arc_label: "MPC Crate-Dig Flip · 8-Pad Sequence".into(),
             extension_techniques: vec!["🎛️ 8-Pad 6th-Dim MPC Chop Flip".into()],
@@ -1638,6 +1658,10 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         default_arc_lbl
     };
     let mut extension_techniques: Vec<String> = Vec::new();
+    let mut motif_name = String::from("Head Melody");
+    let mut taste_critique: Option<TasteCritique> = None;
+    let mut counter_voice_events: Vec<(f64, Pitch)> = Vec::new();
+    let mut ensemble_tag = req.frontline_mode.label().to_string();
 
     if has_solo {
         let allow_head = matches!(req.solo_stretch, SoloStretch::AutoBuild | SoloStretch::Inside);
@@ -1712,17 +1736,20 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 SoloMode::BluesSolo => SoloistStyle::BluesSoul,
                 _ => SoloistStyle::Bebop,
             };
-            let solo = improvise_barry_solo_extended(
+            let solo = improvise_barry_solo_with_taste(
                 &progression,
                 start_pitch,
                 soloist_style,
                 req.solo_stretch,
+                req.solo_taste,
                 req.chorus_index,
                 solo_seed,
             );
             chorus_arc_label = solo.chorus_arc_label;
             extension_techniques = solo.extension_techniques;
             solo_throughline = solo.throughline_pitches;
+            motif_name = solo.motif_name;
+            taste_critique = solo.taste_critique;
             match req.solo_mode {
                 SoloMode::LockedHands => {
                     phrase_windows = solo.phrase_windows;
@@ -1808,6 +1835,34 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 SoloMode::CompOnly | SoloMode::SamplerChop => {}
             }
         }
+
+        // 5b. Multi-Voice Barry Frontline / Ensemble Arrangement (Counterpoint Duet, 2-Horn Barry Soli,
+        //     3-Horn Supersax Shout, or Dual Soloists Horn Chase!)
+        if req.frontline_mode.is_multi_voice() && req.solo_mode != SoloMode::LockedHands {
+            let soloist_style = match req.solo_mode {
+                SoloMode::LyricalSolo => SoloistStyle::Lyrical,
+                SoloMode::BluesSolo => SoloistStyle::BluesSoul,
+                _ => SoloistStyle::Bebop,
+            };
+            let (lead_notes, non_lead): (Vec<JamNote>, Vec<JamNote>) =
+                all_notes.into_iter().partition(|n| n.voice_index == 5);
+            let arranged = apply_frontline_arrangement(
+                req.frontline_mode,
+                lead_notes,
+                &phrase_windows,
+                &progression,
+                start_pitch,
+                soloist_style,
+                req.solo_stretch,
+                req.solo_taste,
+                req.chorus_index,
+                solo_seed,
+            );
+            all_notes = non_lead;
+            all_notes.extend(arranged.notes);
+            counter_voice_events = arranged.counter_voice_events;
+            ensemble_tag = arranged.ensemble_tag;
+        }
     }
 
     // 6. Interactive, Phrase-Aware Voice-Led Comping listening directly to `phrase_windows`
@@ -1853,7 +1908,13 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         anticipated_prev = ant_next;
         span_voicings.push((lh, rh, comp_act));
         if req.comp_enabled {
-            all_notes.extend(comp_notes);
+            let tuck: u8 = if has_solo && req.frontline_mode.is_multi_voice() { 6 } else { 0 };
+            for mut cn in comp_notes {
+                if tuck > 0 {
+                    cn.velocity = cn.velocity.saturating_sub(tuck).max(46);
+                }
+                all_notes.push(cn);
+            }
         }
     }
 
@@ -1895,6 +1956,12 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         let solo_p: Vec<String> = bar_solos
             .iter()
             .map(|(_, p, _, _, _, _)| p.to_string())
+            .take(5)
+            .collect();
+        let counter_p: Vec<String> = counter_voice_events
+            .iter()
+            .filter(|(t, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
+            .map(|(_, p)| p.to_string())
             .take(5)
             .collect();
         let sec_lbl = section_label_for(&std.slug, bar_idx, total_bars);
@@ -1972,6 +2039,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             lh_pitches: lh.iter().map(|p| p.to_string()).collect(),
             rh_pitches: rh.iter().map(|p| p.to_string()).collect(),
             solo_pitches: solo_p,
+            counter_pitches: counter_p,
             pad_index: None,
         });
     }
@@ -1984,6 +2052,11 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         key_label: key_name_transposed(&std.key_name, req.transpose_semitones),
         comp_style: req.comp_style,
         solo_mode: req.solo_mode,
+        solo_taste: req.solo_taste,
+        frontline_mode: req.frontline_mode,
+        ensemble_tag,
+        motif_name,
+        taste_critique,
         chorus_index: req.chorus_index,
         chorus_arc_label,
         extension_techniques,

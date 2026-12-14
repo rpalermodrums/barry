@@ -25,6 +25,10 @@ use amadeus_core::{
 use serde::{Deserialize, Serialize};
 
 use crate::melody::BebopScaleFamily;
+use crate::taste::{
+    critique_solo_taste, motif_kernel_library, section_pacing_for, transform_motif_kernel,
+    MotifKernel, MotifTransform, TasteCritique, TasteProfile,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum SoloistStyle {
@@ -154,6 +158,8 @@ pub struct PhraseWindow {
 pub struct SoloistChorus {
     pub style: SoloistStyle,
     pub effective_stretch: SoloStretch,
+    pub taste_profile: TasteProfile,
+    pub motif_name: String,
     pub chorus_arc_label: String,
     pub notes: Vec<SoloistNote>,
     /// Active speaking windows `(start_beat, end_beat)` so the comping pianist knows EXACTLY when the soloist breathes!
@@ -166,6 +172,7 @@ pub struct SoloistChorus {
     pub extension_techniques: Vec<String>,
     pub downbeat_chord_tone_ratio: f64,
     pub barline_resolution_rate: f64,
+    pub taste_critique: Option<TasteCritique>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -225,6 +232,10 @@ enum CellKind {
     QuartalAngular,
     /// Coltrane / Barry 3-Parent Symmetric Augmented Hexatonic (`R -> b3 -> 3 -> 5 -> #5 -> 7`)
     AugmentedSym,
+    /// Barry's "Chord on the 3rd" (`3–5–7–9 -> scale down`: e.g. `Bm7b5` over `G7`, `Em7` over `Cmaj7`!)
+    ChordOnThird,
+    /// Barry's "Maj7 on the b7th" (`b7–9–11–13 -> scale down`: e.g. `Fmaj7` over `G7`!)
+    Maj7OnFlatSeven,
 }
 
 fn lcg(state: &mut u64) -> u64 {
@@ -521,6 +532,18 @@ fn build_idiomatic_cell(
             // COLTRANE / BARRY 3-PARENT SYMMETRIC AUGMENTED HEXATONIC (`D0 -> D1 -> D2` major-3rd portals!)
             shift_near(&[0, 4, 3, 7, 8, 11, 12, 8])
         }
+        CellKind::ChordOnThird => {
+            // BARRY'S "CHORD ON THE 3RD" (`3 - 5 - 7 - 9` up, then scale smoothly down!)
+            shift_near(&[third_iv, fifth_iv, seventh_iv, 14, 12, seventh_iv, fifth_iv])
+        }
+        CellKind::Maj7OnFlatSeven => {
+            // BARRY'S "MAJ7 ON THE b7TH" (`b7 - 9 - 11 - 13` up, then resolve down to 3rd!)
+            if is_dominant(chord.quality) {
+                shift_near(&[10, 14, 17, 21, 19, 17, 16])
+            } else {
+                shift_near(&[fifth_iv, seventh_iv, 14, 17, 14, 12, 9])
+            }
+        }
     }
 }
 
@@ -692,71 +715,22 @@ fn next_barry_step(
     }
 }
 
-/// Memorable opening rhythmic riff established in Period 0 and recalled/displaced in A2 & Final A/C!
-#[derive(Clone)]
-struct MotifSeed {
-    dur_eighths: Vec<i64>,
-    pickup_eighths: i64,
-    cell: CellKind,
-}
-
-fn choose_opening_motif(style: SoloistStyle, rng: &mut u64) -> MotifSeed {
+/// Idiomatic cell preference chosen per style for non-motif continuations.
+fn choose_opening_cell(style: SoloistStyle, rng: &mut u64) -> CellKind {
     let pick = (lcg(rng) % 3) as usize;
     match style {
         SoloistStyle::Lyrical => match pick {
-            // Singing Miles/Dexter call: upbeat pickup -> long 2.5-beat hold -> tiny comma rest (-1) -> singing resolution!
-            0 => MotifSeed {
-                dur_eighths: vec![1, 2, 5, -1, 1, 2, 4],
-                pickup_eighths: 5,
-                cell: CellKind::VocalRiff,
-            },
-            // Floating 1-2-3-5 vocal call -> 1-beat speech comma (-2) -> warm tied answer!
-            1 => MotifSeed {
-                dur_eighths: vec![1, 2, 1, 3, -2, 1, 1, 5],
-                pickup_eighths: 3,
-                cell: CellKind::Digital1235,
-            },
-            _ => MotifSeed {
-                dur_eighths: vec![2, 1, 4, -1, 1, 2, 4],
-                pickup_eighths: 5,
-                cell: CellKind::VocalRiff,
-            },
+            1 => CellKind::Digital1235,
+            _ => CellKind::VocalRiff,
         },
         SoloistStyle::BluesSoul => match pick {
-            // Wynton Kelly / Hank Mobley pocket call: punchy riff -> 1-beat comma (-2) -> gospel answer!
-            0 => MotifSeed {
-                dur_eighths: vec![1, 2, 1, 3, -2, 1, 1, 1, 4],
-                pickup_eighths: 5,
-                cell: CellKind::BluesBebop,
-            },
-            1 => MotifSeed {
-                dur_eighths: vec![2, 1, 1, 4, -1, 1, 2, 3],
-                pickup_eighths: 3,
-                cell: CellKind::VocalRiff,
-            },
-            _ => MotifSeed {
-                dur_eighths: vec![1, 1, 2, 3, -2, 1, 1, 4],
-                pickup_eighths: 5,
-                cell: CellKind::BluesBebop,
-            },
+            1 => CellKind::VocalRiff,
+            _ => CellKind::BluesBebop,
         },
         SoloistStyle::Bebop => match pick {
-            // Conversational Bud/Barry statement: 3-note upbeat hook -> tiny half-beat comma (-1) -> bebop cascade into hold!
-            0 => MotifSeed {
-                dur_eighths: vec![1, 2, 2, -1, 1, 1, 1, 1, 1, 4],
-                pickup_eighths: 5,
-                cell: CellKind::Digital1235,
-            },
-            1 => MotifSeed {
-                dur_eighths: vec![1, 1, 1, 3, -2, 1, 1, 1, 1, 3],
-                pickup_eighths: 3,
-                cell: CellKind::ChordsUpScalesDown,
-            },
-            _ => MotifSeed {
-                dur_eighths: vec![1, 1, 3, -1, 1, 1, 1, 1, 1, 4],
-                pickup_eighths: 5,
-                cell: CellKind::VocalRiff,
-            },
+            0 => CellKind::Digital1235,
+            1 => CellKind::ChordsUpScalesDown,
+            _ => CellKind::VocalRiff,
         },
     }
 }
@@ -773,10 +747,58 @@ struct DraftNote {
     is_double_time: bool,
 }
 
+/// Snap a signed `MotifKernel` contour (`contour_st`, relative to `anchor_midi`) onto the active
+/// chord's Barry 6th-diminished or extension scale so every recall preserves the EXACT melodic
+/// shape while fitting the underlying harmony — or holds exact pitch-classes on `exact_recontext`!
+fn build_motif_pitches(
+    contour_st: &[i32],
+    chord: &Chord,
+    anchor_midi: i32,
+    exact_recontext: bool,
+    ext: ExtensionMode,
+    lo: i32,
+    hi: i32,
+) -> Vec<i32> {
+    if contour_st.is_empty() {
+        return Vec::new();
+    }
+    if exact_recontext {
+        // Miles Davis / Wayne Shorter harmonic recontextualization: play the literal contour pitches
+        // verbatim while the chord underneath changes!
+        return contour_st
+            .iter()
+            .map(|&iv| (anchor_midi + iv).clamp(lo, hi))
+            .collect();
+    }
+    let (scale_pool, _) = barry_pools(chord, lo, hi);
+    let pool = extension_pool(chord, ext, lo, hi)
+        .filter(|p| !p.is_empty())
+        .unwrap_or(scale_pool);
+    let base = step_in_pool(&pool, anchor_midi.clamp(lo, hi), 0);
+    let mut out = Vec::with_capacity(contour_st.len());
+    let mut prev_m = base;
+    for (idx, &iv) in contour_st.iter().enumerate() {
+        let raw = (base + iv).clamp(lo, hi);
+        let mut snapped = step_in_pool(&pool, raw, 0);
+        // Preserve the EXACT signed interval direction from the previous motif note so the ear
+        // immediately recognizes the motif (even when snapped to a new chord quality)!
+        if idx > 0 {
+            let want_dir = (iv - contour_st[idx - 1]).signum();
+            let got_dir = (snapped - prev_m).signum();
+            if want_dir != 0 && got_dir != want_dir {
+                snapped = step_in_pool(&pool, prev_m, want_dir);
+            }
+        }
+        out.push(snapped.clamp(lo, hi));
+        prev_m = snapped.clamp(lo, hi);
+    }
+    out
+}
+
 /// Realize a single multi-bar, over-the-barline phrase with:
-/// 1. Idiomatic jazz/Barry cell vocabulary (`CellKind`) anchored to the continuous `throughline`
+/// 1. True `MotifKernel` pitch-contour DNA (when provided) seamlessly flowing into idiomatic Barry cells (`CellKind`)
 /// 2. **Hal Galper Forward-Motion Backwards-Targeted Enclosures** into EVERY barline & landing target `T`
-/// 3. **Authentic Bebop Articulation ("Doo-DAT" upbeat accents, ghosted passing notes, staccato pops & legato slurs)**!
+/// 3. **Authentic Bebop Articulation ("Doo-DAT" upbeat accents, ghosted passing notes, staccato pops & macro `vel_delta`)**!
 #[allow(clippy::too_many_arguments)]
 fn realize_phrase(
     progression: &Timeline<Chord>,
@@ -785,9 +807,13 @@ fn realize_phrase(
     max_end_q8: i64,
     durs_8: &[i64],
     cell_kind: CellKind,
+    motif_contour: Option<&[i32]>,
+    motif_anchor_override: Option<i32>,
+    motif_exact_recontext: bool,
     cur_midi: &mut i32,
     reg_lo: i32,
     reg_hi: i32,
+    vel_delta: i32,
     style: SoloistStyle,
     ext: ExtensionMode,
     use_triplet_peak: bool,
@@ -823,11 +849,41 @@ fn realize_phrase(
         chord_at_beat(progression, start_beat)
     };
     let tl_start = throughline_at(throughline, start_beat, reg_lo, reg_hi);
-    let anchor_start = ((*cur_midi * 2 + tl_start) / 3).clamp(reg_lo, reg_hi);
+    let anchor_start = motif_anchor_override
+        .unwrap_or(((*cur_midi * 2 + tl_start) / 3).clamp(reg_lo, reg_hi))
+        .clamp(reg_lo, reg_hi);
     let mut active_cell_key = (start_chord.root, start_chord.quality);
     let mut active_cell_pitches =
         build_idiomatic_cell(cell_kind, start_chord, anchor_start, reg_lo, reg_hi);
     let mut cell_step_idx = 0usize;
+
+    // Realize true pitch-contour motif DNA when a `MotifKernel` / `MotifTransform` is active!
+    let mut motif_pitches: Vec<i32> = motif_contour
+        .map(|c| {
+            build_motif_pitches(
+                c,
+                start_chord,
+                anchor_start,
+                motif_exact_recontext,
+                ext,
+                reg_lo,
+                reg_hi,
+            )
+        })
+        .unwrap_or_default();
+    // Smooth phrase-entry register continuity: never teleport > 11 semitones from `*cur_midi` across periods!
+    if let Some(&first_m) = motif_pitches.first() {
+        let gap = first_m - *cur_midi;
+        if gap.abs() > 11 {
+            let oct_fix = if gap > 11 { -12 } else { 12 };
+            if (first_m + oct_fix - *cur_midi).abs() < gap.abs() {
+                for mp in &mut motif_pitches {
+                    *mp = (*mp + oct_fix).clamp(reg_lo, reg_hi);
+                }
+            }
+        }
+    }
+    let mut motif_step_idx = 0usize;
 
     // Compute planned cadence target on the guide-tone throughline (negative durs = internal comma rests!)
     let total_phrase_8: i64 = durs_8.iter().map(|d| d.abs()).sum();
@@ -840,14 +896,21 @@ fn realize_phrase(
 
     let peak_idx = n_steps / 2;
     let mut draft: Vec<DraftNote> = Vec::with_capacity(n_steps);
-    let mut local_m = if let Some(&first_c) = active_cell_pitches.first() {
+    let mut local_m = if let Some(&first_m) = motif_pitches.first() {
+        motif_step_idx = 1;
+        if (first_m - *cur_midi).abs() <= 11 {
+            first_m
+        } else {
+            pick_guide_target(start_chord, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
+        }
+    } else if let Some(&first_c) = active_cell_pitches.first() {
         if (first_c - *cur_midi).abs() <= 9 {
             first_c
         } else {
-            pick_guide_target(start_chord, anchor_start, reg_lo, reg_hi)
+            pick_guide_target(start_chord, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
         }
     } else {
-        pick_guide_target(start_chord, anchor_start, reg_lo, reg_hi)
+        pick_guide_target(start_chord, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
     };
 
     let mut emitted_dt = false;
@@ -884,9 +947,13 @@ fn realize_phrase(
             let local_kind = if is_dominant(harm_chord.quality) {
                 if use_tritone_color {
                     CellKind::CryMeARiver
+                } else if (pos_8 / 8) % 3 == 1 {
+                    CellKind::Maj7OnFlatSeven
                 } else {
                     CellKind::DimOnDom
                 }
+            } else if (pos_8 / 8) % 4 == 2 && cell_kind == CellKind::Digital1235 {
+                CellKind::ChordOnThird
             } else {
                 cell_kind
             };
@@ -909,6 +976,10 @@ fn realize_phrase(
         );
 
         let mut next_m = if is_bar_downbeat {
+            // Advance motif cursor across barlines too so the rhythm & contour stay aligned!
+            if motif_step_idx < motif_pitches.len() {
+                motif_step_idx += 1;
+            }
             let guide_anchor = if i == 0 { *cur_midi } else { (local_m + tl_here) / 2 };
             let cand = pick_guide_target(actual_chord, guide_anchor.clamp(reg_lo, reg_hi), reg_lo, reg_hi);
             if (cand - local_m).abs() > 11 {
@@ -925,6 +996,24 @@ fn realize_phrase(
                 pick_guide_target(target_ch, local_m.clamp(reg_lo, reg_hi), reg_lo, reg_hi)
             } else {
                 cand
+            }
+        } else if motif_step_idx < motif_pitches.len() {
+            // True Pitch-Contour Motif Realization (Statement / Sequence / Invert / Displace / Recontext / Spin-Out Head)!
+            let mp = motif_pitches[motif_step_idx];
+            motif_step_idx += 1;
+            if (mp - local_m).abs() <= 10 {
+                mp
+            } else {
+                next_barry_step(
+                    harm_chord,
+                    local_m,
+                    mp,
+                    use_tritone_color,
+                    ext,
+                    in_outside_window,
+                    reg_lo,
+                    reg_hi,
+                )
             }
         } else if matches!(
             ext,
@@ -1147,6 +1236,7 @@ fn realize_phrase(
         let vel = (83.0
             + 18.0 * arch
             + art_vel
+            + vel_delta as f64
             + if matches!(
                 ext,
                 ExtensionMode::ColtraneAxis
@@ -1158,7 +1248,7 @@ fn realize_phrase(
                 0.0
             })
         .round()
-        .clamp(62.0, 122.0) as u8;
+        .clamp(60.0, 122.0) as u8;
 
         // DOUBLE-TIME 16TH-NOTE FLURRY OR COLTRANE SHEETS-OF-SOUND CASCADE!
         if dn.is_double_time {
@@ -1315,8 +1405,8 @@ pub fn improvise_barry_solo(
 }
 
 /// Compose a complete, masterfully structured Barry Harris solo with baked-in Guide-Tone Throughlines,
-/// Forward-Motion Over-the-Barline Phrasing, Thematic Callbacks, Authentic Bebop Articulation, and
-/// Progressive Concept Extension (`SoloStretch`)!
+/// Forward-Motion Over-the-Barline Phrasing, True Pitch-Contour Motivic Development, Hal Crook
+/// Golden-Ratio Solo Architecture, and Taste-Critic Candidate Selection (`TasteProfile::Storyteller`).
 pub fn improvise_barry_solo_extended(
     progression: &Timeline<Chord>,
     start_pitch: Pitch,
@@ -1325,12 +1415,95 @@ pub fn improvise_barry_solo_extended(
     chorus_index: u32,
     seed: u64,
 ) -> SoloistChorus {
+    improvise_barry_solo_with_taste(
+        progression,
+        start_pitch,
+        style,
+        stretch,
+        TasteProfile::Storyteller,
+        chorus_index,
+        seed,
+    )
+}
+
+/// Compose a taste-guided Barry Harris solo by generating 6 structurally diverse motivic/pacing
+/// candidates (`MotifKernel` + Hal Crook `SectionPacing` blueprint), critiquing every candidate
+/// with `TasteCritic`, and returning the highest-scoring musical performance!
+pub fn improvise_barry_solo_with_taste(
+    progression: &Timeline<Chord>,
+    start_pitch: Pitch,
+    style: SoloistStyle,
+    stretch: SoloStretch,
+    taste: TasteProfile,
+    chorus_index: u32,
+    seed: u64,
+) -> SoloistChorus {
+    let library = motif_kernel_library();
+    let n_lib = library.len().max(1);
+    let base_idx = ((seed.wrapping_add(chorus_index as u64 * 17)) as usize) % n_lib;
+
+    let mut best_chorus: Option<SoloistChorus> = None;
+    let mut best_score = f64::NEG_INFINITY;
+
+    // Generate-and-Audition: audition 6 diverse (MotifKernel, BlueprintVariant) takes (< 1.5 ms total!)
+    for cand_i in 0..6_usize {
+        let kernel = &library[(base_idx + cand_i) % n_lib];
+        let cand_seed = seed.wrapping_add((cand_i as u64).wrapping_mul(104_729));
+        let mut cand = improvise_single_candidate(
+            progression,
+            start_pitch,
+            style,
+            stretch,
+            taste,
+            chorus_index,
+            cand_seed,
+            kernel,
+            cand_i,
+        );
+        let crit = critique_solo_taste(&cand, progression, taste, kernel.name);
+        let score = crit.overall_score;
+        cand.taste_critique = Some(crit);
+        if score > best_score {
+            best_score = score;
+            best_chorus = Some(cand);
+        }
+    }
+
+    best_chorus.unwrap_or_else(|| {
+        improvise_single_candidate(
+            progression,
+            start_pitch,
+            style,
+            stretch,
+            taste,
+            chorus_index,
+            seed,
+            &library[0],
+            0,
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn improvise_single_candidate(
+    progression: &Timeline<Chord>,
+    start_pitch: Pitch,
+    style: SoloistStyle,
+    stretch: SoloStretch,
+    taste: TasteProfile,
+    chorus_index: u32,
+    seed: u64,
+    kernel: &MotifKernel,
+    blueprint_variant: usize,
+) -> SoloistChorus {
     let (eff_stretch, chorus_arc_label) = stretch.resolve_for_chorus(chorus_index);
     let spans = progression.events();
     if spans.is_empty() {
         return SoloistChorus {
             style,
             effective_stretch: eff_stretch,
+            taste_profile: taste,
+            motif_name: kernel.name.into(),
             chorus_arc_label,
             notes: Vec::new(),
             phrase_windows: Vec::new(),
@@ -1341,6 +1514,7 @@ pub fn improvise_barry_solo_extended(
             extension_techniques: Vec::new(),
             downbeat_chord_tone_ratio: 1.0,
             barline_resolution_rate: 1.0,
+            taste_critique: None,
         };
     }
 
@@ -1360,8 +1534,9 @@ pub fn improvise_barry_solo_extended(
         .map(|&(s, _, m)| (s, midi_to_pitch(m)))
         .collect();
 
-    let motif = choose_opening_motif(style, &mut rng);
+    let motif_cell = choose_opening_cell(style, &mut rng);
     let mut cur_midi = throughline_at(&throughline, 0.0, 67, 78);
+    let mut a1_motif_anchor = cur_midi;
 
     let mut notes: Vec<SoloistNote> = Vec::new();
     let mut phrase_windows: Vec<PhraseWindow> = Vec::new();
@@ -1382,10 +1557,15 @@ pub fn improvise_barry_solo_extended(
     let period_bars: usize = if total_bars == 12 { 4 } else { 8 };
     let num_periods = (total_bars + period_bars - 1) / period_bars;
 
-    let breath_8: i64 = match style {
-        SoloistStyle::Lyrical => 6,   // 3 full beats of air so piano answers warmly!
-        SoloistStyle::BluesSoul => 5, // 2.5 beats Wynton pocket space!
-        SoloistStyle::Bebop => 4,     // 2 beats crisp breath between forward-motion arcs!
+    let style_breath_8: i64 = match style {
+        SoloistStyle::Lyrical => 6,
+        SoloistStyle::BluesSoul => 5,
+        SoloistStyle::Bebop => 4,
+    };
+    let base_breath_8: i64 = match taste {
+        TasteProfile::Minimalist => taste.base_breath_eighths(),
+        TasteProfile::Virtuoso => 3,
+        _ => ((style_breath_8 + taste.base_breath_eighths()) / 2).max(4),
     };
 
     for p_idx in 0..num_periods {
@@ -1399,48 +1579,59 @@ pub fn improvise_barry_solo_extended(
         let p_end_8 = (p_end_bar as i64) * 8;
         let has_next_period = p_idx + 1 < num_periods;
 
+        // Hal Crook macro solo pacing (restraint in A1 -> development in A2 -> Golden-Ratio Peak in Bridge -> release!)
+        let pacing = section_pacing_for(taste, p_idx, num_periods, blueprint_variant);
+        let breath_8 = base_breath_8 + pacing.extra_breath_8;
+
         let stretch_lift: i32 = match eff_stretch {
             SoloStretch::GoHard => 5, // Fearless altissimo reach up to F6!
             SoloStretch::Stretch => 3,
             SoloStretch::Develop => 1,
             _ => 0,
         };
-        let (period_role, reg_lo, reg_hi) = if num_periods == 3 {
+        let (period_role, reg_lo, base_reg_hi) = if num_periods == 3 {
             match p_idx {
-                0 => ("Blues I · Singing Riff & Throughline", 66, 78 + stretch_lift),
-                1 => ("Blues IV · Displaced Development", 69, 82 + stretch_lift),
-                _ => ("Blues Turnaround · Climax & Callback", 70, 84 + stretch_lift),
+                0 => ("Blues I · Motif Exposition & Restraint", 65, 78 + stretch_lift),
+                1 => ("Blues IV · Motivic Development", 68, 81 + stretch_lift),
+                _ => ("Blues Turnaround · Golden-Ratio Climax & Callback", 69, 85 + stretch_lift),
             }
         } else if num_periods == 2 {
             match p_idx {
-                0 => ("Section A · Opening Riff & Throughline", 66, 78 + stretch_lift),
-                _ => ("Section B · Extension & Thematic Home", 70, 84 + stretch_lift),
+                0 => ("Section A · Motif Statement & Space", 65, 78 + stretch_lift),
+                _ => ("Section B · Golden-Ratio Climax & Home", 69, 85 + stretch_lift),
             }
         } else {
             match p_idx {
-                0 => ("A1 · Singing Opening Motif & Throughline", 66, 78 + stretch_lift),
-                1 => ("A2 · Displaced Motif & Pivot Contrast", 68, 81 + stretch_lift),
-                2 => ("B Bridge · Upper-Register Concept Climax", 71, 85 + stretch_lift),
-                _ => ("Final A/C · Thematic Callback & Home Cadence", 68, 84 + stretch_lift),
+                0 => ("A1 · Motif Statement & Restrained Exposition", 65, 78 + stretch_lift),
+                1 => ("A2 · Motivic Development (Fix & Vary)", 67, 81 + stretch_lift),
+                2 => ("B Bridge · Golden-Ratio Peak & Spin-Out", 70, 85 + stretch_lift),
+                _ => ("Final A/C · Thematic Callback & Cool Release", 66, 82 + stretch_lift),
             }
         };
+        let reg_hi = (base_reg_hi + pacing.reg_hi_delta).clamp(reg_lo + 7, 90);
 
         // ---------------------------------------------------------------------
-        // SUB-PHRASE 1: OPENING CALL / MOTIF DEVELOPMENT / BRIDGE PEAK / THEMATIC CALLBACK!
+        // SUB-PHRASE 1: TRUE PITCH-CONTOUR MOTIF STATEMENT / TRANSFORMATION / CLIMAX SPIN-OUT!
         // ---------------------------------------------------------------------
-        let desired_pickup = if p_idx == 0 {
-            motif.pickup_eighths
-        } else if eff_stretch != SoloStretch::Inside && p_idx == 1 {
-            (motif.pickup_eighths + 3) % 7 + 1
-        } else {
-            motif.pickup_eighths
+        let spin_tail: Vec<i64> = match (eff_stretch, taste) {
+            (SoloStretch::GoHard, _) => vec![4, 4, 1, 1, 3],
+            (SoloStretch::Stretch, TasteProfile::Minimalist) => vec![2, 4, 1, 4],
+            (SoloStretch::Stretch, _) => vec![2, 4, 1, 1, 1, 3],
+            (_, TasteProfile::Minimalist) => vec![2, -2, 2, 4],
+            _ => vec![1, 1, 2, 1, 1, 3],
         };
+        let (m_contour, m_durs, m_pickup_shift) =
+            transform_motif_kernel(kernel, pacing.primary_transform, &spin_tail);
+        let desired_pickup = (kernel.pickup_eighths + m_pickup_shift).rem_euclid(7) + 1;
         let ph1_start = (p_start_8 + desired_pickup).max(cursor_q8 + breath_8);
         if ph1_start + 4 >= total_q8 {
             break;
         }
+        if p_idx == 0 {
+            a1_motif_anchor = throughline_at(&throughline, ph1_start as f64 * 0.5, reg_lo, reg_hi);
+        }
 
-        let (durs1, cell1, ext1, dev1, det1, trip1, trit1, enc1): (
+        let (base_durs1, cell1, ext1, dev1_raw, det1, trip1, trit1, enc1): (
             Vec<i64>,
             CellKind,
             ExtensionMode,
@@ -1450,193 +1641,185 @@ pub fn improvise_barry_solo_extended(
             bool,
             bool,
         ) = match (eff_stretch, p_idx) {
-            // GO HARD Period 0: Immediate angular Woody Shaw Outside Quartals!
             (SoloStretch::GoHard, 0) => (
                 vec![1, 1, 2, -1, 1, 1, 2, 1, 1, 3],
                 CellKind::QuartalAngular,
                 ExtensionMode::QuartalOutside,
                 "🔥 Woody Shaw Angular Quartals (+1st Outside)",
-                "Launches immediately into wide stacked-fourth outside pentatonic shapes before locking back onto the throughline!",
+                "Plants the motif through wide stacked-fourth outside pentatonic shapes before locking back onto the throughline!",
                 false,
                 true,
                 true,
             ),
-            // GO HARD Period 1: Blazing Coltrane Major-3rd Axis (`D0 -> D1 -> D2` portals!)
             (SoloStretch::GoHard, 1) => (
                 vec![1, 1, 1, 1, 2, -1, 1, 1, 1, 1, 1, 3],
                 CellKind::AugmentedSym,
                 ExtensionMode::ColtraneAxis,
                 "🔥 Coltrane Major-3rd Axis (D0→D1→D2)",
-                "Divides the octave into 3 major-third portals—jumping across all 3 Barry Diminished Parents over standard changes!",
+                "Refracts the opening motif through 3 major-third Coltrane portals across all 3 Barry Diminished Parents!",
                 false,
                 true,
                 true,
             ),
-            // GO HARD Period 2 (Bridge): Blazing 12-Note Coltrane Sheets of Sound!
             (SoloStretch::GoHard, 2) => (
                 vec![1, 1, 4, 4, 1, 1, 1, 3],
                 CellKind::AugmentedSym,
                 ExtensionMode::SheetsOfSound,
-                "🔥 Sheets of Sound · 12-Note Augmented 16th Cascade",
-                "Unleashes back-to-back Coltrane/Barry 16th-note cascades across symmetric augmented & Four Brothers geometry!",
+                "🔥 Sheets of Sound · Golden-Ratio 12-Note Cascade",
+                "Fires the motif's 3-note head and explodes into back-to-back Coltrane/Barry 16th-note cascades at the Golden-Ratio peak!",
                 false,
                 true,
                 true,
             ),
-            // GO HARD Period 3+ (Final A/C): Fearless Outside Sideslip Callback + Quartal Climax!
             (SoloStretch::GoHard, _) => (
                 vec![1, 1, 2, 4, -1, 1, 1, 1, 4],
                 CellKind::QuartalAngular,
                 ExtensionMode::SheetsOfSound,
-                "🔥 Extreme Climax · Outside Quartals → Sheets of Sound",
-                "Pushes angular fourths and 16th-note cascades right to the outer edge before snapping triumphantly home!",
+                "🔥 Extreme Callback · Outside Quartals → Home",
+                "Brings the motif back through angular fourths and 16th cascades before snapping triumphantly home!",
                 false,
                 true,
                 true,
             ),
-            // Period 0: Spacious, memorable Vocal Riff / 1-2-3-5 Hook over the Guide-Tone Throughline!
             (_, 0) => (
-                motif.dur_eighths.clone(),
-                motif.cell,
+                m_durs.clone(),
+                motif_cell,
                 ExtensionMode::CoreThroughline,
-                "🎵 Singing Opening Riff · Doo-DAT Articulation",
-                "Establishes a memorable vocal motif over the continuous 3rd–7th throughline with upbeat bebop accents & backwards barline enclosure.",
+                "🎵 Singing Motif Statement · Doo-DAT Articulation",
+                "Plants a memorable vocal motif contour with tasteful restraint over the continuous 3rd–7th throughline.",
                 false,
                 false,
                 true,
             ),
-            // Period 1 (A2 / Blues IV): Develop & Displace A1's Motif, contrasting with True Barry Pivot!
-            (SoloStretch::Inside, 1) => {
-                let mut d = motif.dur_eighths.clone();
-                d.extend([1, 1, 3]);
-                (
-                    d,
-                    CellKind::TruePivotArp,
-                    ExtensionMode::CoreThroughline,
-                    "↩ True Barry Octave-Drop Pivot · Motif Answer",
-                    "Answers Period 1 with an authentic Octave-Drop Pivot Arpeggio and backwards-targeted 4-note surround!",
-                    style == SoloistStyle::Bebop,
-                    false,
-                    true,
-                )
-            }
-            (SoloStretch::Develop, 1) => {
-                let mut d = motif.dur_eighths.clone();
-                d.extend([1, 1, 1, 3]);
-                (
-                    d,
-                    CellKind::Digital1235,
-                    ExtensionMode::MotifDisplaced,
-                    "🔁 Displaced Motif (+1.5b) · 1–2–3–5 Sequence",
-                    "Shifts the opening motif 1.5 beats across the barline and sequences Bert Ligon's 1–2–3–5 digital cell!",
-                    true,
-                    false,
-                    true,
-                )
-            }
+            (SoloStretch::Inside, 1) => (
+                m_durs.clone(),
+                CellKind::TruePivotArp,
+                ExtensionMode::CoreThroughline,
+                "↩ Barry Octave-Drop Pivot · Motif Development",
+                "Develops A1's exact melodic DNA contour over Period 2 with crisp Barry voice-leading and backwards enclosure!",
+                style == SoloistStyle::Bebop,
+                false,
+                true,
+            ),
+            (SoloStretch::Develop, 1) => (
+                m_durs.clone(),
+                CellKind::Digital1235,
+                ExtensionMode::MotifDisplaced,
+                "🔁 Developed Motif · 1–2–3–5 Linear Extension",
+                "Transforms Period 1's motif contour across the barline and weaves into Bert Ligon's 1–2–3–5 digital cell!",
+                true,
+                false,
+                true,
+            ),
             (SoloStretch::Stretch, 1) => (
                 vec![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3],
                 CellKind::TruePivotArp,
                 ExtensionMode::Hemiola3v4,
                 "📐 3-vs-4 Hemiola Across the Barline",
-                "Superimposes accented 3-eighth-note cells across 4/4 time with ghosted passing tones, snapping straight onto Beat 1!",
+                "Superimposes A1's motif contour in accented 3-eighth-note cells across 4/4 time, snapping straight onto Beat 1!",
                 false,
                 true,
                 true,
             ),
-            // Period 2 (Bridge / Turnaround): Diminished-on-Dominant / Cry Me a River / 4 Brothers / Double-Time!
             (SoloStretch::Inside, 2) => (
-                vec![1, 1, 2, 1, 1, 1, 1, 1, 3],
+                m_durs.clone(),
                 CellKind::DimOnDom,
                 ExtensionMode::CoreThroughline,
-                "💎 Diminished-on-Dominant (3–5–b7–b9) · Bridge Lift",
-                "Arpeggiates Barry's Parent Diminished 7th over dominant tension, resolving half-step into Beat 1's guide tone!",
+                "💎 Diminished-on-Dominant · Golden-Ratio Bridge Peak",
+                "Launches the motif head into Barry's Parent Diminished 7th at the solo's Golden-Ratio upper-register peak!",
                 true,
                 true,
                 true,
             ),
             (SoloStretch::Develop, 2) => (
-                vec![1, 1, 1, 1, 2, 1, 1, 1, 1, 3],
+                m_durs.clone(),
                 CellKind::CryMeARiver,
                 ExtensionMode::FourBrothersChain,
-                "🎨 Four Brothers + Cry-Me-a-River Altered Cell",
-                "Combines Barry's Four Brothers diminished chain with the classic Bird/Bud altered dominant cell into the bridge peak!",
+                "🎨 Four Brothers + Cry-Me-a-River Golden-Ratio Peak",
+                "Spins out from the motif head into Four Brothers diminished tension at the solo's structural climax!",
                 true,
                 true,
                 true,
             ),
             (SoloStretch::Stretch, 2) => (
-                vec![1, 1, 2, 4, 1, 1, 1, 1, 3],
+                m_durs.clone(),
                 CellKind::ChordsUpScalesDown,
                 ExtensionMode::DoubleTimeFlurry,
-                "⚡ Double-Time 16th Flurry · Chords Up, Scales Down",
-                "Launches a silky 16th-note double-time Barry cascade soaring over the bridge right into a backwards-targeted Beat 1!",
+                "⚡ Double-Time 16th Flurry · Golden-Ratio Climax",
+                "Fires the 3-note motif head and spins straight into a silky 16th-note double-time Barry cascade at the Bridge peak!",
                 false,
                 true,
                 true,
             ),
-            // Final A/C (Period 3+): THEMATIC CALLBACK of A1's Motif + Concept Climax!
             (SoloStretch::Stretch, _) => {
                 let use_slip = (lcg(&mut rng) % 2) == 0;
                 if use_slip {
-                    let mut d = motif.dur_eighths.clone();
-                    d.extend([1, 1, 3]);
                     (
-                        d,
-                        motif.cell,
+                        m_durs.clone(),
+                        motif_cell,
                         ExtensionMode::ChromaticSideslip,
-                        "🌀 Thematic Callback · Chromatic Sideslip (+1st → Home)",
-                        "Recalls Period 1's opening motif, slips it up a half-step outside the changes, and snaps back home onto the throughline!",
+                        "🌀 Thematic Callback · Chromatic Sideslip → Home",
+                        "Recalls Period 1's exact motif contour, slips it +1st outside, and resolves warmly home!",
                         false,
                         true,
                         true,
                     )
                 } else {
                     (
-                        vec![1, 1, 2, 1, 1, 2, 1, 1, 3],
+                        m_durs.clone(),
                         CellKind::UpperStructureTriads_or_pivot(),
                         ExtensionMode::UpperStructureTriads,
-                        "✨ Upper-Structure Triad Pairs (D0/D1/D2) → Callback",
-                        "Floats bright adjacent major triad pairs above the final A/C changes before locking home!",
+                        "✨ Upper-Structure Callback → Warm Release",
+                        "Floats bright triad-pair colors over the final thematic callback before relaxing home!",
                         false,
                         true,
                         true,
                     )
                 }
             }
-            (SoloStretch::Develop, _) => {
-                // Explicit thematic callback of Period 1's opening riff lifted into the climax!
-                let mut d = motif.dur_eighths.clone();
-                d.extend([1, 1, 3]);
-                (
-                    d,
-                    motif.cell,
-                    ExtensionMode::UpperStructureTriads,
-                    "🗣️ Opening Motif Callback · Upper-Structure Lift",
-                    "Brings back Period 1's signature riff lifted with upper-structure triads and a crisp 4-note enclosure!",
-                    true,
-                    true,
-                    true,
-                )
-            }
-            _ => {
-                // Inside Final A/C: Singable callback of Period 1's motif!
-                let mut d = motif.dur_eighths.clone();
-                d.extend([1, 1, 3]);
-                (
-                    d,
-                    motif.cell,
-                    ExtensionMode::CoreThroughline,
-                    "🗣️ Thematic Motif Callback → 5–4–3–2 Home",
-                    "Recalls Period 1's opening motif to unify the full 32-bar solo, closing on Barry's 5–4–3–2 cadence!",
-                    false,
-                    false,
-                    true,
-                )
-            }
+            (SoloStretch::Develop, _) => (
+                m_durs.clone(),
+                motif_cell,
+                ExtensionMode::UpperStructureTriads,
+                "🗣️ Thematic Callback · Upper-Structure Release",
+                "Brings back Period 1's exact melodic motif lifted with upper-structure triads and tasteful closure!",
+                true,
+                true,
+                true,
+            ),
+            _ => (
+                m_durs.clone(),
+                motif_cell,
+                ExtensionMode::CoreThroughline,
+                "🗣️ Thematic Motif Callback → Home Release",
+                "Recalls Period 1's opening motif contour to unify the full chorus, settling warmly into the middle register!",
+                false,
+                false,
+                true,
+            ),
         };
 
-        devices_used.push(dev1.into());
+        // Use the transformed motif rhythm (`m_durs`) whenever we're in a motif-driven phrase,
+        // while keeping `Hemiola3v4` & `GoHard` Period 0/1 rhythmic intensity intact!
+        let use_m_durs = !matches!(
+            (eff_stretch, p_idx),
+            (SoloStretch::Stretch, 1) | (SoloStretch::GoHard, 0) | (SoloStretch::GoHard, 1)
+        );
+        let mut durs1 = if use_m_durs { m_durs } else { base_durs1 };
+        // In Virtuoso mode on A2/Bridge, extend the phrase's forward-motion spin-out tail so
+        // Bird/Trane intensity genuinely contrasts with Storyteller & Miles Minimalist space!
+        if taste == TasteProfile::Virtuoso && p_idx >= 1 {
+            durs1.extend([1, 1, 1, 1, 2]);
+        }
+        let exact_recontext = pacing.primary_transform == MotifTransform::HarmonicRecontext;
+        let anchor_override = if exact_recontext {
+            Some(a1_motif_anchor)
+        } else {
+            None
+        };
+        let dev1 = format!("{} · {}", pacing.primary_transform.label(), dev1_raw);
+
+        devices_used.push(dev1.clone());
         record_ext(ext1);
         let ph1_cap = (p_end_8 + 2).min(total_q8);
         let end1 = realize_phrase(
@@ -1646,15 +1829,19 @@ pub fn improvise_barry_solo_extended(
             ph1_cap,
             &durs1,
             cell1,
+            Some(&m_contour),
+            anchor_override,
+            exact_recontext,
             &mut cur_midi,
             reg_lo,
             reg_hi,
+            pacing.vel_delta,
             style,
             ext1,
             trip1,
             trit1,
             enc1,
-            dev1,
+            &dev1,
             det1,
             period_role,
             &mut notes,
@@ -1670,13 +1857,12 @@ pub fn improvise_barry_solo_extended(
         });
 
         // ---------------------------------------------------------------------
-        // SUB-PHRASE 2 (ON 8-BAR PERIODS): BARS 4.5–7 CONSEQUENT / ii–V–I HEART!
-        // Ensures the soloist genuinely develops through the Bars 5–7 harmonic cadence
-        // (e.g. Am7b5 -> D7alt -> Gm6 on Autumn Leaves, C7 -> F7 on Rhythm Changes)
-        // with zero 4-bar dead-air holes!
+        // SUB-PHRASE 2 (ON 8-BAR PERIODS): BARS 5–7 CONSEQUENT — OR INTENTIONAL MILES/ROLLINS SPACE!
+        // When `pacing.leave_mid_space` is true, the soloist deliberately rests so the listener
+        // digests the motif and the piano & upright bass step forward into the open air!
         // ---------------------------------------------------------------------
         let mut last_end = end1;
-        if p_len_bars >= 6 {
+        if p_len_bars >= 6 && !pacing.leave_mid_space {
             let ph2_start = end1 + breath_8;
             let ph2_cap = (p_end_8 - 10).min(total_q8);
             if ph2_start + 8 <= ph2_cap {
@@ -1750,6 +1936,16 @@ pub fn improvise_barry_solo_extended(
                     ),
                 };
 
+                // In Architect / Storyteller Period 1 (A2), echo the 3-note head of the motif inside
+                // the consequent too for unmistakable Rollins / Henderson thematic cohesion!
+                let mid_motif: Option<Vec<i32>> = if matches!(taste, TasteProfile::Architect | TasteProfile::Storyteller)
+                    && p_idx == 1
+                {
+                    Some(kernel.contour_st.iter().copied().take(3).collect())
+                } else {
+                    None
+                };
+
                 devices_used.push(dev_mid.into());
                 record_ext(ext_mid);
                 let end_mid = realize_phrase(
@@ -1759,9 +1955,13 @@ pub fn improvise_barry_solo_extended(
                     ph2_cap,
                     &d_mid,
                     cell_mid,
+                    mid_motif.as_deref(),
+                    None,
+                    false,
                     &mut cur_midi,
                     reg_lo,
                     reg_hi,
+                    pacing.vel_delta,
                     style,
                     ext_mid,
                     trip_mid,
@@ -1786,22 +1986,22 @@ pub fn improvise_barry_solo_extended(
         }
 
         // ---------------------------------------------------------------------
-        // SUB-PHRASE 3 (OR SUB-PHRASE 2 ON 4-BAR BLUES):
-        // TRUE OVER-THE-BARLINE SECTION BRIDGE!
-        // Anchored directly in Bar 7.5–8 (or Bar 3.5–4 on Blues) so it LITERALLY
-        // SWEEPS OVER Bar 8 -> Bar 9 Beat 1, Bar 16 -> Bar 17 Beat 1, Bar 24 -> Bar 25 Beat 1!
+        // SUB-PHRASE 3: TRUE OVER-THE-BARLINE SECTION BRIDGE OR TASTEFUL FINAL DENOUEMENT!
         // ---------------------------------------------------------------------
         let bridge_launch_floor = if has_next_period {
-            p_end_8 - 9 // Guarantees bridge spans right across the 8-bar / 4-bar section seam!
+            if pacing.leave_mid_space && taste != TasteProfile::Minimalist {
+                p_end_8 - 11 // Keep non-Minimalist spaces tight & conversational (<= 8.5 beats!)
+            } else {
+                p_end_8 - 9
+            }
         } else {
-            p_end_8 - 14 // Final period closing cadence
+            p_end_8 - 14
         };
         let ph_br_start = (last_end + breath_8).max(bridge_launch_floor);
         let bridge_overshoot: i64 = if has_next_period { 4 } else { 0 };
         let ph_br_cap = (p_end_8 + bridge_overshoot).min(total_q8);
 
         if ph_br_start + 5 <= ph_br_cap && p_len_bars >= 4 {
-            // Exact length so the final note lands cleanly AT OR JUST AFTER `p_end_8` (Beat 1 of next section!)
             let (d_br, cell_br, ext_br, dev_br, det_br, trip_br): (
                 Vec<i64>,
                 CellKind,
@@ -1860,10 +2060,11 @@ pub fn improvise_barry_solo_extended(
                         true,
                     ),
                     _ => (
-                        match style {
-                            SoloistStyle::Lyrical => vec![1, 2, 1, 1, 1, 1, 3],
-                            SoloistStyle::BluesSoul => vec![1, 1, 2, 1, 1, 1, 3],
-                            SoloistStyle::Bebop => vec![1, 1, 1, 1, 2, 1, 1, 1, 3],
+                        match (style, taste) {
+                            (_, TasteProfile::Minimalist) => vec![1, 2, 2, 4],
+                            (SoloistStyle::Lyrical, _) => vec![1, 2, 1, 1, 1, 1, 3],
+                            (SoloistStyle::BluesSoul, _) => vec![1, 1, 2, 1, 1, 1, 3],
+                            (SoloistStyle::Bebop, _) => vec![1, 1, 1, 1, 2, 1, 1, 1, 3],
                         },
                         if style == SoloistStyle::BluesSoul {
                             CellKind::BluesBebop
@@ -1873,11 +2074,12 @@ pub fn improvise_barry_solo_extended(
                         ExtensionMode::HarmonicAnticipation,
                         "⏭ Forward-Motion Over-the-Barline Section Bridge",
                         "Anticipates the next 8-bar section's harmony in Bar 8 and sweeps over the barline onto Beat 1!",
-                        style == SoloistStyle::Bebop,
+                        style == SoloistStyle::Bebop && taste != TasteProfile::Minimalist,
                     ),
                 }
             } else if matches!(eff_stretch, SoloStretch::Stretch | SoloStretch::GoHard)
                 && style != SoloistStyle::Lyrical
+                && taste != TasteProfile::Minimalist
             {
                 (
                     vec![1, 1, 4, 4, 1, 4],
@@ -1901,7 +2103,11 @@ pub fn improvise_barry_solo_extended(
                 )
             } else {
                 (
-                    vec![1, 2, 1, 1, 1, 1, 4],
+                    if taste == TasteProfile::Minimalist {
+                        vec![1, 2, 5]
+                    } else {
+                        vec![1, 2, 1, 1, 1, 1, 4]
+                    },
                     if style == SoloistStyle::BluesSoul {
                         CellKind::BluesBebop
                     } else {
@@ -1914,6 +2120,13 @@ pub fn improvise_barry_solo_extended(
                 )
             };
 
+            // On final cadence, echo the opening motif's 3-note contour one last time for poetic closure!
+            let br_motif: Option<Vec<i32>> = if !has_next_period && taste != TasteProfile::Virtuoso {
+                Some(kernel.contour_st.iter().copied().take(3).collect())
+            } else {
+                None
+            };
+
             devices_used.push(dev_br.into());
             record_ext(ext_br);
             let end_br = realize_phrase(
@@ -1923,9 +2136,13 @@ pub fn improvise_barry_solo_extended(
                 ph_br_cap,
                 &d_br,
                 cell_br,
+                br_motif.as_deref(),
+                None,
+                false,
                 &mut cur_midi,
                 reg_lo,
                 reg_hi,
+                pacing.vel_delta,
                 style,
                 ext_br,
                 trip_br,
@@ -1988,6 +2205,8 @@ pub fn improvise_barry_solo_extended(
     SoloistChorus {
         style,
         effective_stretch: eff_stretch,
+        taste_profile: taste,
+        motif_name: kernel.name.into(),
         chorus_arc_label,
         notes,
         phrase_windows,
@@ -1998,6 +2217,7 @@ pub fn improvise_barry_solo_extended(
         extension_techniques,
         downbeat_chord_tone_ratio: downbeat_ratio,
         barline_resolution_rate: resolution_rate,
+        taste_critique: None,
     }
 }
 

@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230c0b10'/><text x='16' y='23' text-anchor='middle' font-size='19' fill='%23a78bfa'>♫</text></svg>" />
+  <title>barry · Theory of Theories — The Barry Harris Rosetta Stone</title>
+  <style>
+    :root {
+      --bg: #0c0b10;
+      --bg-soft: #14121d;
+      --panel: #191624;
+      --panel-hi: #221e31;
+      --border: #2e2942;
+      --text: #f3f1ee;
+      --muted: #a29bb8;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.16);
+      --sky: #60a5fa;
+      --sky-soft: rgba(96, 165, 250, 0.16);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.15);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(167, 139, 250, 0.14), transparent 45%),
+        radial-gradient(ellipse at 88% 4%, rgba(245, 158, 11, 0.13), transparent 46%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 138px;
+    }
+    a { color: inherit; }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 11px 22px;
+      background: rgba(12, 11, 16, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; letter-spacing: -0.02em; }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-link {
+      font-size: 0.81rem; font-weight: 600; text-decoration: none;
+      padding: 6px 11px; border-radius: 9px;
+      background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+      transition: all 0.15s;
+    }
+    .nav-link:hover { color: var(--text); border-color: var(--gold); }
+    .nav-link.active { background: var(--violet-soft); border-color: var(--violet); color: #ddd6fe; }
+
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 20px 18px 40px; }
+
+    .hero { margin-bottom: 16px; }
+    .hero h1 { margin: 0 0 6px; font-size: clamp(1.55rem, 3vw, 2.2rem); letter-spacing: -0.03em; }
+    .hero p { margin: 0; color: var(--muted); font-size: 0.94rem; max-width: 82ch; }
+
+    /* Global Key & Patch Toolbar */
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      padding: 12px 15px; border-radius: 14px;
+      background: var(--panel); border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .key-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .key-pill {
+      padding: 5px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 750;
+      background: var(--bg-soft); border: 1px solid var(--border); color: var(--muted);
+      cursor: pointer; transition: all 0.13s;
+    }
+    .key-pill:hover { border-color: var(--gold); color: var(--text); }
+    .key-pill.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+
+    button, select {
+      font: inherit; color: var(--text); background: var(--panel-hi);
+      border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px;
+      cursor: pointer; transition: all 0.14s;
+    }
+    button:hover, select:hover { border-color: var(--gold); }
+    .btn-play {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: #fbbf24; color: #0c0b10; font-weight: 800;
+    }
+    .btn-play:hover { filter: brightness(1.08); }
+
+    /* Sections */
+    .sec {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; margin-bottom: 18px;
+    }
+    .sec-hdr {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .sec-hdr h2 { margin: 0; font-size: 1.18rem; letter-spacing: -0.015em; }
+    .sec-sub { margin: 0 0 14px; color: var(--muted); font-size: 0.86rem; }
+    .pill-tag {
+      font-size: 0.72rem; font-weight: 750; padding: 3px 9px; border-radius: 999px;
+      background: var(--violet-soft); border: 1px solid rgba(167, 139, 250, 0.42); color: #ddd6fe;
+    }
+
+    /* Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 920px) { .grid-4, .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 620px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
+    .item-card {
+      text-align: left; background: var(--bg-soft); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 13px;
+      display: flex; flex-direction: column; gap: 5px;
+      cursor: pointer; transition: all 0.14s;
+    }
+    .item-card:hover { border-color: var(--gold); transform: translateY(-1px); background: #1a1728; }
+    .item-card.playing { border-color: var(--rose); background: rgba(251, 113, 133, 0.12); box-shadow: 0 0 16px rgba(251, 113, 133, 0.2); }
+    .ic-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ic-title { font-weight: 800; font-size: 0.9rem; color: var(--text); }
+    .ic-chord { font-size: 0.72rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); font-family: ui-monospace, monospace; }
+    .ic-barry { font-size: 0.78rem; font-weight: 700; color: #a7f3d0; }
+    .ic-desc { font-size: 0.74rem; color: var(--muted); line-height: 1.4; }
+    .ic-cta { font-size: 0.71rem; font-weight: 750; color: var(--sky); margin-top: auto; padding-top: 3px; }
+
+    /* Dual Genesis & Pretty Chords Pills */
+    .triad-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .triad-btn {
+      padding: 3px 8px; border-radius: 7px; font-size: 0.73rem; font-weight: 750;
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    }
+    .triad-btn.maj { border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .triad-btn.min { border-color: rgba(96, 165, 250, 0.45); color: #bfdbfe; }
+    .pretty-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    @media (max-width: 760px) { .pretty-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .pretty-step {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px;
+      font-size: 0.74rem; transition: all 0.14s;
+    }
+    .pretty-step.lit { border-color: var(--gold); background: var(--gold-soft); }
+    .pretty-step strong { display: block; color: var(--text); font-size: 0.79rem; margin-bottom: 2px; }
+    .pretty-step span { color: var(--muted); }
+
+    /* Sticky Live Audition Dock */
+    .dock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+      background: rgba(14, 12, 22, 0.95); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 10px 18px;
+    }
+    .dock-inner {
+      max-width: 1200px; margin: 0 auto;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .dock-meta { flex: 1 1 260px; min-width: 220px; }
+    .dock-title { font-weight: 800; font-size: 0.88rem; color: var(--text); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .dock-cap { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .dock-badge {
+      font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: var(--mint-soft); border: 1px solid rgba(52, 211, 153, 0.45); color: #a7f3d0;
+    }
+    .dock-prog { height: 4px; border-radius: 999px; background: var(--panel); margin-top: 6px; overflow: hidden; }
+    .dock-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--sky), var(--gold), var(--rose)); }
+    .dock-visual { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .staff-mini { background: #12101a; border: 1px solid #2b253d; border-radius: 8px; padding: 2px 4px; }
+    .piano-mini { width: 320px; max-width: 100%; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>barry</span>
+      <span class="pill-tag">🌌 Theory of Theories · Rosetta Stone</span>
+    </div>
+    <nav class="nav-links">
+      <a class="nav-link" href="./radio.html">📻 Endless Radio &amp; Sampler</a>
+      <a class="nav-link active" href="./rosetta.html">🌌 Theory of Theories</a>
+      <a class="nav-link" href="./story.html">✨ Guided Listening Tour</a>
+      <a class="nav-link" href="./index.html">Pro Studio (barry)</a>
+      <a class="nav-link" href="../../../amadeus/packages/amadeus-ts/demo/">Core Theory (amadeus)</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>The Barry Harris Rosetta Stone — One Unified Theory of Music</h1>
+      <p>
+        Academic theory splits music into 21+ disconnected modes, exotic classical altered chords, and synthetic octatonic scales.
+        Click any concept below to <strong>hear and verify</strong> how Barry Harris unifies <strong>every Berklee mode</strong>,
+        <strong>Beethoven / Chopin / Bach chromatic harmony</strong>, <strong>Coltrane's Three-Tonic Symmetry</strong>,
+        <strong>4 Essential Arpeggios</strong>, <strong>Pretty Chords</strong>, and <strong>Rhythm Before Notes</strong> from ONE chromatic source.
+      </p>
+    </section>
+
+    <section class="toolbar">
+      <strong style="font-size:0.8rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;">Root / Key:</strong>
+      <div class="key-pills" id="keyPills"></div>
+      <div style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+        <select id="patchSel">
+          <option value="piano" selected>🎹 Concert Grand Piano</option>
+          <option value="rhodes">✨ Warm Rhodes EP</option>
+        </select>
+        <button id="stopBtn" style="font-size:0.8rem;">■ Stop</button>
+      </div>
+    </section>
+
+    <!-- 1. 14 BERKLEE MODES -> BARRY ROSETTA STONE -->
+    <section class="sec">
+      <div class="sec-hdr">
+        <h2>1. All 14 Academic / Berklee Modes → Collapsed Into Barry's 4 Scales of Chords</h2>
+        <span class="pill-tag">Zero Mode Memorization</span>
+      </div>
+      <p class="sec-sub">
+        Click any mode to hear its lush Barry 6th-Diminished voicing followed by the scale sweep — notice how <em>Lydian</em> is just <strong>Maj6 on the 5th</strong>, <em>Mixolydian</em> is <strong>m6 on the 5th</strong>, <em>Locrian #2</em> is <strong>m6 on the b3rd</strong>, and <em>Altered</em> is <strong>m6 on the b2nd (Tritone's Minor)</strong>!
+      </p>
+      <div class="grid-3" id="modalGrid"></div>
+    </section>
+
+    <!-- 2. CLASSICAL HARMONY (BACH / BEETHOVEN / CHOPIN) -> BARRY -->
+    <section class="sec">
+      <div class="sec-hdr">
+        <h2>2. Classical Chromatic Harmony (Bach · Beethoven · Chopin) → Inside Barry's 3 Diminished Parents</h2>
+        <span class="pill-tag">12-Key Algebraic Theorem</span>
+      </div>
+      <p class="sec-sub">
+        French Augmented 6th (<code>Fr+6</code>) is literally Barry's <strong>Dom7b5</strong> (lower 2 opposite notes of a °7). German Augmented 6th (<code>Ger+6</code>) is literally <strong>bVI7</strong> (lower 1 note — the exact Jazz Tritone Sub!). Neapolitan <code>bII6</code> is a 1-note borrow from <strong>Minor 6th on the 4th</strong>. Click any cadence to hear it live!
+      </p>
+      <div class="grid-2" id="classicalGrid"></div>
+    </section>
+
+    <!-- 3. DUAL GENESIS (3x4 DIMINISHED <-> 4x3 AUGMENTED / COLTRANE) + DOUBLE-DIMINISHED -->
+    <section class="sec">
+      <div class="sec-hdr">
+        <h2>3. Dual Chromatic Genesis (<code>12 = 3×4 = 4×3</code>) &amp; Double-Diminished Octatonic Union</h2>
+        <span class="pill-tag">Barry + Coltrane + Messiaen Unified</span>
+      </div>
+      <p class="sec-sub">
+        <strong>Left:</strong> Lowering 1 note of any of the <strong>4 Augmented Parents (A0–A3)</strong> births <strong>3 Major Triads a Major 3rd apart</strong> (Coltrane's <em>Giant Steps</em> axis); raising 1 note births <strong>3 Minor Triads</strong> (Neo-Riemannian Hexatonic Poles). <strong>Right:</strong> Combining ANY 2 of Barry's 3 Diminished Parents (<code>D_a ∪ D_b</code>) produces all 3 <strong>Octatonic / Half-Whole Diminished Scales</strong>!
+      </p>
+      <div class="grid-2">
+        <div>
+          <div style="font-size:0.78rem; font-weight:800; color:var(--gold); margin-bottom:8px;">4 AUGMENTED PARENTS (4 × 3 = 12) — Click Any Child Triad to Hear!</div>
+          <div class="grid-2" id="augGrid"></div>
+        </div>
+        <div>
+          <div style="font-size:0.78rem; font-weight:800; color:var(--sky); margin-bottom:8px;">3 DOUBLE-DIMINISHED UNIONS (D_a ∪ D_b = Octatonic)</div>
+          <div style="display:flex; flex-direction:column; gap:10px;" id="doubleDimGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. BARRY'S 4 ESSENTIAL ARPEGGIOS ("CHORD UP, SCALE DOWN") -->
+    <section class="sec">
+      <div class="sec-hdr">
+        <h2>4. Barry's 4 Essential Arpeggios ("Chords of the Scale" · Chord Up, Scale Down)</h2>
+        <div style="display:flex; gap:6px;">
+          <button class="key-pill active" data-arp-fam="dominant">Dominant 7 (1, 3, 5, b7)</button>
+          <button class="key-pill" data-arp-fam="major">Major 7 (1, 3, 5, 7)</button>
+          <button class="key-pill" data-arp-fam="minor">Minor 7 (1, b3, 5, b7)</button>
+        </div>
+      </div>
+      <p class="sec-sub">
+        In Barry's melodic workshops, a "chord" is 4 notes skipping every other scale step. Over <code>G7</code>, building 4-note chords on degrees 1, 3, 5, and b7 unlocks <strong>G7</strong>, <strong>Bm7b5</strong> (9th), <strong>Dm7</strong> (11th), and <strong>Fmaj7</strong> (13th)! Click any card to hear it swung on Tenor Sax + Bass + Drums!
+      </p>
+      <div class="grid-4" id="arpGrid"></div>
+    </section>
+
+    <!-- 5. BARRY'S "PRETTY CHORDS" CHOPIN / BILL EVANS PEDAL WATERFALL -->
+    <section class="sec">
+      <div class="sec-hdr">
+        <h2>5. Barry's "Pretty Chords" Cross-Parent Pedal Waterfall (Chopin · Bill Evans · Tatum)</h2>
+        <button id="playPrettyBtn" class="btn-play">▶ Play Full 8-Chord Pedal Waterfall</button>
+      </div>
+      <p class="sec-sub">
+        Hold ONE stationary tonic bass pedal while gliding just 1–2 inner fingers at a time across <code>I6 → Maj6/5 → C°7 → ii7 → iv6 → bVI6 → V7b9 → I6</code>. Watch which single finger unlocks each harmonic world!
+      </p>
+      <div class="pretty-strip" id="prettyGrid"></div>
+    </section>
+
+    <!-- 6. "RHYTHM BEFORE NOTES" 4-WAY METER LAB -->
+    <section class="sec">
+      <div class="sec-hdr">
+        <h2>6. "Rhythm Before Notes" — 4-Way Metric Transformation Lab</h2>
+        <span class="pill-tag">Same 8 Notes · 4 Completely Different Feels</span>
+      </div>
+      <p class="sec-sub">
+        Barry's golden rule: <em>Rhythm comes before notes.</em> Click all 4 buttons below to hear the <strong>exact same 6th-Diminished scale line</strong> transformed over live walking bass &amp; swing ride by shifting downbeat vs. upbeat <code>&amp;</code>, <strong>3-against-8 triplets</strong>, and <strong>3-vs-4 hemiola</strong>!
+      </p>
+      <div class="grid-4" id="rhythmGrid">
+        <button class="item-card" data-rmode="downbeat">
+          <div class="ic-title">1. Downbeat 8ths</div>
+          <div class="ic-barry">Beats 1–2–3–4 Lock</div>
+          <div class="ic-desc">All 4 tonic 6th chord tones lock squarely onto the foot taps (Beats 1, 2, 3, 4).</div>
+          <div class="ic-cta">▶ Hear With Bass &amp; Ride</div>
+        </button>
+        <button class="item-card" data-rmode="upbeat">
+          <div class="ic-title">2. Upbeat "&amp;" Shift</div>
+          <div class="ic-barry">Starting on Beat 1&amp;</div>
+          <div class="ic-desc">Shifts the exact same phrase 1 eighth-note later — flipping every accent into infectious bebop syncopation!</div>
+          <div class="ic-cta">▶ Hear With Bass &amp; Ride</div>
+        </button>
+        <button class="item-card" data-rmode="triplet">
+          <div class="ic-title">3. 3-vs-8 Triplet Cycle</div>
+          <div class="ic-barry">Odd Over Even (Triplets)</div>
+          <div class="ic-desc">Plays the 8-note 6th-diminished scale in continuous 3-note triplets — creating swirling polyrhythmic rotation!</div>
+          <div class="ic-cta">▶ Hear With Bass &amp; Ride</div>
+        </button>
+        <button class="item-card" data-rmode="hemiola">
+          <div class="ic-title">4. 3-vs-4 Hemiola</div>
+          <div class="ic-barry">Accents Every 3rd 8th</div>
+          <div class="ic-desc">Punches every 3rd eighth-note (<code>1, 2&amp;, 4, 1&amp;, 3</code>) across 4/4 barlines like Sonny Rollins &amp; Elvin Jones!</div>
+          <div class="ic-cta">▶ Hear With Bass &amp; Ride</div>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Live Audition Dock -->
+  <div class="dock">
+    <div class="dock-inner">
+      <div class="dock-meta">
+        <div class="dock-title">
+          <span id="dockTitle">Click any Rosetta Stone card to hear Barry Harris unify music theory live!</span>
+          <span class="dock-badge" id="dockBadge">Ready</span>
+        </div>
+        <div class="dock-cap" id="dockCap">100% live Rust/WASM audio · Animated Grand Staff &amp; 4-Octave Piano synced to every chord and note.</div>
+        <div class="dock-prog"><div class="dock-prog-fill" id="dockProgFill"></div></div>
+      </div>
+      <div class="dock-visual">
+        <div class="staff-mini" id="dockStaff"></div>
+        <div class="piano-mini" id="dockPiano"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import init, {
+      renderClassicalRosetta,
+      renderEssentialArpeggio,
+      renderModalRosetta,
+      renderPrettyChords,
+      renderRhythmLab,
+      renderVoicingStyledPcm,
+      rosettaBundle,
+    } from "../pkg/barry_wasm.js";
+
+    await init();
+
+    const KEYS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    let activeKey = "C";
+    let activeArpFam = "dominant";
+    let bundle = null;
+
+    const keyPills = document.getElementById("keyPills");
+    const patchSel = document.getElementById("patchSel");
+    const stopBtn = document.getElementById("stopBtn");
+    const modalGrid = document.getElementById("modalGrid");
+    const classicalGrid = document.getElementById("classicalGrid");
+    const augGrid = document.getElementById("augGrid");
+    const doubleDimGrid = document.getElementById("doubleDimGrid");
+    const arpGrid = document.getElementById("arpGrid");
+    const prettyGrid = document.getElementById("prettyGrid");
+    const playPrettyBtn = document.getElementById("playPrettyBtn");
+    const dockTitle = document.getElementById("dockTitle");
+    const dockCap = document.getElementById("dockCap");
+    const dockBadge = document.getElementById("dockBadge");
+    const dockProgFill = document.getElementById("dockProgFill");
+    const dockStaff = document.getElementById("dockStaff");
+    const dockPiano = document.getElementById("dockPiano");
+
+    // Piano & Grand Staff Helpers
+    const PC_MAP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const DIAT_POS = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+    const PC_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    function pitchToMidi(name) {
+      const m = /^([A-G])([#b]*)(-?\d+)$/.exec(name || "");
+      if (!m) return -1;
+      let alt = 0;
+      for (const ch of m[2]) alt += ch === "#" ? 1 : -1;
+      return (Number(m[3]) + 1) * 12 + PC_MAP[m[1]] + alt;
+    }
+    function parseStaffNote(p) {
+      const m = /^([A-G])([#b]*)(-?\d+)$/.exec(p || "");
+      if (!m) return { step: 28, acc: "", midi: 60 };
+      return { step: Number(m[3]) * 7 + DIAT_POS[m[1]], acc: m[2], midi: pitchToMidi(p) };
+    }
+    const keyEls = new Map();
+    function buildDockPiano() {
+      const wW = 14, wH = 54, bW = 8.5, bH = 33;
+      const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
+      let wx = 0;
+      const whites = [], blacks = [];
+      for (let m = 36; m < 84; m++) {
+        if (!isBlack(m % 12)) {
+          whites.push(`<rect id="dk-${m}" data-black="0" x="${wx}" y="0" width="${wW - 0.8}" height="${wH}" rx="1.8" fill="#e5e1db" stroke="#0c0b10" stroke-width="0.8"/>`);
+          wx += wW;
+        } else {
+          blacks.push(`<rect id="dk-${m}" data-black="1" x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="1.5" fill="#181622" stroke="#0c0b10" stroke-width="0.8"/>`);
+        }
+      }
+      dockPiano.innerHTML = `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block">${whites.join("")}${blacks.join("")}</svg>`;
+      for (let m = 36; m < 84; m++) keyEls.set(m, document.getElementById(`dk-${m}`));
+    }
+    function paintDock(lh, rh, acc) {
+      const lSet = new Set((lh || []).map(pitchToMidi));
+      const rSet = new Set((rh || []).map(pitchToMidi));
+      const aSet = new Set((acc || []).map(pitchToMidi));
+      for (const [m, el] of keyEls.entries()) {
+        if (!el) continue;
+        const black = el.dataset.black === "1";
+        if (aSet.has(m)) el.setAttribute("fill", "#fb7185");
+        else if (lSet.has(m)) el.setAttribute("fill", "#60a5fa");
+        else if (rSet.has(m)) el.setAttribute("fill", "#f59e0b");
+        else el.setAttribute("fill", black ? "#181622" : "#e5e1db");
+      }
+      const W = 138, H = 56, tTop = 7, bTop = 34, gap = 3.8;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block">`;
+      for (let i = 0; i < 5; i++) {
+        svg += `<line x1="14" y1="${tTop + i * gap}" x2="${W - 4}" y2="${tTop + i * gap}" stroke="#393352" stroke-width="0.8"/>`;
+        svg += `<line x1="14" y1="${bTop + i * gap}" x2="${W - 4}" y2="${bTop + i * gap}" stroke="#393352" stroke-width="0.8"/>`;
+      }
+      const draw = (ps, col, forceBass, bx) => {
+        const parsed = (ps || []).map(parseStaffNote).sort((a, b) => a.midi - b.midi);
+        let prev = -999, sh = 0;
+        for (const n of parsed) {
+          if (n.midi < 0) continue;
+          const onB = forceBass || n.midi < 57;
+          const y = onB ? (bTop + 4 * gap) - (n.step - 18) * (gap / 2) : (tTop + 4 * gap) - (n.step - 30) * (gap / 2);
+          const cy = Math.max(4, Math.min(H - 4, y));
+          sh = Math.abs(n.step - prev) <= 1 ? (sh === 0 ? 6 : 0) : 0;
+          prev = n.step;
+          svg += `<ellipse cx="${bx + sh}" cy="${cy}" rx="3.1" ry="2.1" transform="rotate(-18 ${bx + sh} ${cy})" fill="${col}"/>`;
+        }
+      };
+      draw(lh, "#60a5fa", true, 46);
+      draw(rh, "#f59e0b", false, 84);
+      draw(acc, "#fb7185", false, 114);
+      svg += `</svg>`;
+      dockStaff.innerHTML = svg;
+    }
+    buildDockPiano();
+    paintDock([], [], []);
+
+    // Web Audio Player
+    let audioCtx = null, activeSrc = null, rafId = null, activeCard = null;
+    function stopAudio() {
+      if (activeSrc) { try { activeSrc.stop(); } catch {} activeSrc = null; }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (activeCard) { activeCard.classList.remove("playing"); activeCard = null; }
+      prettyGrid.querySelectorAll(".pretty-step").forEach(el => el.classList.remove("lit"));
+      dockProgFill.style.width = "0%";
+    }
+    stopBtn.onclick = stopAudio;
+    const usePiano = () => patchSel.value === "piano";
+
+    function playPayload(res, cardEl = null, isPretty = false) {
+      stopAudio();
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const pcm = res.pcm;
+      const cues = res.cues || [];
+      const dur = res.durationSec || (pcm.length / 2 / 44100);
+      const frames = Math.floor(pcm.length / 2);
+      const buf = audioCtx.createBuffer(2, frames, 44100);
+      const l = buf.getChannelData(0), r = buf.getChannelData(1);
+      for (let i = 0; i < frames; i++) { l[i] = pcm[i * 2]; r[i] = pcm[i * 2 + 1]; }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      const t0 = audioCtx.currentTime;
+      src.start(t0);
+      activeSrc = src;
+      activeCard = cardEl;
+      if (cardEl) cardEl.classList.add("playing");
+
+      let lastIdx = -1;
+      function tick() {
+        if (!activeSrc) return;
+        const el = audioCtx.currentTime - t0;
+        dockProgFill.style.width = `${Math.min(100, (el / Math.max(0.1, dur)) * 100).toFixed(1)}%`;
+        let idx = -1;
+        for (let i = 0; i < cues.length; i++) {
+          if (el >= cues[i].start_sec && el < cues[i].end_sec) { idx = i; break; }
+        }
+        if (idx === -1 && cues.length && el >= cues[cues.length - 1].start_sec) idx = cues.length - 1;
+        if (idx !== -1 && idx !== lastIdx) {
+          lastIdx = idx;
+          const c = cues[idx];
+          dockTitle.textContent = c.title;
+          dockCap.textContent = c.caption;
+          dockBadge.textContent = c.badge;
+          paintDock(c.lh_pitches, c.rh_pitches, c.accent_pitches);
+          if (isPretty) {
+            prettyGrid.querySelectorAll(".pretty-step").forEach((node, si) => {
+              node.classList.toggle("lit", si === idx);
+            });
+          }
+        }
+        if (el < dur + 0.12) rafId = requestAnimationFrame(tick);
+        else stopAudio();
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function playTriadSymbol(sym) {
+      const m = /^([A-G][b#]?)(m)?/.exec(sym);
+      if (!m) return;
+      const rootPc = (PC_MAP[m[1][0]] + (m[1][1] === "#" ? 1 : (m[1][1] === "b" ? -1 : 0)) + 12) % 12;
+      const isMin = !!m[2];
+      const ivs = isMin ? [0, 3, 7] : [0, 4, 7];
+      const pitches = ivs.map(iv => `${PC_NAMES[(rootPc + iv) % 12]}${4 + Math.floor((rootPc + iv) / 12)}`);
+      const pcm = renderVoicingStyledPcm(pitches, 96, usePiano());
+      playPayload({
+        pcm,
+        durationSec: pcm.length / 2 / 44100,
+        cues: [{ start_sec: 0, end_sec: 2.5, title: `Dual Genesis Child Triad: ${sym}`, caption: `Pitches: ${pitches.join(" – ")} (birthed by nudging 1 note of its Augmented Parent!)`, lh_pitches: [], rh_pitches: pitches, accent_pitches: [], badge: isMin ? "Raise +1" : "Lower -1" }],
+      });
+    }
+
+    function renderAll() {
+      bundle = rosettaBundle(activeKey);
+
+      // 1. 14 Modal Rosetta Cards
+      modalGrid.innerHTML = "";
+      for (const m of bundle.modal_catalog) {
+        const btn = document.createElement("button");
+        btn.className = "item-card";
+        btn.innerHTML = `
+          <div class="ic-top"><span class="ic-title">${m.textbook_mode}</span><span class="ic-chord">${m.example_chord}</span></div>
+          <div class="ic-barry">⇒ ${m.barry_scale_name}</div>
+          <div class="ic-desc">${m.insight}</div>
+          <div class="ic-cta">▶ Hear Voicing + Barry Scale</div>
+        `;
+        btn.onclick = () => playPayload(renderModalRosetta(activeKey, m.id, usePiano()), btn);
+        modalGrid.appendChild(btn);
+      }
+
+      // 2. 7 Classical Rosetta Cards
+      classicalGrid.innerHTML = "";
+      for (const c of bundle.classical_catalog) {
+        const btn = document.createElement("button");
+        btn.className = "item-card";
+        btn.innerHTML = `
+          <div class="ic-top"><span class="ic-title">${c.classical_name}</span><span class="ic-chord">${c.parent_dim}</span></div>
+          <div class="ic-barry">⇒ ${c.barry_derivation}</div>
+          <div class="ic-desc"><strong>${c.composer_reference}:</strong> ${c.insight}</div>
+          <div class="ic-cta">▶ Play Full Voice-Led Cadence (${c.step_labels.join(" → ")})</div>
+        `;
+        btn.onclick = () => playPayload(renderClassicalRosetta(activeKey, c.id, usePiano()), btn);
+        classicalGrid.appendChild(btn);
+      }
+
+      // 3a. 4 Augmented Parents (4 x 3 Dual Genesis)
+      augGrid.innerHTML = "";
+      for (const a of bundle.augmented_parents) {
+        const div = document.createElement("div");
+        div.className = "item-card";
+        div.style.cursor = "default";
+        div.innerHTML = `
+          <div class="ic-top"><span class="ic-title">${a.label}</span><span class="ic-chord">${a.whole_tone}</span></div>
+          <div class="ic-desc">Lower 1 note (−1) → Coltrane M3 Axis:</div>
+          <div class="triad-row">${a.majors.map(s => `<button class="triad-btn maj" data-triad="${s}">▶ ${s}</button>`).join("")}</div>
+          <div class="ic-desc" style="margin-top:4px;">Raise 1 note (+1) → Hexatonic Minors:</div>
+          <div class="triad-row">${a.minors.map(s => `<button class="triad-btn min" data-triad="${s}">▶ ${s}</button>`).join("")}</div>
+        `;
+        div.querySelectorAll("[data-triad]").forEach(tb => {
+          tb.onclick = e => { e.stopPropagation(); playTriadSymbol(tb.dataset.triad); };
+        });
+        augGrid.appendChild(div);
+      }
+
+      // 3b. 3 Double-Diminished Octatonic Unions
+      doubleDimGrid.innerHTML = "";
+      for (const dd of bundle.double_diminished) {
+        const div = document.createElement("div");
+        div.className = "item-card";
+        div.style.cursor = "default";
+        const notes = dd.pcs.map(pc => PC_NAMES[pc]).join(" – ");
+        const majBtns = dd.major_triad_roots.map(r => `<button class="triad-btn maj" data-triad="${r} Maj">▶ ${r} Maj</button>`).join("");
+        const minBtns = dd.minor_triad_roots.map(r => `<button class="triad-btn min" data-triad="${r}m">▶ ${r}m</button>`).join("");
+        div.innerHTML = `
+          <div class="ic-top"><span class="ic-title">${dd.primary_parent} ∪ ${dd.partner_parent}</span><span class="ic-chord">Excludes ${dd.excluded_parent}</span></div>
+          <div class="ic-barry">8-Note Octatonic: ${notes}</div>
+          <div class="triad-row">${majBtns} ${minBtns}</div>
+        `;
+        div.querySelectorAll("[data-triad]").forEach(tb => {
+          tb.onclick = e => { e.stopPropagation(); playTriadSymbol(tb.dataset.triad); };
+        });
+        doubleDimGrid.appendChild(div);
+      }
+
+      // 4. 4 Essential Arpeggios
+      renderArps();
+
+      // 5. Pretty Chords 8-Step Waterfall
+      prettyGrid.innerHTML = "";
+      for (const s of bundle.pretty_chords) {
+        const div = document.createElement("div");
+        div.className = "pretty-step";
+        div.innerHTML = `<strong>${s.label}</strong><span>${s.moved_voices_hint}</span>`;
+        prettyGrid.appendChild(div);
+      }
+    }
+
+    function renderArps() {
+      const list = activeArpFam === "major"
+        ? bundle.arpeggios_major
+        : (activeArpFam === "minor" ? bundle.arpeggios_minor : bundle.arpeggios_dominant);
+      arpGrid.innerHTML = "";
+      for (const a of list) {
+        const btn = document.createElement("button");
+        btn.className = "item-card";
+        btn.innerHTML = `
+          <div class="ic-top"><span class="ic-title">${a.degree_label}</span><span class="ic-chord">${a.chord_symbol}</span></div>
+          <div class="ic-barry">Up: ${a.up.join("–")}</div>
+          <div class="ic-desc">${a.role_insight}</div>
+          <div class="ic-cta">▶ Hear Swung Chord Up, Scale Down</div>
+        `;
+        btn.onclick = () => playPayload(renderEssentialArpeggio(activeKey, activeArpFam, a.degree, usePiano()), btn);
+        arpGrid.appendChild(btn);
+      }
+    }
+
+    // Build 12 Key Selector Pills
+    for (const k of KEYS) {
+      const b = document.createElement("button");
+      b.className = `key-pill ${k === activeKey ? "active" : ""}`;
+      b.textContent = k;
+      b.onclick = () => {
+        activeKey = k;
+        keyPills.querySelectorAll(".key-pill").forEach(el => el.classList.toggle("active", el.textContent === k));
+        renderAll();
+      };
+      keyPills.appendChild(b);
+    }
+
+    document.querySelectorAll("[data-arp-fam]").forEach(btn => {
+      btn.onclick = () => {
+        activeArpFam = btn.dataset.arpFam;
+        document.querySelectorAll("[data-arp-fam]").forEach(el => el.classList.toggle("active", el.dataset.arpFam === activeArpFam));
+        renderArps();
+      };
+    });
+
+    playPrettyBtn.onclick = () => playPayload(renderPrettyChords(activeKey, usePiano()), null, true);
+
+    document.querySelectorAll("[data-rmode]").forEach(btn => {
+      btn.onclick = () => playPayload(renderRhythmLab(activeKey, "major6", btn.dataset.rmode, 140, usePiano()), btn);
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

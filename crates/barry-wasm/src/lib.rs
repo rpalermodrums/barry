@@ -8,17 +8,21 @@ use amadeus_core::{
 };
 use amadeus_io::{encode_midi_bytes, MidiOptions, NoteEvent};
 use barry_core::{
-    all_5432_phrases, all_borrows, analyze_progression, arrange_solo_piano, barry_chromatic_scale,
-    bipolar_morph, build_trio_arrangement, builtin_solo_pieces, builtin_standards,
-    chromatic_scale_rule, collapse_ii_v_to_dominant, contrary_motion_cycle, contrary_split_cycle,
-    cross_parent_hops, descend_with_half_steps, descend_with_metric_start, dominant_eight_triads,
-    dominant_four_minors, explain_any_voicing, four_brothers, four_resolutions_to_tonic,
+    all_5432_phrases, all_borrows, analyze_progression, arrange_solo_piano,
+    augmented_three_majors, augmented_three_minors, barry_chromatic_scale, bipolar_morph,
+    build_trio_arrangement, builtin_solo_pieces, builtin_standards, chromatic_scale_rule,
+    classical_rosetta_catalog, collapse_ii_v_to_dominant, contrary_motion_cycle,
+    contrary_split_cycle, cross_parent_hops, descend_with_half_steps, descend_with_metric_start,
+    dominant_eight_triads, dominant_four_minors, double_diminished_scale,
+    essential_scale_arpeggios, explain_any_voicing, four_brothers, four_resolutions_to_tonic,
     generate_bebop_line, generate_jam_chorus, generate_phrased_bebop_line, guitar_drop_cycle,
     harmonize_line_locked_hands, insert_diminished_bridges, lookup_solo_piece, lookup_standard,
-    map_chord_to_scales, monk_voicing_corpus, move_under_melody, put_minor_in_front_of_dominants,
-    reharmonize_progression, sixth_dim_triads, sixth_dim_two_voice, BebopScaleFamily, BipolarMove,
-    ChromaticSkipStyle, CompingStyle, ContrarySplit, DiminishedParent, JamRequest, MetricStart,
-    MotionMode, SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle, SpreadKind,
+    map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
+    pretty_chord_waterfall, put_minor_in_front_of_dominants, reharmonize_progression,
+    rhythm_before_notes_demo, sixth_dim_triads, sixth_dim_two_voice, AugmentedParent,
+    BebopScaleFamily, BipolarMove, ChromaticSkipStyle, CompingStyle, ContrarySplit,
+    DiminishedParent, FrontlineMode, JamRequest, MetricStart, MotionMode, RhythmLabMode,
+    SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle, SpreadKind, TasteProfile,
     TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
@@ -2659,8 +2663,12 @@ thread_local! {
     static JAM_SWING_OVERRIDE: Cell<f64> = const { Cell::new(0.0) };
     /// `0` = AutoBuild across choruses, `1` = Inside, `2` = Develop, `3` = Stretch, `4` = GoHard
     static JAM_SOLO_STRETCH: Cell<u8> = const { Cell::new(0) };
-    /// `0` = Auto Quartet (Sax/Guitar/Vibes), `1` = TenorSax, `2` = JazzGuitar, `3` = Vibraphone, `4` = PianoTrio
+    /// `0` = Auto Quartet (Sax/Guitar/Vibes), `1` = TenorSax, `2` = JazzGuitar, `3` = Vibraphone, `4` = PianoTrio, `5` = MutedTrumpet
     static JAM_SOLO_INSTRUMENT: Cell<u8> = const { Cell::new(0) };
+    /// `0` = Storyteller (Rollins/Mobley), `1` = Minimalist (Miles), `2` = Architect (Motif Lab), `3` = Virtuoso (Bird/Trane)
+    static JAM_SOLO_TASTE: Cell<u8> = const { Cell::new(0) };
+    /// `0` = SingleSoloist, `1` = CounterpointDuet, `2` = TwoHornSoli, `3` = ThreeHornShout, `4` = DualSoloists
+    static JAM_FRONTLINE_MODE: Cell<u8> = const { Cell::new(0) };
 }
 
 /// Optional swing pocket override for Jam/Radio rendering:
@@ -2688,8 +2696,35 @@ pub fn set_jam_solo_stretch_js(mode: &str) {
     JAM_SOLO_STRETCH.with(|c| c.set(code));
 }
 
+/// Select soloist artistic taste / solo-construction profile:
+/// `"storyteller"` (Rollins/Mobley), `"minimalist"` (Miles/Space), `"architect"` (Motif Transform), or `"virtuoso"` (Narrative Fire).
+#[wasm_bindgen(js_name = "setJamSoloTaste")]
+pub fn set_jam_solo_taste_js(taste: &str) {
+    let code = match TasteProfile::from_str_loose(taste) {
+        TasteProfile::Storyteller => 0,
+        TasteProfile::Minimalist => 1,
+        TasteProfile::Architect => 2,
+        TasteProfile::Virtuoso => 3,
+    };
+    JAM_SOLO_TASTE.with(|c| c.set(code));
+}
+
+/// Select front-line multi-voice ensemble arrangement:
+/// `"single"`, `"duet"` (Counterpoint Duet), `"2horn"` (2-Horn Barry Soli), `"3horn"` (3-Horn Supersax Shout), or `"dual"` (Dual Soloists).
+#[wasm_bindgen(js_name = "setJamFrontline")]
+pub fn set_jam_frontline_js(mode: &str) {
+    let code = match FrontlineMode::from_str_loose(mode) {
+        FrontlineMode::SingleSoloist => 0,
+        FrontlineMode::CounterpointDuet => 1,
+        FrontlineMode::TwoHornSoli => 2,
+        FrontlineMode::ThreeHornShout => 3,
+        FrontlineMode::DualSoloists => 4,
+    };
+    JAM_FRONTLINE_MODE.with(|c| c.set(code));
+}
+
 /// Select front-line soloist instrument for Quartet vs Trio timbre separation:
-/// `"auto"` (Auto Quartet: Sax/Guitar/Vibes), `"sax"`, `"guitar"`, `"vibes"`, or `"piano"` (Piano Trio).
+/// `"auto"` (Auto Quartet: Sax/Trumpet/Guitar/Vibes), `"sax"`, `"trumpet"`, `"guitar"`, `"vibes"`, or `"piano"` (Piano Trio).
 #[wasm_bindgen(js_name = "setJamSoloInstrument")]
 pub fn set_jam_solo_instrument_js(name: &str) {
     let code = match name.trim().to_ascii_lowercase().as_str() {
@@ -2697,6 +2732,7 @@ pub fn set_jam_solo_instrument_js(name: &str) {
         "guitar" | "archtop" | "jazz-guitar" => 2,
         "vibes" | "vibraphone" | "milt" => 3,
         "piano" | "trio" | "keys" => 4,
+        "trumpet" | "muted-trumpet" | "miles" | "brass" | "flugel" => 5,
         _ => 0,
     };
     JAM_SOLO_INSTRUMENT.with(|c| c.set(code));
@@ -2717,6 +2753,25 @@ fn current_jam_solo_stretch() -> SoloStretch {
     }
 }
 
+fn current_jam_solo_taste() -> TasteProfile {
+    match JAM_SOLO_TASTE.with(|c| c.get()) {
+        1 => TasteProfile::Minimalist,
+        2 => TasteProfile::Architect,
+        3 => TasteProfile::Virtuoso,
+        _ => TasteProfile::Storyteller,
+    }
+}
+
+fn current_jam_frontline() -> FrontlineMode {
+    match JAM_FRONTLINE_MODE.with(|c| c.get()) {
+        1 => FrontlineMode::CounterpointDuet,
+        2 => FrontlineMode::TwoHornSoli,
+        3 => FrontlineMode::ThreeHornShout,
+        4 => FrontlineMode::DualSoloists,
+        _ => FrontlineMode::SingleSoloist,
+    }
+}
+
 fn resolve_solo_patch(style: CompingStyle, mode: SoloMode, chorus_index: u32) -> (Option<SynthPatch>, &'static str) {
     if matches!(mode, SoloMode::LockedHands | SoloMode::SamplerChop | SoloMode::CompOnly) {
         return (None, "🎹 Keyboard Ensemble");
@@ -2726,20 +2781,79 @@ fn resolve_solo_patch(style: CompingStyle, mode: SoloMode, chorus_index: u32) ->
         2 => (Some(SynthPatch::JazzGuitar), "🎸 Archtop Guitar Quartet"),
         3 => (Some(SynthPatch::Vibraphone), "✨ Vibraphone Quartet"),
         4 => (None, "🎹 Piano Trio"),
+        5 => (Some(SynthPatch::MutedTrumpet), "🎺 Muted Trumpet Quartet"),
         _ => match style {
             CompingStyle::BossaClave | CompingStyle::BoomBapChops => {
                 (Some(SynthPatch::JazzGuitar), "🎸 Archtop Guitar Quartet")
             }
             CompingStyle::OpenTenthRub | CompingStyle::RootlessFloat => {
-                (Some(SynthPatch::TenorSax), "🎷 Tenor Sax Quartet")
+                (Some(SynthPatch::MutedTrumpet), "🎺 Muted Trumpet Quartet")
             }
-            _ => match chorus_index % 3 {
+            _ => match chorus_index % 4 {
                 1 => (Some(SynthPatch::TenorSax), "🎷 Tenor Sax Quartet"),
-                2 => (Some(SynthPatch::JazzGuitar), "🎸 Archtop Guitar Quartet"),
+                2 => (Some(SynthPatch::MutedTrumpet), "🎺 Muted Trumpet Quartet"),
+                3 => (Some(SynthPatch::JazzGuitar), "🎸 Archtop Guitar Quartet"),
                 _ => (Some(SynthPatch::Vibraphone), "✨ Vibraphone Quartet"),
             },
         },
     }
+}
+
+/// Stereo multi-voice stage assignment for 2-horn & 3-horn frontline ensembles:
+/// pairs contrasting acoustic jazz timbres cleanly left & right so counterpoint & soli shine!
+fn resolve_frontline_stage(
+    lead_patch: Option<SynthPatch>,
+    frontline: FrontlineMode,
+) -> (Vec<(usize, SynthPatch)>, Vec<(usize, f32)>, String) {
+    if !frontline.is_multi_voice() {
+        return (Vec::new(), Vec::new(), String::new());
+    }
+    let v5 = lead_patch.unwrap_or(SynthPatch::TenorSax);
+    let (v6, v7, pair_name) = match v5 {
+        SynthPatch::TenorSax => (
+            SynthPatch::MutedTrumpet,
+            SynthPatch::JazzGuitar,
+            if frontline == FrontlineMode::ThreeHornShout {
+                "🎷 Tenor + 🎺 Trumpet + 🎸 Guitar"
+            } else {
+                "🎷 Tenor ↔ 🎺 Muted Trumpet"
+            },
+        ),
+        SynthPatch::MutedTrumpet => (
+            SynthPatch::TenorSax,
+            SynthPatch::Vibraphone,
+            if frontline == FrontlineMode::ThreeHornShout {
+                "🎺 Trumpet + 🎷 Tenor + ✨ Vibes"
+            } else {
+                "🎺 Muted Trumpet ↔ 🎷 Tenor Sax"
+            },
+        ),
+        SynthPatch::JazzGuitar => (
+            SynthPatch::Vibraphone,
+            SynthPatch::TenorSax,
+            if frontline == FrontlineMode::ThreeHornShout {
+                "🎸 Guitar + ✨ Vibes + 🎷 Tenor"
+            } else {
+                "🎸 Archtop Guitar ↔ ✨ Vibes"
+            },
+        ),
+        _ => (
+            SynthPatch::TenorSax,
+            SynthPatch::MutedTrumpet,
+            if frontline == FrontlineMode::ThreeHornShout {
+                "✨ Vibes + 🎷 Tenor + 🎺 Trumpet"
+            } else {
+                "✨ Vibes ↔ 🎷 Tenor Sax"
+            },
+        ),
+    };
+    let mut patches = vec![(5, v5), (6, v6)];
+    let mut pans = vec![(5, -0.24_f32), (6, 0.26_f32)];
+    if frontline == FrontlineMode::ThreeHornShout {
+        patches.push((7, v7));
+        pans.push((7, 0.04_f32));
+    }
+    (patches, pans, pair_name.into())
 }
 
 /// Interactive Guided-Tour Concert: hear the EXACT same standard stretched across 4 progressive levels:
@@ -2769,6 +2883,8 @@ pub fn story_concept_stretch_js(
         comp_style: CompingStyle::SwingSyncopated,
         solo_mode: SoloMode::BebopSolo,
         solo_stretch: stretch,
+        solo_taste: current_jam_solo_taste(),
+        frontline_mode: FrontlineMode::SingleSoloist,
         chorus_index: chorus_idx,
         seed: seed as u64,
         transpose_semitones: 0,
@@ -2842,6 +2958,7 @@ struct JamCueJs {
     lh_pitches: Vec<String>,
     rh_pitches: Vec<String>,
     solo_pitches: Vec<String>,
+    counter_pitches: Vec<String>,
     pad_index: Option<u8>,
 }
 
@@ -2873,11 +2990,14 @@ pub fn render_jam_chorus_js(
 ) -> Result<JsValue, JsValue> {
     let style = CompingStyle::from_str_loose(comp_style);
     let mode = SoloMode::from_str_loose(solo_mode);
+    let frontline = current_jam_frontline();
     let req = JamRequest {
         song_slug: song_slug.into(),
         comp_style: style,
         solo_mode: mode,
         solo_stretch: current_jam_solo_stretch(),
+        solo_taste: current_jam_solo_taste(),
+        frontline_mode: frontline,
         chorus_index: chorus_index.max(1),
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
@@ -2892,17 +3012,34 @@ pub fn render_jam_chorus_js(
     let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
     let spb = 60.0 / bpm;
     let patch = resolve_patch(patch_mode, style, mode);
-    let (solo_patch, solo_inst_label) = resolve_solo_patch(style, mode, chorus.chorus_index);
+    let (solo_patch, solo_inst_base) = resolve_solo_patch(style, mode, chorus.chorus_index);
+    let (voice_patches, voice_pans, pair_label) = resolve_frontline_stage(solo_patch, frontline);
+    let solo_inst_label = if !pair_label.is_empty() && solo_enabled && mode != SoloMode::CompOnly && mode != SoloMode::SamplerChop {
+        pair_label
+    } else {
+        solo_inst_base.to_string()
+    };
     let groove = resolve_groove(&chorus.groove_name);
 
+    // Multi-channel DAW-ready MIDI routing:
+    // ch 0 = Upright Bass, ch 1 = Piano/Rhodes Comp, ch 2 = Lead Horn (v5), ch 3 = Counter/Harmony Horn (v6), ch 4 = Horn 3 (v7)
     let evs: Vec<TimedEvent<NoteEvent>> = chorus
         .notes
         .iter()
         .map(|n| {
+            let midi_ch = match n.voice_index {
+                0 => 0,
+                1..=4 => 1,
+                5 => 2,
+                6 => 3,
+                _ => 4,
+            };
             TimedEvent::new(
                 n.onset,
                 n.duration,
-                NoteEvent::new(n.pitch, n.velocity).with_voice(n.voice_index),
+                NoteEvent::new(n.pitch, n.velocity)
+                    .with_voice(n.voice_index)
+                    .with_channel(midi_ch),
             )
         })
         .collect();
@@ -2916,6 +3053,8 @@ pub fn render_jam_chorus_js(
         sample_rate: 32_000,
         patch,
         solo_patch,
+        voice_patches,
+        voice_pans,
         tail_seconds: 0.72,
         swing_drums: drums_enabled,
         drum_groove: groove,
@@ -2960,6 +3099,7 @@ pub fn render_jam_chorus_js(
             lh_pitches: c.lh_pitches,
             rh_pitches: c.rh_pitches,
             solo_pitches: c.solo_pitches,
+            counter_pitches: c.counter_pitches,
             pad_index: c.pad_index,
         })
         .collect();
@@ -2993,7 +3133,15 @@ pub fn render_jam_chorus_js(
     set("keyLabel", JsValue::from_str(&chorus.key_label))?;
     set("compStyleLabel", JsValue::from_str(style.label()))?;
     set("soloModeLabel", JsValue::from_str(mode.label()))?;
-    set("soloInstrumentLabel", JsValue::from_str(solo_inst_label))?;
+    set("soloInstrumentLabel", JsValue::from_str(&solo_inst_label))?;
+    set("soloTasteLabel", JsValue::from_str(chorus.solo_taste.label()))?;
+    set("frontlineModeLabel", JsValue::from_str(chorus.frontline_mode.label()))?;
+    set("ensembleTag", JsValue::from_str(&chorus.ensemble_tag))?;
+    set("motifName", JsValue::from_str(&chorus.motif_name))?;
+    set(
+        "tasteCritique",
+        serde_wasm_bindgen::to_value(&chorus.taste_critique).map_err(to_js_err)?,
+    )?;
     set("grooveName", JsValue::from_str(&chorus.groove_name))?;
     set("bpm", JsValue::from_f64(bpm))?;
     set("swingRatio", JsValue::from_f64(chorus.swing_ratio))?;
@@ -3038,6 +3186,8 @@ pub fn render_sampler_pad_js(
         comp_style: style,
         solo_mode: SoloMode::SamplerChop,
         solo_stretch: SoloStretch::AutoBuild,
+        solo_taste: TasteProfile::Storyteller,
+        frontline_mode: FrontlineMode::SingleSoloist,
         chorus_index: 1,
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
@@ -3137,11 +3287,14 @@ pub fn preview_jam_chorus_js(
 ) -> Result<JsValue, JsValue> {
     let style = CompingStyle::from_str_loose(comp_style);
     let mode = SoloMode::from_str_loose(solo_mode);
+    let frontline = current_jam_frontline();
     let req = JamRequest {
         song_slug: song_slug.into(),
         comp_style: style,
         solo_mode: mode,
         solo_stretch: current_jam_solo_stretch(),
+        solo_taste: current_jam_solo_taste(),
+        frontline_mode: frontline,
         chorus_index: chorus_index.max(1),
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
@@ -3152,7 +3305,13 @@ pub fn preview_jam_chorus_js(
         solo_enabled: true,
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
-    let (_, solo_inst_label) = resolve_solo_patch(style, mode, chorus.chorus_index);
+    let (solo_patch, solo_inst_base) = resolve_solo_patch(style, mode, chorus.chorus_index);
+    let (_, _, pair_label) = resolve_frontline_stage(solo_patch, frontline);
+    let solo_inst_label = if !pair_label.is_empty() && mode != SoloMode::CompOnly && mode != SoloMode::SamplerChop {
+        pair_label
+    } else {
+        solo_inst_base.to_string()
+    };
     let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
     let pads: Vec<SamplerPadJs> = chorus
         .sampler_pads
@@ -3175,7 +3334,15 @@ pub fn preview_jam_chorus_js(
     set("keyLabel", JsValue::from_str(&chorus.key_label))?;
     set("compStyleLabel", JsValue::from_str(style.label()))?;
     set("soloModeLabel", JsValue::from_str(mode.label()))?;
-    set("soloInstrumentLabel", JsValue::from_str(solo_inst_label))?;
+    set("soloInstrumentLabel", JsValue::from_str(&solo_inst_label))?;
+    set("soloTasteLabel", JsValue::from_str(chorus.solo_taste.label()))?;
+    set("frontlineModeLabel", JsValue::from_str(chorus.frontline_mode.label()))?;
+    set("ensembleTag", JsValue::from_str(&chorus.ensemble_tag))?;
+    set("motifName", JsValue::from_str(&chorus.motif_name))?;
+    set(
+        "tasteCritique",
+        serde_wasm_bindgen::to_value(&chorus.taste_critique).map_err(to_js_err)?,
+    )?;
     set("grooveName", JsValue::from_str(&chorus.groove_name))?;
     set("bpm", JsValue::from_f64(bpm))?;
     set("swingRatio", JsValue::from_f64(chorus.swing_ratio))?;
@@ -3198,4 +3365,414 @@ pub fn preview_jam_chorus_js(
         serde_wasm_bindgen::to_value(&chorus.pad_sequence).map_err(to_js_err)?,
     )?;
     Ok(obj.into())
+}
+
+// ============================================================================
+// Barry Harris "Theory of Theories" Rosetta Stone WASM Endpoints
+// ============================================================================
+
+/// Complete Barry Harris Unified Theory Rosetta Stone bundle for any root/key:
+/// 14 Berklee Modes, 7 Classical Chromatic Chords, Dual Genesis (`A0..A3` + `D_a ∪ D_b`),
+/// 4 Essential Arpeggios (`Dominant`, `Major`, `Minor`), and 8-Step Pretty Chords Waterfall!
+#[wasm_bindgen(js_name = "rosettaBundle")]
+pub fn rosetta_bundle_js(tonic: &str) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+
+    #[derive(serde::Serialize)]
+    struct AugSummary {
+        id: String,
+        label: String,
+        whole_tone: String,
+        pcs: [u8; 3],
+        majors: Vec<String>,
+        minors: Vec<String>,
+    }
+
+    let augmented_parents: Vec<AugSummary> = AugmentedParent::ALL
+        .into_iter()
+        .map(|ap| AugSummary {
+            id: format!("{ap:?}"),
+            label: ap.label(),
+            whole_tone: format!("{:?}", ap.whole_tone_parent()),
+            pcs: ap.pcs(),
+            majors: augmented_three_majors(ap, 4)
+                .into_iter()
+                .map(|c| c.symbol)
+                .collect(),
+            minors: augmented_three_minors(ap, 4)
+                .into_iter()
+                .map(|c| c.symbol)
+                .collect(),
+        })
+        .collect();
+
+    let double_diminished = vec![
+        double_diminished_scale(DiminishedParent::D0, DiminishedParent::D1),
+        double_diminished_scale(DiminishedParent::D1, DiminishedParent::D2),
+        double_diminished_scale(DiminishedParent::D0, DiminishedParent::D2),
+    ];
+
+    #[derive(serde::Serialize)]
+    struct ModalRow {
+        id: String,
+        textbook_mode: String,
+        example_chord: String,
+        barry_formula: String,
+        barry_scale_name: String,
+        lh: Vec<String>,
+        rh: Vec<String>,
+        scale_pitches: Vec<String>,
+        insight: String,
+    }
+    let modal_catalog: Vec<ModalRow> = modal_rosetta_catalog(spc)
+        .into_iter()
+        .map(|m| ModalRow {
+            id: m.id,
+            textbook_mode: m.textbook_mode,
+            example_chord: m.example_chord,
+            barry_formula: m.barry_formula,
+            barry_scale_name: m.barry_scale_name,
+            lh: m.demo_lh.iter().map(|p| p.to_string()).collect(),
+            rh: m.demo_rh.iter().map(|p| p.to_string()).collect(),
+            scale_pitches: m.demo_scale_pitches.iter().map(|p| p.to_string()).collect(),
+            insight: m.insight,
+        })
+        .collect();
+
+    #[derive(serde::Serialize)]
+    struct ClassicalRow {
+        id: String,
+        classical_name: String,
+        composer_reference: String,
+        key_label: String,
+        barry_derivation: String,
+        parent_dim: String,
+        step_labels: Vec<String>,
+        insight: String,
+    }
+    let classical_catalog: Vec<ClassicalRow> = classical_rosetta_catalog(spc)
+        .into_iter()
+        .map(|c| ClassicalRow {
+            id: c.id,
+            classical_name: c.classical_name,
+            composer_reference: c.composer_reference,
+            key_label: c.key_label,
+            barry_derivation: c.barry_derivation,
+            parent_dim: c.parent_dim.to_string(),
+            step_labels: c.cadence_steps.iter().map(|(l, _, _)| l.clone()).collect(),
+            insight: c.insight,
+        })
+        .collect();
+
+    #[derive(serde::Serialize)]
+    struct ArpRow {
+        degree: u8,
+        degree_label: String,
+        chord_symbol: String,
+        role_insight: String,
+        up: Vec<String>,
+        down: Vec<String>,
+    }
+    let map_arps = |fam: &str| -> Vec<ArpRow> {
+        essential_scale_arpeggios(spc, fam)
+            .into_iter()
+            .map(|a| ArpRow {
+                degree: a.degree,
+                degree_label: a.degree_label,
+                chord_symbol: a.chord_symbol,
+                role_insight: a.role_insight,
+                up: a.chord_up_pitches.iter().map(|p| p.to_string()).collect(),
+                down: a.scale_down_pitches.iter().map(|p| p.to_string()).collect(),
+            })
+            .collect()
+    };
+
+    #[derive(serde::Serialize)]
+    struct PrettyRow {
+        step_index: usize,
+        label: String,
+        barry_move: String,
+        moved_voices_hint: String,
+        lh: Vec<String>,
+        rh: Vec<String>,
+    }
+    let pretty_chords: Vec<PrettyRow> = pretty_chord_waterfall(spc)
+        .into_iter()
+        .map(|s| PrettyRow {
+            step_index: s.step_index,
+            label: s.label,
+            barry_move: s.barry_move,
+            moved_voices_hint: s.moved_voices_hint,
+            lh: s.lh_pitches.iter().map(|p| p.to_string()).collect(),
+            rh: s.rh_pitches.iter().map(|p| p.to_string()).collect(),
+        })
+        .collect();
+
+    #[derive(serde::Serialize)]
+    struct Bundle {
+        tonic: String,
+        modal_catalog: Vec<ModalRow>,
+        classical_catalog: Vec<ClassicalRow>,
+        augmented_parents: Vec<AugSummary>,
+        double_diminished: Vec<barry_core::DoubleDiminishedScale>,
+        arpeggios_dominant: Vec<ArpRow>,
+        arpeggios_major: Vec<ArpRow>,
+        arpeggios_minor: Vec<ArpRow>,
+        pretty_chords: Vec<PrettyRow>,
+    }
+
+    serde_wasm_bindgen::to_value(&Bundle {
+        tonic: spc.to_string(),
+        modal_catalog,
+        classical_catalog,
+        augmented_parents,
+        double_diminished,
+        arpeggios_dominant: map_arps("dominant"),
+        arpeggios_major: map_arps("major"),
+        arpeggios_minor: map_arps("minor"),
+        pretty_chords,
+    })
+    .map_err(to_js_err)
+}
+
+/// Audition any of the 14 Berklee → Barry Harris Modal Rosetta entries (warm voicing + scale sweep!).
+#[wasm_bindgen(js_name = "renderModalRosetta")]
+pub fn render_modal_rosetta_js(tonic: &str, mode_id: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let entry = modal_rosetta_catalog(spc)
+        .into_iter()
+        .find(|m| m.id == mode_id)
+        .ok_or_else(|| JsValue::from_str("unknown modal rosetta id"))?;
+
+    let bpm = 104.0;
+    let spb = 60.0 / bpm;
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+
+    // 1. Warm Barry voicing cushion (Beats 0..3)
+    for (i, &p) in entry.demo_lh.iter().enumerate() {
+        evs.push(TimedEvent::new(Rational::ZERO, Rational::from_int(3), NoteEvent::new(p, 82).with_voice(i)));
+    }
+    for (i, &p) in entry.demo_rh.iter().enumerate() {
+        evs.push(TimedEvent::new(Rational::ZERO, Rational::from_int(3), NoteEvent::new(p, 90).with_voice(2 + i)));
+    }
+    cues.push(StoryCue {
+        start_sec: 0.0,
+        end_sec: 3.0 * spb,
+        title: format!("{} ({}) = {}", entry.textbook_mode, entry.example_chord, entry.barry_scale_name),
+        caption: format!("{} — {}", entry.barry_formula, entry.insight),
+        lh_pitches: entry.demo_lh.iter().map(|p| p.to_string()).collect(),
+        rh_pitches: entry.demo_rh.iter().map(|p| p.to_string()).collect(),
+        accent_pitches: Vec::new(),
+        badge: "Barry Voicing".into(),
+    });
+
+    // 2. Singing ascending scale sweep over soft LH root pad!
+    let r1_2 = Rational::new(1, 2).unwrap();
+    let total_scale_beats = (entry.demo_scale_pitches.len() as i64) * 1;
+    for (i, &p) in entry.demo_lh.iter().enumerate() {
+        evs.push(TimedEvent::new(
+            Rational::from_int(3),
+            Rational::from_int((total_scale_beats / 2).max(4)),
+            NoteEvent::new(p, 72).with_voice(i),
+        ));
+    }
+    for (idx, &p) in entry.demo_scale_pitches.iter().enumerate() {
+        let on = Rational::from_int(3) + Rational::from_int(idx as i64) * r1_2;
+        evs.push(TimedEvent::new(on, r1_2, NoteEvent::new(p, 98).with_voice(5)));
+        cues.push(StoryCue {
+            start_sec: on.to_f64() * spb,
+            end_sec: (on.to_f64() + 0.55) * spb,
+            title: format!("{} · Scale Note {}", entry.barry_scale_name, p),
+            caption: entry.insight.clone(),
+            lh_pitches: entry.demo_lh.iter().map(|x| x.to_string()).collect(),
+            rh_pitches: entry.demo_rh.iter().map(|x| x.to_string()).collect(),
+            accent_pitches: vec![p.to_string()],
+            badge: entry.textbook_mode.clone(),
+        });
+    }
+
+    build_story_response_ex(evs, cues, bpm, 0.56, 12.0, piano, false, false)
+}
+
+/// Audition any of the 7 Classical Chromatic Harmony → Barry Harris Cadences (`Fr+6`, `Ger+6`, `It+6`, `Neapolitan`, `ct°7`, `iv6`, `Bach`)!
+#[wasm_bindgen(js_name = "renderClassicalRosetta")]
+pub fn render_classical_rosetta_js(tonic: &str, entry_id: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let entry = classical_rosetta_catalog(spc)
+        .into_iter()
+        .find(|c| c.id == entry_id)
+        .ok_or_else(|| JsValue::from_str("unknown classical rosetta id"))?;
+
+    let bpm = 74.0;
+    let spb = 60.0 / bpm;
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut beat = 0_i64;
+
+    for (idx, (lbl, lh, rh)) in entry.cadence_steps.iter().enumerate() {
+        let dur_b = if idx + 1 == entry.cadence_steps.len() { 4 } else { 3 };
+        let on = Rational::from_int(beat);
+        let dur = Rational::from_int(dur_b);
+        for (i, &p) in lh.iter().enumerate() {
+            evs.push(TimedEvent::new(on, dur, NoteEvent::new(p, 84).with_voice(i)));
+        }
+        for (i, &p) in rh.iter().enumerate() {
+            evs.push(TimedEvent::new(on, dur, NoteEvent::new(p, 94).with_voice(2 + i)));
+        }
+        cues.push(StoryCue {
+            start_sec: beat as f64 * spb,
+            end_sec: (beat + dur_b) as f64 * spb,
+            title: format!("{} — {}", entry.classical_name, lbl),
+            caption: format!("{} ({}) | {}", entry.barry_derivation, entry.composer_reference, entry.insight),
+            lh_pitches: lh.iter().map(|p| p.to_string()).collect(),
+            rh_pitches: rh.iter().map(|p| p.to_string()).collect(),
+            accent_pitches: if idx == 1 { rh.iter().map(|p| p.to_string()).collect() } else { Vec::new() },
+            badge: entry.parent_dim.to_string(),
+        });
+        beat += dur_b;
+    }
+
+    build_story_response_ex(evs, cues, bpm, 0.50, 14.0, piano, false, false)
+}
+
+/// Audition Barry Harris's 8-step "Pretty Chords" Chopin/Bill Evans Cross-Parent Pedal Waterfall!
+#[wasm_bindgen(js_name = "renderPrettyChords")]
+pub fn render_pretty_chords_js(tonic: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let steps = pretty_chord_waterfall(spc);
+    let bpm = 72.0;
+    let spb = 60.0 / bpm;
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut beat = 0_i64;
+
+    for (idx, s) in steps.iter().enumerate() {
+        let dur_b = if idx + 1 == steps.len() { 4 } else { 3 };
+        let on = Rational::from_int(beat);
+        let dur = Rational::from_int(dur_b);
+        for (i, &p) in s.lh_pitches.iter().enumerate() {
+            evs.push(TimedEvent::new(on, dur, NoteEvent::new(p, 78).with_voice(i)));
+        }
+        for (i, &p) in s.rh_pitches.iter().enumerate() {
+            evs.push(TimedEvent::new(on, dur, NoteEvent::new(p, 92).with_voice(2 + i)));
+        }
+        cues.push(StoryCue {
+            start_sec: beat as f64 * spb,
+            end_sec: (beat + dur_b) as f64 * spb,
+            title: s.label.clone(),
+            caption: format!("{} — {}", s.barry_move, s.moved_voices_hint),
+            lh_pitches: s.lh_pitches.iter().map(|p| p.to_string()).collect(),
+            rh_pitches: s.rh_pitches.iter().map(|p| p.to_string()).collect(),
+            accent_pitches: Vec::new(),
+            badge: format!("Step {}/8", idx + 1),
+        });
+        beat += dur_b;
+    }
+
+    build_story_response_ex(evs, cues, bpm, 0.50, 16.0, piano, false, false)
+}
+
+/// Audition any of Barry Harris's 4 Essential Arpeggios (`Chord Up, Scale Down` on degree `1, 3, 5, 7`)!
+#[wasm_bindgen(js_name = "renderEssentialArpeggio")]
+pub fn render_essential_arpeggio_js(
+    tonic: &str,
+    family: &str,
+    degree: u8,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let arps = essential_scale_arpeggios(spc, family);
+    let arp = arps
+        .into_iter()
+        .find(|a| a.degree == degree)
+        .ok_or_else(|| JsValue::from_str("degree must be 1, 3, 5, or 7"))?;
+
+    let bpm = 128.0;
+    let spb = 60.0 / bpm;
+    let r1_2 = Rational::new(1, 2).unwrap();
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+
+    // Soft LH tonic root-5th shell sustaining underneath
+    let lh_root = spc.in_octave(3);
+    let lh_fifth = Pitch::from_midi((lh_root.midi().unwrap_or(48) + 7).min(96), amadeus_core::SpellingPreference::Flat)
+        .unwrap_or(lh_root);
+    evs.push(TimedEvent::new(Rational::ZERO, Rational::from_int(6), NoteEvent::new(lh_root, 72).with_voice(0)));
+    evs.push(TimedEvent::new(Rational::ZERO, Rational::from_int(6), NoteEvent::new(lh_fifth, 66).with_voice(1)));
+
+    let all_mel: Vec<(Pitch, &str)> = arp
+        .chord_up_pitches
+        .iter()
+        .map(|&p| (p, "Chord Up"))
+        .chain(arp.scale_down_pitches.iter().map(|&p| (p, "Scale Down")))
+        .collect();
+
+    for (i, (p, phase)) in all_mel.iter().enumerate() {
+        let on = Rational::from_int(i as i64) * r1_2;
+        let dur = if i + 1 == all_mel.len() { Rational::from_int(2) } else { r1_2 };
+        let vel = if i % 2 == 1 { 104 } else { 94 };
+        evs.push(TimedEvent::new(on, dur, NoteEvent::new(*p, vel).with_voice(5)));
+        cues.push(StoryCue {
+            start_sec: on.to_f64() * spb,
+            end_sec: (on + dur).to_f64() * spb,
+            title: format!("{} ({}) · {}", arp.degree_label, arp.chord_symbol, phase),
+            caption: arp.role_insight.clone(),
+            lh_pitches: vec![lh_root.to_string(), lh_fifth.to_string()],
+            rh_pitches: arp.chord_up_pitches.iter().map(|x| x.to_string()).collect(),
+            accent_pitches: vec![p.to_string()],
+            badge: (*phase).into(),
+        });
+    }
+
+    build_story_response_with_solo(evs, cues, bpm, 0.62, 8.0, piano, Some(SynthPatch::TenorSax), true, true)
+}
+
+/// Audition Barry's "Rhythm Before Notes" 4-Way Meter Lab WITH live swing drums & walking bass!
+#[wasm_bindgen(js_name = "renderRhythmLab")]
+pub fn render_rhythm_lab_js(
+    tonic: &str,
+    kind: &str,
+    mode: &str,
+    bpm: f64,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd_kind = parse_kind(kind)?;
+    let rmode = RhythmLabMode::from_str_loose(mode);
+    let tl = rhythm_before_notes_demo(spc, sd_kind, rmode);
+    let eff_bpm = bpm.clamp(70.0, 210.0);
+    let spb = 60.0 / eff_bpm;
+
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+
+    // 2-bar walking upright bass so the listener FEELS every metric shift against Beat 1–2–3–4!
+    let base_m = 36 + spc.chroma() as i32;
+    let walk = [base_m, base_m + 2, base_m + 4, base_m + 5, base_m + 7, base_m + 9, base_m + 7, base_m + 11];
+    for (bi, &m) in walk.iter().enumerate() {
+        let p = Pitch::from_midi(m as u8, amadeus_core::SpellingPreference::Flat).unwrap_or_else(|_| spc.in_octave(2));
+        evs.push(TimedEvent::new(
+            Rational::from_int(bi as i64),
+            Rational::new(95, 100).unwrap(),
+            NoteEvent::new(p, 92).with_voice(0),
+        ));
+    }
+
+    for ev in tl.events() {
+        let (p, vel) = ev.value;
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(p, vel).with_voice(5)));
+        cues.push(StoryCue {
+            start_sec: ev.onset.to_f64() * spb,
+            end_sec: ev.end().to_f64() * spb,
+            title: format!("{} · Note {}", rmode.label(), p),
+            caption: format!("Exact same {spc} {} notes — completely transformed by metric placement against walking bass & ride!", sd_kind.name()),
+            lh_pitches: vec![spc.in_octave(2).to_string()],
+            rh_pitches: Vec::new(),
+            accent_pitches: vec![p.to_string()],
+            badge: if vel >= 104 { "ACCENT!".into() } else { "Flow".into() },
+        });
+    }
+
+    build_story_response_with_solo(evs, cues, eff_bpm, 0.62, 6.0, piano, Some(SynthPatch::TenorSax), true, true)
 }

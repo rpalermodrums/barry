@@ -3,6 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="An interactive 11-chapter musical essay on Barry Harris's 6th-diminished jazz harmony &amp; improvisation — 100% live synthesized Rust/WASM audio in your browser, no theory required." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="How All of Jazz Piano &amp; Harmony Grow From One Simple 4-Note Secret" />
+  <meta property="og:description" content="Interactive 11-chapter guided listening tour with live Rust/WASM piano, trio audio, animated Grand Staff, ear quiz, and live MIDI keyboard decoder." />
+  <meta name="twitter:card" content="summary" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230c0b0e'/><text x='16' y='23' text-anchor='middle' font-size='19' fill='%23f59e0b'>♫</text></svg>" />
   <title>How All of Jazz Piano &amp; Harmony Grow From One Simple 4-Note Secret — Interactive Listening Guide</title>
   <style>
@@ -85,7 +90,14 @@
       text-decoration: none; font-size: 0.77rem; font-weight: 600; color: var(--muted);
       padding: 5px 10px; border-radius: 8px; border: 1px solid transparent; transition: all 0.14s;
     }
-    .toc a:hover { color: var(--gold); border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.09); }
+    .toc a:hover, .toc a.active { color: var(--gold); border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.09); }
+    .share-btn {
+      background: rgba(245,158,11,0.12); color: var(--gold); border: 1px solid rgba(245,158,11,0.42);
+      border-radius: 8px; padding: 6px 11px; font-size: 0.81rem; font-weight: 700; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .share-btn:hover { background: rgba(245,158,11,0.22); border-color: var(--gold); }
+    .share-btn.copied { background: rgba(52,211,153,0.18); color: var(--mint); border-color: var(--mint); }
 
     .chapter {
       background: var(--surface);
@@ -206,6 +218,52 @@
     .play-card.sky-card { border-color: rgba(96,165,250,0.45); }
     .play-card.sky-card .cta { color: var(--sky); }
 
+    /* Chapter 11 Progressive Stretch Lab Buttons */
+    .play-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+    @media (max-width: 600px) { .play-row { grid-template-columns: 1fr; } }
+    .play-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      font-weight: 750;
+      text-align: left;
+      line-height: 1.38;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .play-btn:hover {
+      border-color: var(--gold);
+      background: #242034;
+      transform: translateY(-1px);
+    }
+    .play-btn.playing {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(245,158,11,0.32);
+      background: linear-gradient(135deg, rgba(245,158,11,0.22), rgba(251,113,133,0.12));
+      color: #fef3c7;
+    }
+    .play-btn.go-hard {
+      border-color: rgba(249,115,22,0.68);
+      background: linear-gradient(135deg, rgba(239,68,68,0.18), rgba(245,158,11,0.16));
+      color: #fde68a;
+    }
+    .play-btn.go-hard:hover {
+      border-color: #fb923c;
+      background: linear-gradient(135deg, rgba(239,68,68,0.28), rgba(245,158,11,0.24));
+    }
+    .play-btn.go-hard.playing {
+      border-color: #f97316;
+      box-shadow: 0 0 0 2px rgba(249,115,22,0.42);
+    }
+
     details.nerd {
       margin-top: 15px; background: #100e17; border: 1px solid var(--border);
       border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; color: var(--muted);
@@ -268,10 +326,10 @@
         <option value="piano" selected>🎹 Concert Piano + Trio</option>
         <option value="rhodes">⚡ Rhodes EP + Trio</option>
       </select>
-      <a href="/barry/packages/barry-ts/demo/radio.html">📻 Endless Radio &amp; Sampler</a>
-      <a href="/barry/packages/barry-ts/demo/story.html" class="active">✨ Guided Listening Tour</a>
-      <a href="/barry/packages/barry-ts/demo/">Pro Studio (barry)</a>
-      <a href="/amadeus/packages/amadeus-ts/demo/">Core Theory (amadeus)</a>
+      <a href="./story.html" class="active">✨ Guided Tour</a>
+      <a href="./radio.html">📻 Endless Radio</a>
+      <a href="./index.html">🎛️ Pro Studio</a>
+      <button id="shareBtn" class="share-btn" title="Copy shareable link to this tour">🔗 Share</button>
     </nav>
   </header>
 
@@ -295,6 +353,7 @@
       <a href="#ch7">8. Concert Showcase</a>
       <a href="#ch8">9. Ear Quiz</a>
       <a href="#ch9">10. Play Live!</a>
+      <a href="#ch11">11. Beyond Rules</a>
     </div>
 
     <!-- =================================================================== -->
@@ -767,11 +826,11 @@
           </label>
           <button id="stretchSeedBtn" class="mini-btn">🎲 Fresh Solo Idea</button>
         </div>
-        <div class="play-row" style="flex-wrap:wrap;">
+        <div class="play-row">
           <button id="playStretch1" class="play-btn">▶ Level 1 · Core Throughline &amp; Over-the-Barline</button>
           <button id="playStretch2" class="play-btn">▶ Level 2 · Displaced Motifs, Anticipation &amp; 4 Brothers</button>
           <button id="playStretch3" class="play-btn">▶ Level 3 · Full Stretch (Double-Time, Hemiola &amp; Sideslip!)</button>
-          <button id="playStretch4" class="play-btn" style="border-color:rgba(249,115,22,0.75); background:linear-gradient(135deg, rgba(239,68,68,0.22), rgba(245,158,11,0.2)); color:#fde68a;">🔥 Level 4 · GO HARD (Coltrane Axis, Quartals, Sheets of Sound &amp; Polychords!)</button>
+          <button id="playStretch4" class="play-btn go-hard">🔥 Level 4 · GO HARD (Coltrane Axis, Quartals, Sheets of Sound &amp; Polychords!)</button>
         </div>
         <div id="stretchNote" style="margin-top:10px; font-size:0.85rem; color:#bfdbfe; background:rgba(96,165,250,0.09); border:1px solid rgba(96,165,250,0.3); border-radius:9px; padding:10px 12px;">
           Listen to Level 1 → Level 2 → Level 3 → <strong>🔥 Level 4 (GO HARD)</strong> back-to-back on the <strong>exact same chord changes</strong>. Watch Barry's guide-tone throughline &amp; diminished symmetry stretch all the way into Coltrane Major-3rd axes, Woody Shaw angular quartals, Sheets-of-Sound 16th cascades, and McCoy Tyner polychord comping!
@@ -1161,8 +1220,55 @@
     renderRibbon([], -1);
     renderFootStrip([], -1);
 
-    await init();
-    wasmStatus.textContent = "● Ready to Listen";
+    // Header Share button & TOC scroll-spy
+    const shareBtn = document.getElementById("shareBtn");
+    if (shareBtn) {
+      shareBtn.onclick = async () => {
+        const url = window.location.href;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: document.title, url });
+            return;
+          }
+        } catch {}
+        try {
+          await navigator.clipboard.writeText(url);
+          shareBtn.textContent = "✓ Link copied!";
+          shareBtn.classList.add("copied");
+          setTimeout(() => {
+            shareBtn.textContent = "🔗 Share";
+            shareBtn.classList.remove("copied");
+          }, 1800);
+        } catch {
+          window.prompt("Copy this Guided Tour link:", url);
+        }
+      };
+    }
+
+    const tocLinks = [...document.querySelectorAll(".toc a")];
+    const chapters = [...document.querySelectorAll("article.chapter[id]")];
+    if ("IntersectionObserver" in window && chapters.length) {
+      const obs = new IntersectionObserver(entries => {
+        const visible = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible.length) {
+          const id = "#" + visible[0].target.id;
+          tocLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === id));
+        }
+      }, { rootMargin: "-15% 0px -55% 0px", threshold: [0.1, 0.35] });
+      chapters.forEach(ch => obs.observe(ch));
+    }
+
+    try {
+      await init();
+      wasmStatus.textContent = "● Ready to Listen";
+    } catch (err) {
+      wasmStatus.textContent = "⚠ Serve over HTTP";
+      wasmStatus.style.background = "rgba(251,113,133,0.18)";
+      wasmStatus.style.color = "#fda4af";
+      stageTitle.textContent = "Audio engine needs an HTTP server (cannot load WebAssembly directly from file://).";
+      stageCaption.textContent = String(err);
+      throw err;
+    }
     stopBtn.onclick = stopPlayback;
     const usePiano = () => patchSel.value === "piano";
 
@@ -1368,8 +1474,8 @@
       const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
       const whites = [], blacks = [];
       let wx = 0;
-      const wW = 28, wH = 88, bW = 18, bH = 54;
-      for (let m = 48; m < 84; m++) {
+      const wW = 24, wH = 84, bW = 15, bH = 52;
+      for (let m = 41; m < 84; m++) {
         const pc = m % 12;
         const hit = userMidis.has(m);
         if (!isBlack(pc)) {
@@ -1426,6 +1532,7 @@
     // Laptop keyboard play-along (A W S E D F T G Y H U J K -> C4..C5)
     const KEY_TO_MIDI = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72 };
     window.addEventListener("keydown", e => {
+      if (e.key === "Escape") { stopPlayback(); return; }
       if (e.repeat || e.metaKey || e.ctrlKey || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
       const m = KEY_TO_MIDI[e.key.toLowerCase()];
       if (m !== undefined) {

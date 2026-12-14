@@ -127,27 +127,148 @@
     .btn-sec.sky-on { background: var(--sky-soft); border-color: var(--sky); color: var(--sky); }
     .btn-sec.rose-on { background: var(--rose-soft); border-color: var(--rose); color: var(--rose); }
 
-    /* Station preset pills — 5 across on desktop, crisp grid on mobile */
+    /* 8 One-Click Show & Tell Showcase Stations — crisp 4×2 grid on desktop */
     .stations {
-      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 9px; margin-bottom: 14px;
     }
     @media (max-width: 960px) {
-      .stations { grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); }
+      .stations { grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); }
     }
     .station-card {
-      text-align: left; padding: 12px 14px; border-radius: 13px;
+      text-align: left; padding: 11px 13px; border-radius: 13px;
       background: var(--panel); border: 1px solid var(--border);
       display: flex; flex-direction: column; gap: 4px;
+      position: relative;
     }
-    .station-card .st-title { font-weight: 750; font-size: 0.92rem; color: var(--text); }
-    .station-card .st-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
+    .station-card .st-title { font-weight: 780; font-size: 0.88rem; color: var(--text); }
+    .station-card .st-desc { font-size: 0.75rem; color: var(--muted); line-height: 1.38; }
+    .station-card .st-tags {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 4px;
+    }
+    .station-card .st-tag {
+      font-size: 0.64rem; font-weight: 750; letter-spacing: 0.03em;
+      padding: 2px 6px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: var(--muted);
+    }
+    .station-card.fire-card { border-color: rgba(249, 115, 22, 0.45); }
     .station-card.active {
-      background: linear-gradient(180deg, rgba(245, 158, 11, 0.14), rgba(25, 22, 36, 0.95));
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.16), rgba(25, 22, 36, 0.96));
       border-color: var(--gold);
-      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.28), 0 6px 20px rgba(245, 158, 11, 0.12);
     }
     .station-card.active .st-title { color: var(--gold); }
+    .station-card.active .st-tag { border-color: rgba(245, 158, 11, 0.42); color: #fde68a; background: rgba(245, 158, 11, 0.12); }
+
+    /* Live Stereo Jazz Bandstand Stage */
+    .bandstand-card {
+      background: radial-gradient(ellipse at 50% 0%, rgba(167, 139, 250, 0.12), rgba(14, 12, 22, 0.92) 72%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .bandstand-hdr {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 0.72rem; font-weight: 750; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+    .bandstand-grid {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px;
+    }
+    @media (max-width: 720px) { .bandstand-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .musician-node {
+      background: rgba(24, 21, 36, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 6px;
+      text-align: center;
+      transition: all 0.12s;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .musician-node.off { opacity: 0.28; filter: grayscale(0.7); }
+    .musician-node .m-ico { font-size: 1.05rem; line-height: 1.1; }
+    .musician-node .m-name { font-size: 0.67rem; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .musician-node .m-pan { font-size: 0.60rem; color: var(--muted); font-family: ui-monospace, monospace; }
+    .musician-node .m-note { font-size: 0.66rem; font-weight: 800; color: var(--gold); min-height: 1em; font-family: ui-monospace, monospace; }
+    .musician-node.lit-rose { border-color: var(--rose); background: rgba(251, 113, 133, 0.16); box-shadow: 0 0 14px rgba(251, 113, 133, 0.26); transform: translateY(-1px); }
+    .musician-node.lit-mint { border-color: var(--mint); background: rgba(52, 211, 153, 0.16); box-shadow: 0 0 14px rgba(52, 211, 153, 0.26); transform: translateY(-1px); }
+    .musician-node.lit-violet { border-color: var(--violet); background: rgba(167, 139, 250, 0.18); box-shadow: 0 0 14px rgba(167, 139, 250, 0.28); transform: translateY(-1px); }
+    .musician-node.lit-gold { border-color: var(--gold); background: rgba(245, 158, 11, 0.16); box-shadow: 0 0 14px rgba(245, 158, 11, 0.24); }
+    .musician-node.lit-sky { border-color: var(--sky); background: rgba(96, 165, 250, 0.15); box-shadow: 0 0 12px rgba(96, 165, 250, 0.22); }
+
+    /* 6-Pillar Taste Critic Scorecard + Golden-Ratio Solo Architecture Bar */
+    .taste-card {
+      background: rgba(18, 26, 28, 0.55);
+      border: 1px solid rgba(52, 211, 153, 0.30);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .taste-top {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;
+    }
+    .taste-score-pill {
+      font-size: 0.92rem; font-weight: 850; padding: 3px 10px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.28), rgba(96, 165, 250, 0.24));
+      border: 1px solid var(--mint); color: #a7f3d0;
+    }
+    .taste-meta-chip {
+      font-size: 0.72rem; font-weight: 700; color: #d1fae5;
+      padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(52, 211, 153, 0.22);
+    }
+    .taste-meters {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; margin-bottom: 9px;
+    }
+    @media (max-width: 640px) { .taste-meters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .t-meter { display: flex; flex-direction: column; gap: 2px; }
+    .t-meter-lbl { display: flex; justify-content: space-between; font-size: 0.67rem; color: var(--muted); font-weight: 700; }
+    .t-meter-lbl strong { color: var(--text); font-family: ui-monospace, monospace; }
+    .t-meter-track { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+    .t-meter-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--sky), var(--mint)); transition: width 0.25s ease; }
+    .arc-timeline {
+      position: relative;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 4px;
+    }
+    .arc-seg {
+      font-size: 0.63rem; font-weight: 750; text-align: center; padding: 3px 4px; border-radius: 5px;
+      color: var(--muted); background: rgba(255, 255, 255, 0.03);
+    }
+    .arc-seg.peak { background: rgba(245, 158, 11, 0.16); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .arc-star {
+      position: absolute; top: -7px; transform: translateX(-50%);
+      font-size: 0.72rem; color: var(--gold); text-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+      pointer-events: none; transition: left 0.25s ease;
+    }
+    .arc-playhead {
+      position: absolute; top: 0; bottom: 0; width: 2px; left: 0%;
+      background: var(--rose); box-shadow: 0 0 8px var(--rose);
+      pointer-events: none; transition: left 0.08s linear;
+    }
+
+    /* Show & Tell Live Liner Notes Grid */
+    .liner-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    }
+    @media (max-width: 680px) { .liner-grid { grid-template-columns: 1fr; } }
+    .liner-box {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 11px;
+      padding: 11px 12px; font-size: 0.78rem; line-height: 1.5; color: var(--muted);
+    }
+    .liner-box h3 {
+      margin: 0 0 4px; font-size: 0.82rem; font-weight: 800; color: var(--text);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .liner-box strong { color: #fde68a; }
+    .midi-ch-strip {
+      display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px;
+    }
+    .midi-chip {
+      font-size: 0.67rem; font-weight: 750; padding: 2px 7px; border-radius: 6px;
+      background: rgba(167, 139, 250, 0.12); border: 1px solid rgba(167, 139, 250, 0.35); color: #ddd6fe;
+      font-family: ui-monospace, monospace;
+    }
 
     /* Quick Soloist Vibe Pills + Live Device Telemetry */
     .solo-pills {
@@ -232,6 +353,29 @@
       border-color: #f97316;
       color: #fef08a;
       box-shadow: 0 0 16px rgba(249, 115, 22, 0.42);
+    }
+    .taste-pill {
+      padding: 6px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 999px;
+      background: var(--bg-soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .taste-pill:hover { color: var(--text); border-color: var(--mint); }
+    .taste-pill.active {
+      background: var(--mint-soft); border-color: var(--mint); color: #a7f3d0;
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.24);
+    }
+    .frontline-pill {
+      padding: 6px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 999px;
+      background: var(--bg-soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .frontline-pill:hover { color: var(--text); border-color: var(--violet); }
+    .frontline-pill.active {
+      background: var(--violet-soft); border-color: var(--violet); color: #ddd6fe;
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.28);
+    }
+    .taste-verdict {
+      font-size: 0.75rem; color: #a7f3d0; margin: 0 0 6px; font-weight: 650;
+      background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.28);
+      border-radius: 8px; padding: 5px 9px;
     }
     .beat-strip {
       display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
@@ -433,6 +577,7 @@
     </div>
     <nav class="nav-links">
       <a class="nav-link active" href="./radio.html">📻 Endless Radio &amp; Sampler</a>
+      <a class="nav-link" href="./rosetta.html">🌌 Theory of Theories</a>
       <a class="nav-link" href="./story.html">✨ Guided Listening Tour</a>
       <a class="nav-link" href="./index.html">Pro Studio (barry)</a>
       <a class="nav-link" href="../../../amadeus/packages/amadeus-ts/demo/">Core Theory (amadeus)</a>
@@ -442,11 +587,9 @@
   <main class="wrap">
     <section class="hero">
       <div>
-        <h1>Endless Jazz Comping, Soloing &amp; Sampler Radio</h1>
+        <h1>barry · Endless Jazz Ensemble, Taste Lab &amp; Sampler Radio</h1>
         <p>
-          Press play once and let Barry Harris's 6th-diminished engine run continuously across <strong>10 jazz forms</strong>,
-          <strong>6 comping styles</strong>, <strong>7 solo &amp; MPC chop modes</strong>, and <strong>all 12 keys</strong>—with
-          sample-accurate gapless chorus handoffs and instant MIDI capture.
+          100% live Rust/WASM jazz engine powered by Barry Harris's 6th-diminished theory: <strong>4 Soloist Taste Archetypes</strong> audited by a live <strong>6-take Taste Critic</strong>, <strong>5 Multi-Voice Frontline Ensembles</strong> (Counterpoint Duets, 2-Horn Barry Soli, 3-Horn Supersax Shout &amp; Dual Soloists), <strong>🔥 GO HARD</strong> Coltrane/McCoy post-bop mode, and <strong>multi-channel DAW-ready MIDI</strong>.
         </p>
       </div>
     </section>
@@ -456,34 +599,54 @@
       <button id="togglePlayBtn" class="btn-primary">▶ Start Endless Jam</button>
       <button id="skipNowBtn" class="btn-sec">⏭ Next Tune</button>
       <button id="flipSeedBtn" class="btn-sec">🎲 New Solo Idea</button>
-      <button id="saveMidiBtn" class="btn-sec">↓ MIDI</button>
+      <button id="saveMidiBtn" class="btn-sec" title="Exports 5-channel Standard MIDI: Ch1 Bass · Ch2 Comp · Ch3 Horn 1 · Ch4 Horn 2 · Ch5 Horn 3">↓ Multi-Ch MIDI</button>
       <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; color:var(--mint); font-weight:650; cursor:pointer; padding:4px 8px; border-radius:8px; background:var(--mint-soft); border:1px solid rgba(52,211,153,0.35);">
         <input type="checkbox" id="liveApplyChk" checked /> ⚡ Instant Apply
       </label>
       <span style="margin-left:auto; font-size:0.78rem; color:var(--muted)" id="clockInfo">Gapless background Rust/WASM audio</span>
     </section>
 
-    <!-- 5 One-Click Radio Stations -->
+    <!-- 8 One-Click Show & Tell Showcase Stations -->
     <section class="stations" id="stationGrid">
-      <button class="station-card active" data-station="rhodes-lounge">
-        <span class="st-title">☕ Late-Night Rhodes Lounge</span>
-        <span class="st-desc">Velvety Fender Rhodes, walking upright bass, silky brushes &amp; bossa grooves, singing melodies &amp; lyrical solos.</span>
+      <button class="station-card active" data-station="counterpoint-duet">
+        <span class="st-title">🗣️ Counterpoint Duet</span>
+        <span class="st-desc">Miles/Mulligan 2-voice jazz counterpoint: Tenor Sax &amp; Muted Trumpet weaving contrary guide-tones &amp; inverted echoes!</span>
+        <div class="st-tags"><span class="st-tag">2 Voices L/R</span><span class="st-tag">Storyteller</span><span class="st-tag">Develop</span></div>
       </button>
-      <button class="station-card" data-station="jazz-club">
-        <span class="st-title">🌙 All-Night Jazz Club</span>
-        <span class="st-desc">Cruises all 10 standards—evolving Swing / Rootless / Bossa comping &amp; Barry Bebop, Lyrical, Blues &amp; Trading 4s.</span>
+      <button class="station-card" data-station="two-horn-soli">
+        <span class="st-title">🎺 Blue Note 2-Horn Soli</span>
+        <span class="st-desc">Classic Jazz Messengers 2-horn frontline strictly locked inside Barry Harris's 6th-Diminished Tonic↔Dim7 harmony!</span>
+        <div class="st-tags"><span class="st-tag">2-Horn Soli</span><span class="st-tag">Architect</span><span class="st-tag">Swing</span></div>
+      </button>
+      <button class="station-card" data-station="supersax-shout">
+        <span class="st-title">🎷 3-Horn Supersax Shout</span>
+        <span class="st-desc">Thad Jones / Supersax 3-horn open-triad Barry 6th-diminished horn section soaring over walking bass &amp; comping!</span>
+        <div class="st-tags"><span class="st-tag">3 Horns L/C/R</span><span class="st-tag">Stretch</span><span class="st-tag">Bebop</span></div>
+      </button>
+      <button class="station-card fire-card" data-station="go-hard-postbop">
+        <span class="st-title">🔥 GO HARD Post-Bop Fire</span>
+        <span class="st-desc">Coltrane Major-3rd axes, Woody Shaw outside quartals, 12-note Sheets of Sound &amp; McCoy Tyner polychord comping!</span>
+        <div class="st-tags"><span class="st-tag">🔥 GO HARD</span><span class="st-tag">Virtuoso</span><span class="st-tag">Dual Horns</span></div>
+      </button>
+      <button class="station-card" data-station="miles-midnight">
+        <span class="st-title">🌬️ Miles Midnight Space</span>
+        <span class="st-desc">Minimalist ~50% breathing silence, singing held tones, harmonic recontextualization &amp; velvety Rhodes + Muted Trumpet.</span>
+        <div class="st-tags"><span class="st-tag">Minimalist</span><span class="st-tag">Muted Trumpet</span><span class="st-tag">Rhodes</span></div>
+      </button>
+      <button class="station-card" data-station="dual-chase">
+        <span class="st-title">🎙️ Dual-Soloist Horn Chase</span>
+        <span class="st-desc">Two contrasting soloists (Storyteller ↔ Architect) trading 4-bar solos left &amp; right before uniting in a 2-horn tag!</span>
+        <div class="st-tags"><span class="st-tag">Trade 4s</span><span class="st-tag">2 Tastes</span><span class="st-tag">2-Horn Tag</span></div>
       </button>
       <button class="station-card" data-station="crate-dig">
         <span class="st-title">🥁 Dusty Crate-Dig Sampler</span>
-        <span class="st-desc">Warm Rhodes + 8-Pad MPC Sample Chop &amp; Boom-Bap jazz flips—continuously slicing Barry 6th-dim phrases.</span>
+        <span class="st-desc">Warm Fender Rhodes + 8-Pad MPC Sample Chop &amp; Boom-Bap flips—continuously slicing Barry 6th-dim voicings.</span>
+        <div class="st-tags"><span class="st-tag">8-Pad MPC</span><span class="st-tag">Boom-Bap</span><span class="st-tag">Rhodes</span></div>
       </button>
       <button class="station-card" data-station="practice-band">
         <span class="st-title">🎹 Endless Comping Band</span>
-        <span class="st-desc">Solo muted! Pure live rhythm section (upright bass, groove drums, &amp; rotating Barry comping styles).</span>
-      </button>
-      <button class="station-card" data-station="bebop-burner">
-        <span class="st-title">🔥 Bebop &amp; Hard-Bop Burner</span>
-        <span class="st-desc">High-energy Swing &amp; Barry Bebop through Rhythm Changes, Blues, Cherokee, Giant Steps &amp; Locked-Hands!</span>
+        <span class="st-desc">Frontline muted! Pure interactive rhythm section (Ray Brown walking bass, drums &amp; rotating Barry comping styles).</span>
+        <div class="st-tags"><span class="st-tag">Comp Only</span><span class="st-tag">10 Standards</span><span class="st-tag">Practice</span></div>
       </button>
     </section>
 
@@ -507,6 +670,25 @@
       <button class="stretch-pill" data-stretch="stretch" title="Double-Time 16th flurries, 3-vs-4 Hemiola, Upper-Structure Triads & Chromatic Sideslipping!">🚀 Full Stretch (Double-Time &amp; Outside)</button>
       <button class="stretch-pill gohard" data-stretch="go-hard" title="Extreme Post-Bop: Coltrane Major-3rd Axis, Woody Shaw Angular Quartals, Sheets-of-Sound 16th Cascades & McCoy Tyner Polychord Comping!">🔥 GO HARD (Extreme!)</button>
       <button id="pushStretchBtn" class="btn-sec rose-on" style="margin-left:auto; padding:6px 12px; font-size:0.78rem;">🔥 Stretch Solo Further!</button>
+    </section>
+
+    <section class="solo-pills" id="tastePillBar" style="margin-top:-6px">
+      <span class="sp-lbl">Soloist Taste:</span>
+      <button class="taste-pill active" data-taste="storyteller" title="Sonny Rollins / Hank Mobley: memorable motif developed across all 4 sections, ~34% space & Golden-Ratio climax!">📖 Storyteller (Rollins)</button>
+      <button class="taste-pill" data-taste="minimalist" title="Miles Davis / Ahmad Jamal: wide 1–2 bar silences (~50% space), singing held tones & verbatim harmonic recontextualization!">🌬️ Minimalist (Miles Space)</button>
+      <button class="taste-pill" data-taste="architect" title="Joe Henderson / Barry Harris: rigorous motivic lab — Statement -> Sequence -> Displacement -> Melodic Inversion -> Spin-Out!">🏛️ Architect (Motif Lab)</button>
+      <button class="taste-pill" data-taste="virtuoso" title="Bird / Coltrane / Bud Powell: sweeping forward-motion lines (~22% space) disciplined by a real Golden-Ratio density ramp!">⚡ Virtuoso (Narrative Fire)</button>
+      <span style="margin-left:auto; font-size:0.73rem; color:var(--mint); font-weight:700;" id="tasteCriticMini">🎭 6-Take Taste Critic Active</span>
+    </section>
+
+    <section class="solo-pills" id="frontlinePillBar" style="margin-top:-6px">
+      <span class="sp-lbl">Multi-Voice Frontline:</span>
+      <button class="frontline-pill active" data-frontline="single" title="Classic single front-line soloist over bass, drums & piano comping">🎷 Single Soloist</button>
+      <button class="frontline-pill" data-frontline="duet" title="Mulligan/Baker & Miles/Trane 2-voice jazz counterpoint: contrary guide-tones under phrases + inverted motivic echoes inside breathing rests!">🗣️ Counterpoint Duet</button>
+      <button class="frontline-pill" data-frontline="2horn" title="Blue Note 2-horn Barry 6th-Diminished harmonized soli (Tonic↔Dim7 lock, zero harsh rubs!)">🎺 2-Horn Barry Soli</button>
+      <button class="frontline-pill" data-frontline="3horn" title="Supersax / Thad Jones 3-horn Barry 6th-Diminished open-triad shout section!">🎷 3-Horn Supersax Shout</button>
+      <button class="frontline-pill" data-frontline="dual" title="Two contrasting front-line soloists trading 4-bar solos with complementary TasteProfiles + 2-horn harmonized tag!">🎙️ Dual Soloists (Chase)</button>
+      <span style="margin-left:auto; font-size:0.73rem; color:var(--violet); font-weight:700;" id="ensembleMini">Stereo L/R + Multi-Ch MIDI</span>
     </section>
 
     <section class="grid-main">
@@ -537,7 +719,81 @@
             <span class="ext-pill" id="nowExtTag">🧵 Guide-Tone Throughline</span>
             <span class="convo-pill" id="nowBandConvo">🎷 Interactive Trio · Ready to Converse</span>
           </div>
-          <div style="font-size:0.76rem; color:var(--sky); margin:-4px 0 4px; font-weight:650;" id="nowChorusArc">Arc: Chorus 1 · Singing Riff, Throughline &amp; Over-the-Barline Phrasing</div>
+          <div style="font-size:0.76rem; color:var(--sky); margin:-4px 0 6px; font-weight:650;" id="nowChorusArc">Arc: Chorus 1 · Singing Riff, Throughline &amp; Over-the-Barline Phrasing</div>
+
+          <!-- 6-Pillar Live Taste Critic Scorecard + Golden-Ratio Solo Architecture Bar -->
+          <div class="taste-card" id="tasteScorecard">
+            <div class="taste-top">
+              <span class="taste-score-pill" id="tcScorePill">★ —/100</span>
+              <span class="taste-meta-chip" id="tcMotifChip">🧬 Motif DNA: —</span>
+              <span class="taste-meta-chip" id="tcPeakChip">★ Peak: —</span>
+              <span class="taste-meta-chip" id="tcSpaceChip">🌬️ Space: —</span>
+            </div>
+            <div class="taste-meters">
+              <div class="t-meter"><div class="t-meter-lbl"><span>Space Balance</span><strong id="tmSpaceV">—</strong></div><div class="t-meter-track"><div class="t-meter-fill" id="tmSpaceB" style="width:0%"></div></div></div>
+              <div class="t-meter"><div class="t-meter-lbl"><span>Golden-Ratio Climax</span><strong id="tmClimaxV">—</strong></div><div class="t-meter-track"><div class="t-meter-fill" id="tmClimaxB" style="width:0%"></div></div></div>
+              <div class="t-meter"><div class="t-meter-lbl"><span>Motivic Cohesion</span><strong id="tmMotifV">—</strong></div><div class="t-meter-track"><div class="t-meter-fill" id="tmMotifB" style="width:0%"></div></div></div>
+              <div class="t-meter"><div class="t-meter-lbl"><span>Rhythmic Variety</span><strong id="tmRhythmV">—</strong></div><div class="t-meter-track"><div class="t-meter-fill" id="tmRhythmB" style="width:0%"></div></div></div>
+              <div class="t-meter"><div class="t-meter-lbl"><span>Singability</span><strong id="tmSingV">—</strong></div><div class="t-meter-track"><div class="t-meter-fill" id="tmSingB" style="width:0%"></div></div></div>
+              <div class="t-meter"><div class="t-meter-lbl"><span>Tension → Release</span><strong id="tmTrV">—</strong></div><div class="t-meter-track"><div class="t-meter-fill" id="tmTrB" style="width:0%"></div></div></div>
+            </div>
+            <div class="arc-timeline" id="arcTimeline" title="Hal Crook 4-stage solo architecture — gold star marks the winning chorus's Golden-Ratio climax!">
+              <div class="arc-seg">A1 · Exposition</div>
+              <div class="arc-seg">A2 · Develop</div>
+              <div class="arc-seg peak">B · Golden Climax</div>
+              <div class="arc-seg">Final · Callback</div>
+              <div class="arc-star" id="arcStar" style="left:65%">★</div>
+              <div class="arc-playhead" id="arcPlayhead" style="left:0%"></div>
+            </div>
+            <div class="taste-verdict" id="nowTasteVerdict" style="margin:7px 0 0; padding:4px 8px; font-size:0.72rem;">🎭 Taste Critic: Auditions 6 diverse motif &amp; pacing blueprints per chorus — pick a Showcase or Soloist Taste above!</div>
+          </div>
+
+          <!-- Live Stereo Jazz Bandstand Stage -->
+          <div class="bandstand-card" id="bandstandViz">
+            <div class="bandstand-hdr">
+              <span>🏟️ Live Stereo Jazz Bandstand (Left ← Stage → Right)</span>
+              <span id="bandstandEnsembleLbl" style="color:var(--violet)">Stereo Stage Ready</span>
+            </div>
+            <div class="bandstand-grid">
+              <div class="musician-node" id="nodeDrums">
+                <span class="m-ico">🥁</span>
+                <span class="m-name">Drums</span>
+                <span class="m-pan">Rear · Swing</span>
+                <span class="m-note" id="mnDrums">Groove</span>
+              </div>
+              <div class="musician-node" id="nodeComp">
+                <span class="m-ico">🎹</span>
+                <span class="m-name" id="mNameComp">Comp Keys</span>
+                <span class="m-pan">L -16% · Ch2</span>
+                <span class="m-note" id="mnComp">—</span>
+              </div>
+              <div class="musician-node" id="nodeBass">
+                <span class="m-ico">🎻</span>
+                <span class="m-name">Upright Bass</span>
+                <span class="m-pan">C -6% · Ch1</span>
+                <span class="m-note" id="mnBass">—</span>
+              </div>
+              <div class="musician-node" id="nodeHorn1">
+                <span class="m-ico" id="mIcoHorn1">🎷</span>
+                <span class="m-name" id="mNameHorn1">Lead Horn</span>
+                <span class="m-pan" id="mPanHorn1">L -24% · Ch3</span>
+                <span class="m-note" id="mnHorn1">—</span>
+              </div>
+              <div class="musician-node off" id="nodeHorn3">
+                <span class="m-ico" id="mIcoHorn3">🎸</span>
+                <span class="m-name" id="mNameHorn3">Horn 3</span>
+                <span class="m-pan">C +4% · Ch5</span>
+                <span class="m-note" id="mnHorn3">Standby</span>
+              </div>
+              <div class="musician-node off" id="nodeHorn2">
+                <span class="m-ico" id="mIcoHorn2">🎺</span>
+                <span class="m-name" id="mNameHorn2">Counter / H2</span>
+                <span class="m-pan">R +26% · Ch4</span>
+                <span class="m-note" id="mnHorn2">Standby</span>
+              </div>
+            </div>
+          </div>
+
           <div style="font-size:0.74rem; color:#fde68a; margin:0 0 6px; font-family:ui-monospace, monospace;" id="nowThroughline">🧵 Forward-Motion Targets: Press Play to watch live voice-led 3rd/7th guide-tone targets!</div>
           <div class="now-detail" id="nowDetail">Press ▶ Start Endless Jam to hear Hal Galper Forward Motion, backwards-targeted enclosures, Doo-DAT bebop articulation, ghost notes &amp; interactive comping.</div>
 
@@ -559,19 +815,48 @@
               <div class="legend">
                 <span><i class="swatch" style="background:#60a5fa"></i>Bass / LH</span>
                 <span><i class="swatch" style="background:#f59e0b"></i>Comping Voicing</span>
-                <span><i class="swatch" style="background:#fb7185"></i>Solo / Active Chop</span>
+                <span><i class="swatch" style="background:#fb7185"></i>Lead Horn / Solo</span>
+                <span><i class="swatch" style="background:#34d399"></i>Counter / Harmony Horn</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Compact Tabbed Lower Drawer: 8-Pad Sampler | Session Tape -->
+        <!-- Compact 3-Tab Lower Drawer: Show & Tell Liner Notes | 8-Pad Sampler | Session Tape -->
         <div class="card">
           <div class="drawer-tabs">
-            <button class="drawer-tab active" id="tabSamplerBtn">🎛️ 8-Pad MPC Sampler (Keys 1–8)</button>
+            <button class="drawer-tab active" id="tabShowTellBtn">📖 Show &amp; Tell (What You're Hearing)</button>
+            <button class="drawer-tab" id="tabSamplerBtn">🎛️ 8-Pad MPC Sampler (Keys 1–8)</button>
             <button class="drawer-tab" id="tabTapeBtn">📼 Session Tape (<span id="tapeCount">0 choruses</span>)</button>
           </div>
-          <div id="panelSampler">
+          <div id="panelShowTell">
+            <div class="liner-grid">
+              <div class="liner-box">
+                <h3>🎭 Soloist Taste &amp; 6-Take Critic</h3>
+                <div id="linerTaste">Auditions 6 diverse motif &amp; pacing blueprints per chorus and selects the highest-scoring performance on space, Golden-Ratio climax, and verified pitch-contour motif recalls.</div>
+              </div>
+              <div class="liner-box">
+                <h3>🎺 Multi-Voice Frontline &amp; Stereo Stage</h3>
+                <div id="linerFrontline">Pairs contrasting acoustic instruments across the stereo stage and exports clean multi-channel MIDI ready for any DAW.</div>
+                <div class="midi-ch-strip">
+                  <span class="midi-chip">Ch1 Bass</span>
+                  <span class="midi-chip">Ch2 Comp</span>
+                  <span class="midi-chip">Ch3 Lead H1</span>
+                  <span class="midi-chip">Ch4 Counter H2</span>
+                  <span class="midi-chip">Ch5 Horn 3</span>
+                </div>
+              </div>
+              <div class="liner-box">
+                <h3>🚀 Harmonic Risk &amp; Comping Fire</h3>
+                <div id="linerStretch">Scales smoothly from classic Barry 6th-diminished Drop-2 comping up to 🔥 GO HARD Coltrane Major-3rd axes, Woody Shaw outside quartals, Sheets of Sound &amp; McCoy Tyner polychords!</div>
+              </div>
+              <div class="liner-box">
+                <h3>🎹 Live Barry 6th-Diminished Spotlight</h3>
+                <div id="linerTheory">Press Play or click any chord tile above to inspect how Barry's 8-note 6th-Diminished scale connects guide tones, passing diminished chords, and interactive piano answers!</div>
+              </div>
+            </div>
+          </div>
+          <div id="panelSampler" style="display:none;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
               <span style="font-size:0.78rem; color:var(--muted)">8 evenly-spaced anchor chops across the full song form — tap any pad or press keys 1–8!</span>
               <span class="badge rose" id="samplerStatus">Tap any pad to trigger chop</span>
@@ -657,10 +942,11 @@
         <div class="ctrl-group">
           <div class="ctrl-label"><span>Front-Line Soloist (Quartet vs. Trio)</span></div>
           <select id="soloInstSel">
-            <option value="auto" selected>Auto Quartet (Sax · Archtop Guitar · Vibes)</option>
-            <option value="sax">🎷 Warm Tenor Saxophone Quartet</option>
-            <option value="guitar">🎸 Hollow-Body Archtop Guitar Quartet</option>
-            <option value="vibes">✨ Felt-Mallet Vibraphone Quartet</option>
+            <option value="auto" selected>Auto Quartet (Sax · Muted Trumpet · Guitar · Vibes)</option>
+            <option value="sax">🎷 Warm Tenor Saxophone</option>
+            <option value="trumpet">🎺 Miles Muted Trumpet / Flugel</option>
+            <option value="guitar">🎸 Hollow-Body Archtop Guitar</option>
+            <option value="vibes">✨ Felt-Mallet Vibraphone</option>
             <option value="piano">🎹 Classic Piano Trio (Piano Solo + Comp)</option>
           </select>
         </div>
@@ -698,8 +984,10 @@
       jamCatalog,
       previewJamChorus,
       renderSamplerPad,
+      setJamFrontline,
       setJamSoloInstrument,
       setJamSoloStretch,
+      setJamSoloTaste,
       setJamSwingOverride,
     } from "../pkg/barry_wasm.js";
 
@@ -745,6 +1033,9 @@
     const nowPeriodArc = document.getElementById("nowPeriodArc");
     const nowExtTag = document.getElementById("nowExtTag");
     const nowChorusArc = document.getElementById("nowChorusArc");
+    const nowTasteVerdict = document.getElementById("nowTasteVerdict");
+    const tasteCriticMini = document.getElementById("tasteCriticMini");
+    const ensembleMini = document.getElementById("ensembleMini");
     const nowThroughline = document.getElementById("nowThroughline");
     const nowBandConvo = document.getElementById("nowBandConvo");
     const nowDetail = document.getElementById("nowDetail");
@@ -752,18 +1043,73 @@
     const nowScale = document.getElementById("nowScale");
     const liveApplyChk = document.getElementById("liveApplyChk");
     const beatDots = [...document.querySelectorAll("#beatStrip .beat-dot")];
+    const tabShowTellBtn = document.getElementById("tabShowTellBtn");
     const tabSamplerBtn = document.getElementById("tabSamplerBtn");
     const tabTapeBtn = document.getElementById("tabTapeBtn");
+    const panelShowTell = document.getElementById("panelShowTell");
     const panelSampler = document.getElementById("panelSampler");
     const panelTape = document.getElementById("panelTape");
 
+    // 6-Pillar Taste Scorecard & Golden-Ratio Timeline DOM
+    const tcScorePill = document.getElementById("tcScorePill");
+    const tcMotifChip = document.getElementById("tcMotifChip");
+    const tcPeakChip = document.getElementById("tcPeakChip");
+    const tcSpaceChip = document.getElementById("tcSpaceChip");
+    const tmSpaceV = document.getElementById("tmSpaceV");
+    const tmSpaceB = document.getElementById("tmSpaceB");
+    const tmClimaxV = document.getElementById("tmClimaxV");
+    const tmClimaxB = document.getElementById("tmClimaxB");
+    const tmMotifV = document.getElementById("tmMotifV");
+    const tmMotifB = document.getElementById("tmMotifB");
+    const tmRhythmV = document.getElementById("tmRhythmV");
+    const tmRhythmB = document.getElementById("tmRhythmB");
+    const tmSingV = document.getElementById("tmSingV");
+    const tmSingB = document.getElementById("tmSingB");
+    const tmTrV = document.getElementById("tmTrV");
+    const tmTrB = document.getElementById("tmTrB");
+    const arcStar = document.getElementById("arcStar");
+    const arcPlayhead = document.getElementById("arcPlayhead");
+
+    // Live Stereo Jazz Bandstand DOM
+    const bandstandEnsembleLbl = document.getElementById("bandstandEnsembleLbl");
+    const nodeDrums = document.getElementById("nodeDrums");
+    const nodeComp = document.getElementById("nodeComp");
+    const nodeBass = document.getElementById("nodeBass");
+    const nodeHorn1 = document.getElementById("nodeHorn1");
+    const nodeHorn2 = document.getElementById("nodeHorn2");
+    const nodeHorn3 = document.getElementById("nodeHorn3");
+    const mnDrums = document.getElementById("mnDrums");
+    const mnComp = document.getElementById("mnComp");
+    const mnBass = document.getElementById("mnBass");
+    const mnHorn1 = document.getElementById("mnHorn1");
+    const mnHorn2 = document.getElementById("mnHorn2");
+    const mnHorn3 = document.getElementById("mnHorn3");
+    const mNameComp = document.getElementById("mNameComp");
+    const mNameHorn1 = document.getElementById("mNameHorn1");
+    const mNameHorn2 = document.getElementById("mNameHorn2");
+    const mNameHorn3 = document.getElementById("mNameHorn3");
+    const mIcoHorn1 = document.getElementById("mIcoHorn1");
+    const mIcoHorn2 = document.getElementById("mIcoHorn2");
+    const mIcoHorn3 = document.getElementById("mIcoHorn3");
+
+    // Show & Tell Liner Notes DOM
+    const linerTaste = document.getElementById("linerTaste");
+    const linerFrontline = document.getElementById("linerFrontline");
+    const linerStretch = document.getElementById("linerStretch");
+    const linerTheory = document.getElementById("linerTheory");
+
     function setDrawerTab(which) {
+      const isShow = which === "showtell";
       const isSampler = which === "sampler";
+      const isTape = which === "tape";
+      tabShowTellBtn.classList.toggle("active", isShow);
       tabSamplerBtn.classList.toggle("active", isSampler);
-      tabTapeBtn.classList.toggle("active", !isSampler);
+      tabTapeBtn.classList.toggle("active", isTape);
+      panelShowTell.style.display = isShow ? "" : "none";
       panelSampler.style.display = isSampler ? "" : "none";
-      panelTape.style.display = isSampler ? "none" : "";
+      panelTape.style.display = isTape ? "" : "none";
     }
+    tabShowTellBtn.onclick = () => setDrawerTab("showtell");
     tabSamplerBtn.onclick = () => setDrawerTab("sampler");
     tabTapeBtn.onclick = () => setDrawerTab("tape");
     const upNextText = document.getElementById("upNextText");
@@ -833,10 +1179,11 @@
       livePiano.innerHTML = `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block; max-width:${wx}px">${whites.join("")}${blacks.join("")}</svg>`;
       for (let m = 36; m < 84; m++) keyEls.set(m, document.getElementById(`rk-${m}`));
     }
-    function renderGrandStaff(lh, rh, solo) {
+    function renderGrandStaff(lh, rh, solo, counter = []) {
       const W = 166, H = 74;
       const tTop = 11, bTop = 46, gap = 4.6;
       const soloSet = new Set((solo || []).map(pitchToMidi));
+      const counterSet = new Set((counter || []).map(pitchToMidi));
       let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block">`;
       for (let i = 0; i < 5; i++) {
         svg += `<line x1="18" y1="${tTop + i * gap}" x2="${W - 6}" y2="${tTop + i * gap}" stroke="#393352" stroke-width="0.9"/>`;
@@ -860,31 +1207,34 @@
           shift = Math.abs(n.step - prev) <= 1 ? (shift === 0 ? 7.5 : 0) : 0;
           prev = n.step;
           const cx = baseX + shift;
-          const fill = soloSet.has(n.midi) ? "#fb7185" : col;
+          const fill = soloSet.has(n.midi) ? "#fb7185" : (counterSet.has(n.midi) ? "#34d399" : col);
           if (n.step === 28) svg += `<line x1="${cx - 6}" y1="${cy}" x2="${cx + 6}" y2="${cy}" stroke="#6c638a" stroke-width="0.9"/>`;
           if (n.acc) svg += `<text x="${cx - 9}" y="${cy + 2.5}" font-size="8.5" font-weight="700" fill="${fill}">${n.acc.replace("#", "♯").replace("b", "♭")}</text>`;
           svg += `<ellipse cx="${cx}" cy="${cy}" rx="3.7" ry="2.5" transform="rotate(-18 ${cx} ${cy})" fill="${fill}"/>`;
         }
       };
-      drawGroup(lh, "#60a5fa", true, 56);
-      drawGroup(rh, "#f59e0b", false, 98);
-      drawGroup(solo, "#fb7185", false, 134);
+      drawGroup(lh, "#60a5fa", true, 52);
+      drawGroup(rh, "#f59e0b", false, 88);
+      drawGroup(counter, "#34d399", false, 118);
+      drawGroup(solo, "#fb7185", false, 144);
       svg += `</svg>`;
       liveStaff.innerHTML = svg;
     }
-    function paintStage(lh, rh, solo) {
+    function paintStage(lh, rh, solo, counter = []) {
       const lhSet = new Set((lh || []).map(pitchToMidi));
       const rhSet = new Set((rh || []).map(pitchToMidi));
       const soSet = new Set((solo || []).map(pitchToMidi));
+      const coSet = new Set((counter || []).map(pitchToMidi));
       for (const [m, el] of keyEls.entries()) {
         if (!el) continue;
         const black = el.dataset.black === "1";
         if (soSet.has(m)) el.setAttribute("fill", "#fb7185");
+        else if (coSet.has(m)) el.setAttribute("fill", "#34d399");
         else if (lhSet.has(m)) el.setAttribute("fill", "#60a5fa");
         else if (rhSet.has(m)) el.setAttribute("fill", "#f59e0b");
         else el.setAttribute("fill", black ? "#181622" : "#e5e1db");
       }
-      renderGrandStaff(lh, rh, solo);
+      renderGrandStaff(lh, rh, solo, counter);
     }
     buildPiano();
     paintStage([], [], []);
@@ -893,31 +1243,106 @@
     // Station Presets & Continuous Radio State
     // -------------------------------------------------------------------------
     const STATIONS = {
-      "rhodes-lounge": {
-        songs: ["autumn-leaves", "blue-bossa", "dusty-rhodes-loop", "all-the-things", "minor-blues", "so-what-modal"],
-        styles: ["rootless", "bossa", "boombap", "open-tenth"],
-        modes: ["lyrical", "lyrical", "blues"],
-        patch: "rhodes",
+      "counterpoint-duet": {
+        songs: ["autumn-leaves", "all-the-things", "so-what-modal", "blue-bossa", "jazz-blues"],
+        styles: ["swing", "rootless", "bossa"],
+        modes: ["bebop", "lyrical"],
+        taste: "storyteller",
+        stretch: "develop",
+        frontline: "duet",
+        soloInst: "sax",
+        patch: "piano",
+        startChorus: 2,
         soloStem: true,
         autoSong: true,
         autoStyle: true,
         autoMode: false,
       },
-      "jazz-club": {
-        songs: catalog.songs.map(s => s.slug),
-        styles: ["swing", "rootless", "four-beat", "bossa", "open-tenth", "swing"],
-        modes: ["lyrical", "bebop", "blues", "trading", "locked"],
-        patch: "auto",
+      "two-horn-soli": {
+        songs: ["jazz-blues", "rhythm-changes", "autumn-leaves", "minor-blues", "all-the-things"],
+        styles: ["swing", "four-beat"],
+        modes: ["bebop", "blues"],
+        taste: "architect",
+        stretch: "develop",
+        frontline: "2horn",
+        soloInst: "trumpet",
+        patch: "piano",
+        startChorus: 2,
         soloStem: true,
         autoSong: true,
         autoStyle: true,
-        autoMode: true,
+        autoMode: false,
+      },
+      "supersax-shout": {
+        songs: ["autumn-leaves", "rhythm-changes", "cherokee-bridge", "jazz-blues"],
+        styles: ["swing", "four-beat"],
+        modes: ["bebop"],
+        taste: "architect",
+        stretch: "stretch",
+        frontline: "3horn",
+        soloInst: "sax",
+        patch: "piano",
+        startChorus: 3,
+        soloStem: true,
+        autoSong: true,
+        autoStyle: false,
+        autoMode: false,
+      },
+      "go-hard-postbop": {
+        songs: ["giant-steps-cycle", "autumn-leaves", "cherokee-bridge", "rhythm-changes", "minor-blues"],
+        styles: ["swing", "rootless"],
+        modes: ["bebop"],
+        taste: "virtuoso",
+        stretch: "go-hard",
+        frontline: "dual",
+        soloInst: "sax",
+        patch: "piano",
+        startChorus: 4,
+        soloStem: true,
+        autoSong: true,
+        autoStyle: false,
+        autoMode: false,
+      },
+      "miles-midnight": {
+        songs: ["so-what-modal", "autumn-leaves", "blue-bossa", "all-the-things", "minor-blues"],
+        styles: ["rootless", "open-tenth", "bossa"],
+        modes: ["lyrical", "blues"],
+        taste: "minimalist",
+        stretch: "inside",
+        frontline: "single",
+        soloInst: "trumpet",
+        patch: "rhodes",
+        startChorus: 2,
+        soloStem: true,
+        autoSong: true,
+        autoStyle: true,
+        autoMode: false,
+      },
+      "dual-chase": {
+        songs: ["rhythm-changes", "jazz-blues", "autumn-leaves", "minor-blues", "all-the-things"],
+        styles: ["swing", "four-beat"],
+        modes: ["bebop", "blues"],
+        taste: "storyteller",
+        stretch: "stretch",
+        frontline: "dual",
+        soloInst: "sax",
+        patch: "piano",
+        startChorus: 2,
+        soloStem: true,
+        autoSong: true,
+        autoStyle: true,
+        autoMode: false,
       },
       "crate-dig": {
         songs: ["dusty-rhodes-loop", "minor-blues", "blue-bossa", "autumn-leaves", "so-what-modal", "all-the-things"],
         styles: ["boombap", "rootless", "boombap"],
         modes: ["sampler"],
+        taste: "storyteller",
+        stretch: "auto",
+        frontline: "single",
+        soloInst: "guitar",
         patch: "rhodes",
+        startChorus: 1,
         soloStem: true,
         autoSong: true,
         autoStyle: false,
@@ -927,21 +1352,16 @@
         songs: catalog.songs.map(s => s.slug),
         styles: ["swing", "four-beat", "rootless", "bossa", "open-tenth"],
         modes: ["comp"],
+        taste: "storyteller",
+        stretch: "inside",
+        frontline: "single",
+        soloInst: "auto",
         patch: "auto",
+        startChorus: 1,
         soloStem: false,
         autoSong: true,
         autoStyle: true,
         autoMode: false,
-      },
-      "bebop-burner": {
-        songs: ["rhythm-changes", "jazz-blues", "cherokee-bridge", "giant-steps-cycle", "autumn-leaves"],
-        styles: ["swing", "four-beat"],
-        modes: ["bebop", "blues", "trading", "locked"],
-        patch: "piano",
-        soloStem: true,
-        autoSong: true,
-        autoStyle: true,
-        autoMode: true,
       },
     };
 
@@ -949,6 +1369,8 @@
       station: "jazz-club",
       playing: false,
       soloStretch: "auto",
+      soloTaste: "storyteller",
+      frontlineMode: "single",
       drums: true,
       bass: true,
       comp: true,
@@ -1032,6 +1454,8 @@
         compStyle: styleSel.value,
         soloMode: modeSel.value,
         soloStretch: state.soloStretch,
+        soloTaste: state.soloTaste,
+        frontlineMode: state.frontlineMode,
         soloInstrument: soloInstSel.value,
         chorusIndex: Math.max(1, state.chorusCounter),
         seed: state.seed,
@@ -1049,6 +1473,8 @@
     function previewSpec(spec) {
       setJamSwingOverride(Number(spec.swingOverride || 0));
       setJamSoloStretch(spec.soloStretch || "auto");
+      setJamSoloTaste(spec.soloTaste || "storyteller");
+      setJamFrontline(spec.frontlineMode || "single");
       setJamSoloInstrument(spec.soloInstrument || "auto");
       return previewJamChorus(
         spec.songSlug,
@@ -1163,6 +1589,144 @@
       });
     }
 
+    function setMeter(valEl, barEl, v) {
+      const n = Math.max(0, Math.min(100, Math.round(v || 0)));
+      if (valEl) valEl.textContent = String(n);
+      if (barEl) barEl.style.width = `${n}%`;
+    }
+
+    function renderTasteScorecard(data) {
+      const tc = data.tasteCritique;
+      if (tc && tc.verdict) {
+        tcScorePill.textContent = `★ ${Math.round(tc.overall_score)}/100`;
+        tcMotifChip.textContent = `🧬 Motif: "${tc.motif_name}" (${tc.motif_recall_count}× recalls)`;
+        tcPeakChip.textContent = `★ Peak: Bar ${tc.climax_bar} (${Math.round(tc.climax_position * 100)}%)`;
+        tcSpaceChip.textContent = `🌬️ Space: ${Math.round(tc.silence_ratio * 100)}%`;
+        setMeter(tmSpaceV, tmSpaceB, tc.space_balance);
+        setMeter(tmClimaxV, tmClimaxB, tc.climax_architecture);
+        setMeter(tmMotifV, tmMotifB, tc.motivic_cohesion);
+        setMeter(tmRhythmV, tmRhythmB, tc.rhythmic_variety);
+        setMeter(tmSingV, tmSingB, tc.melodic_singability);
+        setMeter(tmTrV, tmTrB, tc.tension_release);
+        arcStar.style.left = `${Math.max(8, Math.min(94, Math.round(tc.climax_position * 100)))}%`;
+        nowTasteVerdict.textContent = `🎭 ${data.soloTasteLabel || "Taste"} · ${tc.verdict}`;
+        if (tasteCriticMini) tasteCriticMini.textContent = `🎭 Winner: ★ ${Math.round(tc.overall_score)}/100 · "${tc.motif_name}"`;
+      } else {
+        tcScorePill.textContent = modeSel.value === "comp" ? "🎹 Comp Band" : (modeSel.value === "sampler" ? "🎛️ MPC Flip" : "🎵 Head");
+        tcMotifChip.textContent = `🧬 ${data.motifName || "Head / Groove"}`;
+        tcPeakChip.textContent = "★ Golden Ratio: ~65%";
+        tcSpaceChip.textContent = "🌬️ Live Groove";
+        for (const [ve, be] of [[tmSpaceV, tmSpaceB], [tmClimaxV, tmClimaxB], [tmMotifV, tmMotifB], [tmRhythmV, tmRhythmB], [tmSingV, tmSingB], [tmTrV, tmTrB]]) {
+          if (ve) ve.textContent = "—";
+          if (be) be.style.width = "0%";
+        }
+        nowTasteVerdict.textContent = `🎭 ${data.soloTasteLabel || "Taste"} · ${data.motifName || "Head / Groove Statement"} (Press Play or pick Chorus 2+ for live 6-take Taste Critic scoring!)`;
+      }
+    }
+
+    function updateBandstandStatic(data) {
+      const fl = state.frontlineMode;
+      const soloActive = state.solo && modeSel.value !== "comp" && modeSel.value !== "sampler";
+      const multi2 = soloActive && fl !== "single" && modeSel.value !== "locked";
+      const multi3 = soloActive && fl === "3horn" && modeSel.value !== "locked";
+
+      nodeDrums.classList.toggle("off", !state.drums);
+      nodeBass.classList.toggle("off", !state.bass);
+      nodeComp.classList.toggle("off", !state.comp);
+      nodeHorn1.classList.toggle("off", !soloActive);
+      nodeHorn2.classList.toggle("off", !multi2);
+      nodeHorn3.classList.toggle("off", !multi3);
+
+      mNameComp.textContent = patchSel.value === "rhodes" ? "Rhodes EP" : (patchSel.value === "piano" ? "Grand Piano" : "Comp Keys");
+      const inst = soloInstSel.value;
+      if (inst === "trumpet") {
+        mIcoHorn1.textContent = "🎺"; mNameHorn1.textContent = "Muted Trumpet";
+        mIcoHorn2.textContent = "🎷"; mNameHorn2.textContent = multi2 ? "Tenor Sax" : "Standby";
+        mIcoHorn3.textContent = "✨"; mNameHorn3.textContent = multi3 ? "Vibraphone" : "Standby";
+      } else if (inst === "guitar") {
+        mIcoHorn1.textContent = "🎸"; mNameHorn1.textContent = "Archtop Guitar";
+        mIcoHorn2.textContent = "✨"; mNameHorn2.textContent = multi2 ? "Vibraphone" : "Standby";
+        mIcoHorn3.textContent = "🎷"; mNameHorn3.textContent = multi3 ? "Tenor Sax" : "Standby";
+      } else if (inst === "vibes") {
+        mIcoHorn1.textContent = "✨"; mNameHorn1.textContent = "Vibraphone";
+        mIcoHorn2.textContent = "🎷"; mNameHorn2.textContent = multi2 ? "Tenor Sax" : "Standby";
+        mIcoHorn3.textContent = "🎺"; mNameHorn3.textContent = multi3 ? "Muted Trumpet" : "Standby";
+      } else {
+        mIcoHorn1.textContent = "🎷"; mNameHorn1.textContent = inst === "piano" ? "Piano Lead" : "Tenor Sax";
+        mIcoHorn2.textContent = "🎺"; mNameHorn2.textContent = multi2 ? "Muted Trumpet" : "Standby";
+        mIcoHorn3.textContent = "🎸"; mNameHorn3.textContent = multi3 ? "Archtop Guitar" : "Standby";
+      }
+      mnHorn2.textContent = multi2 ? "Ready" : "Standby";
+      mnHorn3.textContent = multi3 ? "Ready" : "Standby";
+      bandstandEnsembleLbl.textContent = data.soloInstrumentLabel || data.ensembleTag || "Stereo Stage";
+    }
+
+    function pulseBandstandLive(cue, beatInBar) {
+      const clearLit = el => el.classList.remove("lit-rose", "lit-mint", "lit-violet", "lit-gold", "lit-sky");
+      [nodeDrums, nodeBass, nodeComp, nodeHorn1, nodeHorn2, nodeHorn3].forEach(clearLit);
+      if (state.drums) {
+        if (beatInBar === 1 || beatInBar === 3) nodeDrums.classList.add("lit-gold");
+        mnDrums.textContent = `Beat ${beatInBar + 1}`;
+      }
+      if (state.bass && cue.lh_pitches && cue.lh_pitches.length) {
+        nodeBass.classList.add("lit-sky");
+        mnBass.textContent = cue.lh_pitches[0];
+      }
+      if (state.comp && cue.rh_pitches && cue.rh_pitches.length) {
+        const compHot = (cue.comp_activity || "").includes("Answering") || (cue.comp_activity || "").includes("Polychord") || (cue.comp_activity || "").includes("Setup");
+        if (compHot) nodeComp.classList.add("lit-gold");
+        mnComp.textContent = cue.rh_pitches.slice(0, 2).join(" ");
+      }
+      if (cue.solo_pitches && cue.solo_pitches.length) {
+        nodeHorn1.classList.add("lit-rose");
+        mnHorn1.textContent = cue.solo_pitches[0];
+      } else {
+        mnHorn1.textContent = state.solo ? "Breathing" : "Muted";
+      }
+      if (cue.counter_pitches && cue.counter_pitches.length) {
+        nodeHorn2.classList.add("lit-mint");
+        mnHorn2.textContent = cue.counter_pitches[0];
+        if (state.frontlineMode === "3horn" && cue.counter_pitches.length >= 2) {
+          nodeHorn3.classList.add("lit-violet");
+          mnHorn3.textContent = cue.counter_pitches[1];
+        }
+      } else if (!nodeHorn2.classList.contains("off")) {
+        mnHorn2.textContent = "Listening";
+      }
+    }
+
+    function updateShowTellNotes(data, cue) {
+      const tasteCopy = {
+        storyteller: "<strong>Storyteller (Sonny Rollins / Hank Mobley)</strong> plants a singable 3–5 note motif in A1 with cool restraint (~34% space), develops it across A2, hits a single Golden-Ratio peak in the Bridge, and brings the motif home.",
+        minimalist: "<strong>Minimalist (Miles Davis / Ahmad Jamal)</strong> treats silence as an instrument (~50% space) — leaving 1–2 bar openings for bass & comping while recontextualizing A1's exact pitch-classes over new chords!",
+        architect: "<strong>Architect (Joe Henderson / Barry Harris)</strong> subjects the opening melodic DNA kernel to strict compositional operators: Statement → Sequence → Barline Displacement → Mirror Inversion → Truncate & Spin-Out!",
+        virtuoso: "<strong>Virtuoso (Bird / Coltrane / Bud Powell)</strong> drives sweeping forward-motion bebop streams (~22–30% space) while still obeying a disciplined Low → Medium → Golden-Ratio Climax → Release density arc!",
+      };
+      const flCopy = {
+        single: "<strong>Single Frontline</strong>: Classic stereo Jazz Quartet — Lead voice sits cleanly above upright bass, drums, and voice-led Barry 6th-diminished comping.",
+        duet: "<strong>Counterpoint Duet (Mulligan/Baker & Miles/Trane)</strong>: Voice 1 (left) and Voice 2 (right) play true independent polyphony — Voice 2 glides through soft contrary-motion guide tones under phrases and answers with inverted motivic echoes inside every breath!",
+        "2horn": "<strong>2-Horn Barry 6th-Diminished Soli (Blue Note)</strong>: Every Tonic-6th lead note is harmonized by a clean Tonic-6th horn below (3–9 st); every Dim7 passing tone gets a Dim7 horn below — zero harsh rubs!",
+        "3horn": "<strong>3-Horn Supersax Shout Section</strong>: Three independent horn timbres stacked strictly inside Barry Harris's 6th-Diminished open-triad harmony (`>= 3` st spacing between all adjacent horns) with piano comping tucked softly underneath!",
+        dual: "<strong>Dual Soloists (Horn Chase)</strong>: Two front-line horns with contrasting Taste Profiles trade 4-bar improvisations left & right, then unite in 2-horn Barry harmony on the final 4-bar turnaround!",
+      };
+      const stCopy = {
+        auto: "<strong>Auto-Build (Ch 1→4)</strong> climbs naturally every chorus: Ch 1 Core Throughline → Ch 2 Displaced Motifs & 4 Brothers → Ch 3 Double-Time & Hemiola → Ch 4 <strong>🔥 GO HARD</strong>!",
+        inside: "<strong>Inside (Core Barry Throughline)</strong>: Pure 6th-diminished Drop-2 comping, Hal Galper backwards-targeted enclosures into Beat 1, and authentic Doo-DAT upbeat bebop articulation.",
+        develop: "<strong>Develop & Displace</strong>: Adds +1.5-beat motif displacement across the barline, harmonic anticipation, Diminished-on-Dominant, and Barry's Four Brothers diminished chains.",
+        stretch: "<strong>Full Stretch</strong>: Unleashes silky 54%-swung 16th-note double-time flurries, 3-against-4 hemiola cross-barline accents, upper-structure triad pairs, and chromatic sideslipping (+1st outside → inside)!",
+        "go-hard": "<strong>🔥 GO HARD (Extreme Post-Bop!)</strong>: Soloist jumps across all 3 Diminished Parents via Coltrane Major-3rd axes, Woody Shaw stacked-fourth outside pentatonics, and 12-note Sheets-of-Sound cascades — while the pianist switches to <strong>McCoy Tyner quartal planing & Barry Four-Dominants upper-structure polychords</strong> (+7% tempo fire)!",
+      };
+      const tc = data.tasteCritique;
+      linerTaste.innerHTML = `${tasteCopy[state.soloTaste] || tasteCopy.storyteller}${tc ? `<br><span style="color:#a7f3d0">Active take: <strong>★ ${Math.round(tc.overall_score)}/100</strong> · Motif <strong>"${tc.motif_name}"</strong> (${tc.motif_recall_count}× verified contour recalls).</span>` : ""}`;
+      linerFrontline.innerHTML = flCopy[state.frontlineMode] || flCopy.single;
+      linerStretch.innerHTML = stCopy[state.soloStretch] || stCopy.auto;
+      if (cue) {
+        linerTheory.innerHTML = `<strong>Bar ${cue.bar_index + 1} (${cue.section_label || "Form"}): ${cue.chord_symbol}</strong> → <strong>${cue.scale_name}</strong>.<br>${cue.solo_detail || "Interactive Barry 6th-diminished comping & guide-tone voice-leading."}`;
+      } else {
+        linerTheory.innerHTML = `<strong>${data.songTitle}</strong> (${data.keyLabel}, ${Math.round(data.bpm)} BPM) — every chord maps directly to Barry Harris's 8-note 6th-Diminished scale with continuous 3rd↔7th guide-tone throughlines.`;
+      }
+    }
+
     function applyChorusHeader(data) {
       state.currentDisplay = data;
       bChorus.textContent = `Chorus #${data.chorusIndex}`;
@@ -1178,6 +1742,12 @@
       if (data.chorusArcLabel) {
         nowChorusArc.textContent = `Arc: ${data.chorusArcLabel}`;
       }
+      if (data.ensembleTag && ensembleMini) {
+        ensembleMini.textContent = data.ensembleTag;
+      }
+      renderTasteScorecard(data);
+      updateBandstandStatic(data);
+      updateShowTellNotes(data, null);
       renderChordGrid(data);
       renderPadsUi(data);
     }
@@ -1304,6 +1874,7 @@
         const elapsed = Math.max(0, now - cur.startTime);
         const pct = Math.min(100, (elapsed / Math.max(0.01, cur.data.musicalDurationSec)) * 100);
         progFill.style.width = `${pct.toFixed(1)}%`;
+        if (arcPlayhead) arcPlayhead.style.left = `${pct.toFixed(1)}%`;
 
         // Live 4-beat groove pulse indicator synced to Web Audio time!
         const spb = 60.0 / Math.max(40, cur.data.bpm || 120);
@@ -1341,7 +1912,9 @@
             }
             nowDetail.textContent = cue.solo_detail || "";
             nowScale.textContent = `${cue.chord_symbol} → ${cue.scale_name}`;
-            paintStage(cue.lh_pitches, cue.rh_pitches, cue.solo_pitches);
+            paintStage(cue.lh_pitches, cue.rh_pitches, cue.solo_pitches, cue.counter_pitches || []);
+            pulseBandstandLive(cue, beatInBar);
+            updateShowTellNotes(cur.data, cue);
 
             // Highlight lead-sheet chord tile and auto-scroll smoothly through full 32/36/64-bar forms!
             chordGrid.querySelectorAll(".chord-cell").forEach((el, i) => {
@@ -1402,6 +1975,7 @@
       liveStatus.classList.remove("live");
       liveStatus.innerHTML = `<span class="dot"></span>Stopped · Ready to Stream`;
       progFill.style.width = "0%";
+      if (arcPlayhead) arcPlayhead.style.left = "0%";
     }
 
     function jumpToFreshChorus() {
@@ -1443,6 +2017,12 @@
       document.querySelectorAll(".stretch-pill").forEach(el => {
         el.classList.toggle("active", el.dataset.stretch === state.soloStretch);
       });
+      document.querySelectorAll(".taste-pill").forEach(el => {
+        el.classList.toggle("active", el.dataset.taste === state.soloTaste);
+      });
+      document.querySelectorAll(".frontline-pill").forEach(el => {
+        el.classList.toggle("active", el.dataset.frontline === state.frontlineMode);
+      });
     }
 
     function applyControlChange(forceJump = false) {
@@ -1463,17 +2043,24 @@
       state.styleIdx = 0;
       state.modeIdx = 0;
       state.chorusesOnSong = 0;
-      state.chorusCounter = 0;
+      state.chorusCounter = cfg.startChorus || 1;
       songSel.value = cfg.songs[0];
       styleSel.value = cfg.styles[0];
       modeSel.value = cfg.modes[0];
       patchSel.value = cfg.patch;
+      if (cfg.taste) state.soloTaste = cfg.taste;
+      if (cfg.stretch) state.soloStretch = cfg.stretch;
+      if (cfg.frontline) state.frontlineMode = cfg.frontline;
+      if (cfg.soloInst) soloInstSel.value = cfg.soloInst;
       state.solo = cfg.soloStem;
       autoSongChk.checked = cfg.autoSong;
       autoStyleChk.checked = cfg.autoStyle;
       autoModeChk.checked = cfg.autoMode;
       refreshStemBtns();
       syncSoloPills();
+
+      if (stId === "crate-dig") setDrawerTab("sampler");
+      else if (stId !== "practice-band") setDrawerTab("showtell");
 
       document.querySelectorAll(".station-card").forEach(el => {
         el.classList.toggle("active", el.dataset.station === stId);
@@ -1513,6 +2100,35 @@
           modeSel.value = "bebop";
           state.solo = true;
           refreshStemBtns();
+        }
+        applyControlChange(true);
+      };
+    });
+
+    document.querySelectorAll(".taste-pill").forEach(btn => {
+      btn.onclick = () => {
+        state.soloTaste = btn.dataset.taste;
+        // Jump past written Chorus 1 head so the user hears the new Soloist Taste immediately!
+        state.chorusCounter = Math.max(state.chorusCounter, 2);
+        if (modeSel.value === "comp" || modeSel.value === "sampler") {
+          modeSel.value = "bebop";
+          state.solo = true;
+          refreshStemBtns();
+        }
+        applyControlChange(true);
+      };
+    });
+
+    document.querySelectorAll(".frontline-pill").forEach(btn => {
+      btn.onclick = () => {
+        state.frontlineMode = btn.dataset.frontline;
+        if (state.frontlineMode !== "single") {
+          state.chorusCounter = Math.max(state.chorusCounter, 2);
+          if (modeSel.value === "comp" || modeSel.value === "sampler" || modeSel.value === "locked") {
+            modeSel.value = "bebop";
+            state.solo = true;
+            refreshStemBtns();
+          }
         }
         applyControlChange(true);
       };
@@ -1584,9 +2200,9 @@
       }
     });
 
-    // Boot initial preview (opens in Late-Night Rhodes Lounge — instant warm musicality!)
+    // Boot initial preview (opens in 2-Voice Counterpoint Duet — immediately showcases Taste Critic + Stereo Bandstand!)
     updateLabels();
-    applyStation("rhodes-lounge", false);
+    applyStation("counterpoint-duet", false);
   </script>
 </body>
 </html>
