@@ -829,6 +829,52 @@ fn barry_master_soloist_contour_and_barline_resolution_proof() {
         let has_ghost = c2.notes.iter().any(|n| n.velocity <= 78);
         let has_accent = c2.notes.iter().any(|n| n.velocity >= 98);
         assert!(has_ghost && has_accent, "bebop articulation must span ghosted passing notes and crisp accents");
+
+        // Verify NO 4-bar dead-air holes on 32-bar standards & genuine 8-bar section boundary crossings!
+        let max_gap = c2
+            .phrase_windows
+            .windows(2)
+            .map(|w| w[1].start_beat - w[0].end_beat)
+            .fold(0.0_f64, f64::max);
+        assert!(
+            max_gap <= 9.5,
+            "solo must not leave multi-bar dead-air holes; max breathing gap was {max_gap} beats"
+        );
+        let section_crossings = [32.0, 64.0, 96.0]
+            .iter()
+            .filter(|&&seam| c2.phrase_windows.iter().any(|w| w.start_beat < seam && w.end_beat > seam + 0.1))
+            .count();
+        assert!(
+            section_crossings >= 2,
+            "soloist must genuinely bridge 8-bar section seams over the barline, got {section_crossings}"
+        );
+    }
+
+    // Verify walking bass NEVER plays a clashing natural 5th (`E`) over `Am7b5` on beat 2/3!
+    {
+        use barry_core::{generate_jam_chorus, CompingStyle, JamRequest, SoloMode};
+        let ch = generate_jam_chorus(&JamRequest {
+            song_slug: "autumn-leaves".into(),
+            comp_style: CompingStyle::SwingSyncopated,
+            solo_mode: SoloMode::CompOnly,
+            chorus_index: 1,
+            seed: 42,
+            ..Default::default()
+        })
+        .unwrap();
+        // Bar 5 (beats 16..20) of Autumn Leaves is `Am7b5` (root=A=9, b5=Eb=3; natural 5th E=4 MUST NOT appear on beat 17 or 18!)
+        for n in &ch.notes {
+            if n.voice_index == 0 {
+                let b = n.onset.to_f64();
+                if (b - 17.0).abs() < 0.05 || (b - 18.0).abs() < 0.05 {
+                    assert_ne!(
+                        n.pitch.chroma(),
+                        4,
+                        "walking bass played clashing natural 5th (E) over Am7b5 at beat {b}"
+                    );
+                }
+            }
+        }
     }
 
     // Verify interactive comping listens to soloist breathing space & sets up 8-bar periods!

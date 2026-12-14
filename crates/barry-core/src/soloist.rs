@@ -751,6 +751,8 @@ fn realize_phrase(
     }
 
     // 1. Build the primary idiomatic cell anchored cleanly near our starting throughline!
+    //    Whenever the phrase crosses into a NEW chord mid-phrase, we dynamically refresh
+    //    `active_cell` for that chord (injecting `DimOnDom` / `CryMeARiver` on dominants!).
     let start_beat = pos_8 as f64 * 0.5;
     let start_chord = if ext == ExtensionMode::HarmonicAnticipation {
         upcoming_chord_within(progression, start_beat, 1.5)
@@ -760,7 +762,10 @@ fn realize_phrase(
     };
     let tl_start = throughline_at(throughline, start_beat, reg_lo, reg_hi);
     let anchor_start = ((*cur_midi * 2 + tl_start) / 3).clamp(reg_lo, reg_hi);
-    let cell_pitches = build_idiomatic_cell(cell_kind, start_chord, anchor_start, reg_lo, reg_hi);
+    let mut active_cell_key = (start_chord.root, start_chord.quality);
+    let mut active_cell_pitches =
+        build_idiomatic_cell(cell_kind, start_chord, anchor_start, reg_lo, reg_hi);
+    let mut cell_step_idx = 0usize;
 
     // Compute planned cadence target on the guide-tone throughline
     let total_phrase_8: i64 = durs_8.iter().sum();
@@ -772,7 +777,7 @@ fn realize_phrase(
 
     let peak_idx = n_steps / 2;
     let mut draft: Vec<DraftNote> = Vec::with_capacity(n_steps);
-    let mut local_m = if let Some(&first_c) = cell_pitches.first() {
+    let mut local_m = if let Some(&first_c) = active_cell_pitches.first() {
         if (first_c - *cur_midi).abs() <= 9 {
             first_c
         } else {
@@ -796,6 +801,24 @@ fn realize_phrase(
         } else {
             actual_chord
         };
+
+        // Per-chord idiomatic cell refresh! Whenever a multi-bar sentence enters a new chord
+        // (especially a V7 dominant inside a ii-V-I!), switch into authentic chord-specific language!
+        let cur_key = (harm_chord.root, harm_chord.quality);
+        if cur_key != active_cell_key {
+            active_cell_key = cur_key;
+            let local_kind = if is_dominant(harm_chord.quality) {
+                if use_tritone_color {
+                    CellKind::CryMeARiver
+                } else {
+                    CellKind::DimOnDom
+                }
+            } else {
+                cell_kind
+            };
+            active_cell_pitches = build_idiomatic_cell(local_kind, harm_chord, local_m, reg_lo, reg_hi);
+            cell_step_idx = 0;
+        }
 
         let (scale_pool, _) = barry_pools(harm_chord, reg_lo, reg_hi);
         let is_bar_downbeat = pos_8 % 8 == 0;
@@ -824,17 +847,22 @@ fn realize_phrase(
             } else {
                 cand
             }
-        } else if ext == ExtensionMode::CoreThroughline && i < cell_pitches.len() {
-            // Follow our authentic idiomatic jazz cell, adapting cleanly if the chord changed!
-            if harm_chord.root == start_chord.root && harm_chord.quality == start_chord.quality {
-                cell_pitches[i]
+        } else if matches!(
+            ext,
+            ExtensionMode::CoreThroughline
+                | ExtensionMode::MotifDisplaced
+                | ExtensionMode::HarmonicAnticipation
+        ) && cell_step_idx < active_cell_pitches.len()
+        {
+            let cell_target = active_cell_pitches[cell_step_idx];
+            cell_step_idx += 1;
+            if (cell_target - local_m).abs() <= 9 {
+                cell_target
             } else {
-                // Re-adapt cell note smoothly onto the new harmony's scale/chord!
-                let desired = cell_pitches[i];
                 next_barry_step(
                     harm_chord,
                     local_m,
-                    desired,
+                    cell_target,
                     use_tritone_color,
                     ext,
                     false,
@@ -1488,16 +1516,123 @@ pub fn improvise_barry_solo_extended(
         });
 
         // ---------------------------------------------------------------------
-        // SUB-PHRASE 2: FORWARD-MOTION OVER-THE-BARLINE SECTION BRIDGE!
-        // Launches after 2–3 beats of real breathing space (so comping answers!)
-        // and sweeps across Bar 8 -> Bar 9 / Bar 16 -> Bar 17 / Bar 24 -> Bar 25!
+        // SUB-PHRASE 2 (ON 8-BAR PERIODS): BARS 4.5–7 CONSEQUENT / ii–V–I HEART!
+        // Ensures the soloist genuinely develops through the Bars 5–7 harmonic cadence
+        // (e.g. Am7b5 -> D7alt -> Gm6 on Autumn Leaves, C7 -> F7 on Rhythm Changes)
+        // with zero 4-bar dead-air holes!
         // ---------------------------------------------------------------------
-        let ph2_start = end1 + breath_8;
-        let bridge_overshoot: i64 = if has_next_period { 4 } else { 0 };
-        let ph2_cap = (p_end_8 + bridge_overshoot).min(total_q8);
+        let mut last_end = end1;
+        if p_len_bars >= 6 {
+            let ph2_start = end1 + breath_8;
+            let ph2_cap = (p_end_8 - 10).min(total_q8);
+            if ph2_start + 8 <= ph2_cap {
+                let (d_mid, cell_mid, ext_mid, dev_mid, det_mid, trip_mid): (
+                    Vec<i64>,
+                    CellKind,
+                    ExtensionMode,
+                    &str,
+                    &str,
+                    bool,
+                ) = match (eff_stretch, p_idx % 4) {
+                    (SoloStretch::Stretch, 0 | 2) => (
+                        vec![1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 3],
+                        CellKind::DimOnDom,
+                        ExtensionMode::FourBrothersChain,
+                        "💎 ii–V–I Answer · Dim7-on-Dom & 4 Brothers",
+                        "Answers Period's opening across Bars 5–7 with Parent Diminished 7th & Four Brothers tension into the tonic!",
+                        true,
+                    ),
+                    (SoloStretch::Stretch, _) => (
+                        vec![1, 1, 2, 4, 1, 1, 1, 1, 3],
+                        CellKind::CryMeARiver,
+                        ExtensionMode::DoubleTimeFlurry,
+                        "⚡ Bars 5–7 Double-Time ii–V–I Resolution",
+                        "Cascades through the Bars 5–7 ii–V–I cadence with a silky double-time flurry into the 3rd!",
+                        false,
+                    ),
+                    (SoloStretch::Develop, _) => (
+                        vec![1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 3],
+                        if style == SoloistStyle::BluesSoul {
+                            CellKind::BluesBebop
+                        } else {
+                            CellKind::DimOnDom
+                        },
+                        ExtensionMode::CoreThroughline,
+                        "💎 Bars 5–7 Consequent · Dim7-on-Dom → Tonic",
+                        "Weaves through the Bars 5–7 ii–V–I cadence using Barry's Diminished-on-Dominant and a backwards 4-note enclosure!",
+                        style == SoloistStyle::Bebop,
+                    ),
+                    _ => (
+                        match style {
+                            SoloistStyle::Lyrical => vec![1, 2, 1, 2, 1, 2, 1, 3],
+                            SoloistStyle::BluesSoul => vec![1, 1, 2, 1, 1, 2, 1, 3],
+                            SoloistStyle::Bebop => vec![1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 3],
+                        },
+                        if p_idx % 2 == 0 {
+                            CellKind::DimOnDom
+                        } else {
+                            CellKind::ChordsUpScalesDown
+                        },
+                        ExtensionMode::CoreThroughline,
+                        "🗣️ Bars 5–7 Consequent · Chords Up, Scales Down",
+                        "Answers the opening statement across the Bars 5–7 ii–V–I with balanced breath and magnetic Bar 7 landing!",
+                        style == SoloistStyle::Bebop,
+                    ),
+                };
 
-        if ph2_start + 5 <= ph2_cap && p_len_bars >= 4 {
-            let (d2, cell2, ext2, dev2, det2, trip2): (
+                devices_used.push(dev_mid.into());
+                record_ext(ext_mid);
+                let end_mid = realize_phrase(
+                    progression,
+                    &throughline,
+                    ph2_start,
+                    ph2_cap,
+                    &d_mid,
+                    cell_mid,
+                    &mut cur_midi,
+                    reg_lo,
+                    reg_hi,
+                    style,
+                    ext_mid,
+                    trip_mid,
+                    true,
+                    true,
+                    dev_mid,
+                    det_mid,
+                    period_role,
+                    &mut notes,
+                    &mut barline_checks,
+                    &mut barline_hits,
+                    &mut double_time_note_count,
+                );
+                cursor_q8 = end_mid;
+                last_end = end_mid;
+                phrase_windows.push(PhraseWindow {
+                    start_beat: ph2_start as f64 * 0.5,
+                    end_beat: end_mid as f64 * 0.5,
+                    period_role: period_role.into(),
+                });
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // SUB-PHRASE 3 (OR SUB-PHRASE 2 ON 4-BAR BLUES):
+        // TRUE OVER-THE-BARLINE SECTION BRIDGE!
+        // Anchored directly in Bar 7.5–8 (or Bar 3.5–4 on Blues) so it LITERALLY
+        // SWEEPS OVER Bar 8 -> Bar 9 Beat 1, Bar 16 -> Bar 17 Beat 1, Bar 24 -> Bar 25 Beat 1!
+        // ---------------------------------------------------------------------
+        let bridge_launch_floor = if has_next_period {
+            p_end_8 - 9 // Guarantees bridge spans right across the 8-bar / 4-bar section seam!
+        } else {
+            p_end_8 - 14 // Final period closing cadence
+        };
+        let ph_br_start = (last_end + breath_8).max(bridge_launch_floor);
+        let bridge_overshoot: i64 = if has_next_period { 4 } else { 0 };
+        let ph_br_cap = (p_end_8 + bridge_overshoot).min(total_q8);
+
+        if ph_br_start + 5 <= ph_br_cap && p_len_bars >= 4 {
+            // Exact length so the final note lands cleanly AT OR JUST AFTER `p_end_8` (Beat 1 of next section!)
+            let (d_br, cell_br, ext_br, dev_br, det_br, trip_br): (
                 Vec<i64>,
                 CellKind,
                 ExtensionMode,
@@ -1511,11 +1646,11 @@ pub fn improvise_barry_solo_extended(
                         CellKind::ChordsUpScalesDown,
                         ExtensionMode::DoubleTimeFlurry,
                         "⚡ Over-the-Barline Double-Time Section Bridge",
-                        "Launches a double-time 16th-note Barry cascade across the 8-bar seam, landing squarely on Beat 1!",
+                        "Launches a double-time 16th-note Barry cascade across Bar 8/16, landing squarely on Beat 1 of the next section!",
                         false,
                     ),
                     (SoloStretch::Stretch, 1) => (
-                        vec![1, 1, 1, 1, 1, 1, 1, 1, 3],
+                        vec![1, 1, 1, 1, 1, 1, 1, 1, 1, 3],
                         CellKind::DimOnDom,
                         ExtensionMode::ChromaticSideslip,
                         "🌀 Sideslip Bridge Over Section Barline",
@@ -1523,18 +1658,18 @@ pub fn improvise_barry_solo_extended(
                         false,
                     ),
                     (SoloStretch::Develop, 1) => (
-                        vec![1, 1, 1, 1, 2, 1, 1, 3],
+                        vec![1, 1, 1, 1, 2, 1, 1, 1, 3],
                         CellKind::DimOnDom,
                         ExtensionMode::FourBrothersChain,
                         "🎨 4 Brothers + Dim7 Bridge Over Section Seam",
-                        "Connects across the 8-bar turnaround via Barry's Four Brothers diminished arpeggio right into the next section!",
+                        "Connects right over the 8-bar turnaround via Barry's Four Brothers diminished arpeggio into the next section!",
                         true,
                     ),
                     _ => (
                         match style {
-                            SoloistStyle::Lyrical => vec![1, 2, 1, 1, 1, 3],
-                            SoloistStyle::BluesSoul => vec![1, 1, 2, 1, 1, 3],
-                            SoloistStyle::Bebop => vec![1, 1, 1, 1, 2, 1, 1, 3],
+                            SoloistStyle::Lyrical => vec![1, 2, 1, 1, 1, 1, 3],
+                            SoloistStyle::BluesSoul => vec![1, 1, 2, 1, 1, 1, 3],
+                            SoloistStyle::Bebop => vec![1, 1, 1, 1, 2, 1, 1, 1, 3],
                         },
                         if style == SoloistStyle::BluesSoul {
                             CellKind::BluesBebop
@@ -1542,8 +1677,8 @@ pub fn improvise_barry_solo_extended(
                             CellKind::ChordsUpScalesDown
                         },
                         ExtensionMode::HarmonicAnticipation,
-                        "⏭ Forward-Motion Over-the-Barline Bridge",
-                        "Anticipates the next 8-bar section's harmony before the barline with a backwards-targeted enclosure into Beat 1!",
+                        "⏭ Forward-Motion Over-the-Barline Section Bridge",
+                        "Anticipates the next 8-bar section's harmony in Bar 8 and sweeps over the barline onto Beat 1!",
                         style == SoloistStyle::Bebop,
                     ),
                 }
@@ -1553,53 +1688,53 @@ pub fn improvise_barry_solo_extended(
                     CellKind::ChordsUpScalesDown,
                     ExtensionMode::DoubleTimeFlurry,
                     "⚡ Final Double-Time Coda → Tonic Guide Tone",
-                    "Triumphant double-time Barry cascade resolving squarely onto the tonic 3rd/6th with room to ring!",
+                    "Triumphant double-time Barry cascade resolving squarely onto the final tonic 3rd/6th with room to ring!",
                     false,
                 )
             } else {
                 (
-                    vec![1, 2, 1, 1, 1, 4],
+                    vec![1, 2, 1, 1, 1, 1, 4],
                     if style == SoloistStyle::BluesSoul {
                         CellKind::BluesBebop
                     } else {
                         CellKind::VocalRiff
                     },
                     ExtensionMode::CoreThroughline,
-                    "🏠 Consequent Answer & Warm Home Resolution",
+                    "🏠 Final Turnaround & Warm Home Resolution",
                     "Answers the final callback with a singing cadence, backwards enclosure, and generous breathing space.",
                     false,
                 )
             };
 
-            devices_used.push(dev2.into());
-            record_ext(ext2);
-            let end2 = realize_phrase(
+            devices_used.push(dev_br.into());
+            record_ext(ext_br);
+            let end_br = realize_phrase(
                 progression,
                 &throughline,
-                ph2_start,
-                ph2_cap,
-                &d2,
-                cell2,
+                ph_br_start,
+                ph_br_cap,
+                &d_br,
+                cell_br,
                 &mut cur_midi,
                 reg_lo,
                 reg_hi,
                 style,
-                ext2,
-                trip2,
+                ext_br,
+                trip_br,
                 p_idx > 0,
                 true,
-                dev2,
-                det2,
+                dev_br,
+                det_br,
                 period_role,
                 &mut notes,
                 &mut barline_checks,
                 &mut barline_hits,
                 &mut double_time_note_count,
             );
-            cursor_q8 = end2;
+            cursor_q8 = end_br;
             phrase_windows.push(PhraseWindow {
-                start_beat: ph2_start as f64 * 0.5,
-                end_beat: end2 as f64 * 0.5,
+                start_beat: ph_br_start as f64 * 0.5,
+                end_beat: end_br as f64 * 0.5,
                 period_role: period_role.into(),
             });
         }

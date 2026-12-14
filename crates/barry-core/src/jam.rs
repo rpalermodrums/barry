@@ -5,7 +5,8 @@
 //! crate-digging Sampler Chop mode), and all 12 keys — ready for gapless continuous playback.
 
 use amadeus_core::{
-    Chord, Interval, Pitch, Rational, SpellingPreference, SymbolStyle, TimedEvent, Timeline,
+    Chord, ChordQuality, Interval, Pitch, Rational, SpellingPreference, SymbolStyle, TimedEvent,
+    Timeline,
 };
 use serde::{Deserialize, Serialize};
 
@@ -482,33 +483,55 @@ fn build_comp_voicing(
 }
 
 /// Choose the smoothest Barry 6th-Diminished tonic inversion (step 0, 2, 4, or 6)
-/// closest in pitch center to the previous chord — eliminating jarring random jumps!
+/// minimizing actual voice-to-voice semitone motion from `prev_midis` (with smooth register anchor)!
 fn choose_smooth_step(
     chord: &Chord,
     scale: SixthDimScale,
     style: CompingStyle,
+    prev_midis: &[i32],
     prev_center: f64,
     has_solo: bool,
-) -> (i32, f64) {
+) -> (i32, Vec<i32>, f64) {
     let mut best_step = 0;
-    let mut best_dist = f64::MAX;
+    let mut best_cost = f64::MAX;
     let mut best_center = prev_center;
+    let mut best_midis = Vec::new();
 
     for cand in [0, 2, 4, 6] {
         let (lh, rh) = build_comp_voicing(chord, scale, style, cand, has_solo, false);
         let all: Vec<Pitch> = lh.into_iter().chain(rh).collect();
+        let midis: Vec<i32> = all.iter().map(|&p| pitch_midi(p)).collect();
         let center = avg_midi(&all);
-        let dist = (center - prev_center).abs();
-        if dist < best_dist {
-            best_dist = dist;
+        // True voice-leading cost: sum of shortest voice moves + gentle center continuity!
+        let vl_cost: f64 = if prev_midis.is_empty() {
+            (center - prev_center).abs()
+        } else {
+            let move_sum: f64 = midis
+                .iter()
+                .map(|&m| {
+                    prev_midis
+                        .iter()
+                        .map(|&pm| (m - pm).abs())
+                        .min()
+                        .unwrap_or(4) as f64
+                })
+                .sum();
+            (move_sum / midis.len().max(1) as f64) * 2.2 + (center - prev_center).abs() * 0.65
+        };
+        if vl_cost < best_cost {
+            best_cost = vl_cost;
             best_step = cand;
             best_center = center;
+            best_midis = midis;
         }
     }
-    (best_step, best_center)
+    (best_step, best_midis, best_center)
 }
 
-/// Generate a warm, pocket-locked walking / bossa / boom-bap upright bassline (`voice_index = 0`).
+/// Generate an authentic Ray Brown / Paul Chambers walking, Bossa, or Boom-Bap upright bassline (`voice_index = 0`).
+/// - Always uses the chord's true 5th (`b5` on `m7b5`/`dim7`, `#5` on `aug`, natural 5th otherwise — zero clashes!),
+/// - Walks scalar & chordal arcs seamlessly across multi-bar spans,
+/// - Locks subtle 2 & 4 pocket weight with the hi-hat chick and adds swung ghost skip-note pickups!
 fn build_bassline(
     progression: &Timeline<Chord>,
     style: CompingStyle,
@@ -517,6 +540,7 @@ fn build_bassline(
     let mut notes = Vec::new();
     let spans = progression.events();
     let mut prev_midi = 40_i32; // E2 anchor
+    let mut bar_counter = 0usize;
 
     for (idx, span) in spans.iter().enumerate() {
         let chord = &span.value;
@@ -536,21 +560,52 @@ fn build_bassline(
         if (next_root_m - root_m).abs() > 7 && next_root_m + 12 <= 51 {
             next_root_m += 12;
         }
+        if next_root_m > 51 {
+            next_root_m -= 12;
+        }
         let approach_m = if next_root_m > root_m {
             next_root_m - 1
         } else {
             next_root_m + 1
         };
-        let fifth_m = if root_m + 7 <= 52 { root_m + 7 } else { root_m - 5 };
-        let third_pc = chord
-            .guide_tones()
-            .first()
-            .map(|g| g.chroma() as i32)
-            .unwrap_or((root_pc + 4) % 12);
-        let mut third_m = 36 + third_pc;
-        if (third_m - root_m).abs() > 6 && third_m + 12 <= 52 {
-            third_m += 12;
-        }
+
+        // True chord intervals (NEVER natural 5th over m7b5 or dim7!)
+        let fifth_iv: i32 = match chord.quality {
+            ChordQuality::HalfDiminished7 | ChordQuality::Diminished7 | ChordQuality::Diminished => 6,
+            ChordQuality::Augmented | ChordQuality::Augmented7 => 8,
+            _ => 7,
+        };
+        let third_iv: i32 = match chord.quality {
+            ChordQuality::Minor
+            | ChordQuality::Minor7
+            | ChordQuality::Minor6
+            | ChordQuality::MinorMajor7
+            | ChordQuality::HalfDiminished7
+            | ChordQuality::Diminished7
+            | ChordQuality::Diminished => 3,
+            _ => 4,
+        };
+        let seventh_iv: i32 = match chord.quality {
+            ChordQuality::Major7 | ChordQuality::MinorMajor7 => 11,
+            ChordQuality::Diminished7 => 9,
+            _ => 10,
+        };
+        let second_iv: i32 = if chord.quality == ChordQuality::HalfDiminished7 { 1 } else { 2 };
+        let fifth_m = if root_m + fifth_iv <= 53 {
+            root_m + fifth_iv
+        } else {
+            root_m + fifth_iv - 12
+        };
+        let third_m = if root_m + third_iv <= 53 {
+            root_m + third_iv
+        } else {
+            root_m + third_iv - 12
+        };
+        let second_m = (root_m + second_iv).clamp(34, 53);
+        let fourth_m = (root_m + 5).clamp(34, 53);
+        let sixth_m = (root_m + 9).clamp(34, 53);
+        let low_sev_m = (root_m + seventh_iv - 12).clamp(34, 52);
+        let low_six_m = (root_m + 9 - 12).clamp(34, 52);
 
         let span_beats = span.duration.to_f64().round() as i64;
         match style {
@@ -607,6 +662,7 @@ fn build_bassline(
                         });
                         b += 2;
                     }
+                    prev_midi = approach_m;
                 }
             }
             CompingStyle::BoomBapChops => {
@@ -661,6 +717,7 @@ fn build_bassline(
                         });
                         b += 2;
                     }
+                    prev_midi = approach_m;
                 }
             }
             CompingStyle::OpenTenthRub => {
@@ -681,36 +738,112 @@ fn build_bassline(
                         velocity: 84,
                         voice_index: 0,
                     });
+                    prev_midi = m;
                     b += 2;
                 }
             }
             _ => {
-                // Classic 4-to-the-bar swinging walking upright bass with legato quarter-note pulse!
-                let flip = (lcg_next(rng) & 1) == 0;
-                for b in 0..span_beats {
-                    let pos = span.onset + Rational::from_int(b);
-                    let m = if b == 0 {
-                        root_m
-                    } else if b + 1 == span_beats {
-                        approach_m
-                    } else if b % 4 == 1 {
-                        if flip { third_m } else { fifth_m }
-                    } else if b % 4 == 2 {
-                        if flip { fifth_m } else { third_m }
-                    } else if root_m + 2 <= 51 {
-                        root_m + 2
-                    } else {
-                        root_m - 2
+                // Authentic Ray Brown / Paul Chambers 4-to-the-bar walking upright bass!
+                // Mixes ascending scalar walks, descending scalar walks, and chordal arches,
+                // walks continuously across multi-bar spans, weights 2 & 4 with the hi-hat,
+                // and drops subtle swung ghost skip-notes on "and" of 4 every 4 bars!
+                let walk_pick = (lcg_next(rng) % 4) as usize;
+                let mut local_walk: Vec<i32> = Vec::with_capacity(span_beats as usize);
+                if span_beats <= 2 {
+                    local_walk.push(root_m);
+                    if span_beats == 2 {
+                        local_walk.push(approach_m);
+                    }
+                } else if span_beats == 4 {
+                    match walk_pick {
+                        // Ascending scalar: R -> 2 -> 3 -> approach
+                        0 => local_walk.extend([root_m, second_m, third_m, approach_m]),
+                        // Descending scalar (if room above E1): R -> low 7 -> low 6 -> approach
+                        1 if root_m >= 41 => local_walk.extend([root_m, low_sev_m, low_six_m, approach_m]),
+                        // Classic chordal climb: R -> 3 -> 5 -> approach
+                        2 => local_walk.extend([root_m, third_m, fifth_m, approach_m]),
+                        // Arch walk: R -> 5 -> 3 -> approach
+                        _ => local_walk.extend([root_m, fifth_m, third_m, approach_m]),
+                    }
+                } else {
+                    // Multi-bar continuous walking arch (e.g. 2-bar Gm6, 4-bar Blues, 8-bar So What Dm7!)
+                    // Walks smoothly up & down the scale instead of repeating the same 4 notes!
+                    let cycle = [
+                        root_m,
+                        second_m,
+                        third_m,
+                        fourth_m,
+                        fifth_m,
+                        sixth_m.min(53),
+                        fifth_m,
+                        third_m,
+                        root_m,
+                        low_sev_m,
+                        low_six_m,
+                        fifth_m.min(root_m + fifth_iv - 12).max(34),
+                        third_m,
+                        second_m,
+                        fifth_m,
+                        approach_m,
+                    ];
+                    for b in 0..span_beats {
+                        if b == 0 {
+                            local_walk.push(root_m);
+                        } else if b + 1 == span_beats {
+                            local_walk.push(approach_m);
+                        } else {
+                            let ci = ((b as usize) + (walk_pick * 4)) % cycle.len();
+                            local_walk.push(cycle[ci]);
+                        }
+                    }
+                }
+
+                for (bi, &m) in local_walk.iter().enumerate() {
+                    let pos = span.onset + Rational::from_int(bi as i64);
+                    // Authentic jazz walking weight: strong grounded 1, juicy buoyant lift on 2 & 4!
+                    let global_beat = (pos.to_f64().round() as usize) % 4;
+                    let vel = match global_beat {
+                        0 => 90,
+                        1 => 93, // Beat 2 hi-hat lock!
+                        2 => 86,
+                        _ => 92, // Beat 4 hi-hat lock!
                     };
-                    let vel = if b % 2 == 0 { 92 } else { 84 };
-                    notes.push(JamNote {
-                        onset: pos,
-                        duration: Rational::new(95, 100).unwrap(),
-                        pitch: pitch_from_midi_flat(m),
-                        velocity: vel,
-                        voice_index: 0,
-                    });
+                    // Subtle Ray Brown swung skip-note ghost pickup on "and" of 4 every 4 bars!
+                    let is_skip_bar = global_beat == 3 && (bar_counter % 4 == 3);
+                    if is_skip_bar {
+                        notes.push(JamNote {
+                            onset: pos,
+                            duration: Rational::new(48, 100).unwrap(),
+                            pitch: pitch_from_midi_flat(m),
+                            velocity: vel,
+                            voice_index: 0,
+                        });
+                        // Soft ghosted skip note ("and" of 4) pulling into the next Beat 1!
+                        let ghost_m = if (next_root_m - m).abs() <= 2 {
+                            (m + if next_root_m >= m { 1 } else { -1 }).clamp(34, 53)
+                        } else {
+                            approach_m
+                        };
+                        notes.push(JamNote {
+                            onset: pos + Rational::new(1, 2).unwrap(),
+                            duration: Rational::new(44, 100).unwrap(),
+                            pitch: pitch_from_midi_flat(ghost_m),
+                            velocity: 68,
+                            voice_index: 0,
+                        });
+                    } else {
+                        notes.push(JamNote {
+                            onset: pos,
+                            duration: Rational::new(96, 100).unwrap(),
+                            pitch: pitch_from_midi_flat(m),
+                            velocity: vel,
+                            voice_index: 0,
+                        });
+                    }
                     prev_midi = m;
+                    if global_beat == 3 {
+                        bar_counter += 1;
+                    }
                 }
             }
         }
@@ -805,6 +938,8 @@ fn build_comping_for_span(
         let is_last_bar_of_period = is_period_setup && (b + rem.min(4) >= span_beats);
 
         if rem >= 4 {
+            // On multi-bar static chords (2+ bars), gently breathe across Barry's 6th-diminished inversions!
+            let bar_shift = (((b / 4) % 2) as i32) * 2;
             if bar_is_breath
                 && matches!(
                     style,
@@ -816,83 +951,83 @@ fn build_comping_for_span(
                 // Interactive Barry 6th-Diminished Movement Fill inside the soloist's breathing rest!
                 // Steps smoothly I6 (0) -> passing dim (+1) -> inverted I6 (+2) to converse with the soloist.
                 did_fill = true;
-                hits.push((off + 1, 2, 0, v_lo, false));
-                hits.push((off + 3, 2, 1, v_hi, false));
-                hits.push((off + 5, 3, 2, v_hi.saturating_sub(2), false));
+                hits.push((off + 1, 2, bar_shift, v_lo, false));
+                hits.push((off + 3, 2, bar_shift + 1, v_hi, false));
+                hits.push((off + 5, 3, bar_shift + 2, v_hi.saturating_sub(2), false));
             } else {
                 match style {
                     CompingStyle::SwingSyncopated => {
                         if bar_is_active {
                             // Ultra-clean sparse pocket under active soloist: Charleston or single cushion!
-                            match pattern_pick % 3 {
+                            match (pattern_pick + (b as usize / 4)) % 3 {
                                 0 => {
-                                    hits.push((off + 0, 3, 0, v_hi, false));
-                                    hits.push((off + 3, 2, 1, v_lo, false));
+                                    hits.push((off + 0, 3, bar_shift, v_hi, false));
+                                    hits.push((off + 3, 2, bar_shift + 1, v_lo, false));
                                 }
                                 1 => {
-                                    hits.push((off + 3, 4, 0, v_hi, false));
+                                    hits.push((off + 3, 4, bar_shift, v_hi, false));
                                 }
                                 _ => {
-                                    hits.push((off + 1, 3, 0, v_hi, false));
+                                    hits.push((off + 1, 3, bar_shift, v_hi, false));
                                 }
                             }
                         } else {
-                            match pattern_pick {
+                            match (pattern_pick + (b as usize / 4)) % 4 {
                                 0 => {
-                                    hits.push((off + 0, 3, 0, v_hi, false));
-                                    hits.push((off + 3, 2, 1, v_lo, false));
+                                    hits.push((off + 0, 3, bar_shift, v_hi, false));
+                                    hits.push((off + 3, 2, bar_shift + 1, v_lo, false));
                                 }
                                 1 => {
-                                    hits.push((off + 1, 3, 0, v_hi, false));
-                                    hits.push((off + 7, 1, 1, v_lo, false));
+                                    hits.push((off + 1, 3, bar_shift, v_hi, false));
+                                    hits.push((off + 7, 1, bar_shift + 1, v_lo, false));
                                 }
                                 2 => {
-                                    hits.push((off + 0, 4, 0, v_hi, false));
-                                    hits.push((off + 4, 2, 1, v_lo, false));
+                                    hits.push((off + 0, 4, bar_shift, v_hi, false));
+                                    hits.push((off + 4, 2, bar_shift + 1, v_lo, false));
                                 }
                                 _ => {
-                                    hits.push((off + 3, 4, 0, v_hi, false));
+                                    hits.push((off + 3, 4, bar_shift, v_hi, false));
                                 }
                             }
                         }
                     }
                     CompingStyle::FourBeatPulse => {
                         // Bouncy 1-2-3-4 left-hand pulse climbing gently through 6th-diminished!
-                        hits.push((off + 0, 2, 0, v_hi, false));
-                        hits.push((off + 2, 2, 1, v_lo, false));
-                        hits.push((off + 4, 2, 2, v_hi.saturating_sub(2), false));
-                        hits.push((off + 6, 2, 1, v_lo, false));
+                        hits.push((off + 0, 2, bar_shift, v_hi, false));
+                        hits.push((off + 2, 2, bar_shift + 1, v_lo, false));
+                        hits.push((off + 4, 2, bar_shift + 2, v_hi.saturating_sub(2), false));
+                        hits.push((off + 6, 2, bar_shift + 1, v_lo, false));
                     }
                     CompingStyle::RootlessFloat => {
                         // Velvety watercolor chords with generous sustain & space
                         if bar_is_active || pattern_pick % 2 == 0 {
-                            hits.push((off + 0, 6, 0, v_hi.saturating_sub(3), false));
+                            hits.push((off + 0, 6, bar_shift, v_hi.saturating_sub(3), false));
                         } else {
-                            hits.push((off + 0, 4, 0, v_hi.saturating_sub(3), false));
-                            hits.push((off + 5, 3, 2, v_lo, false));
+                            hits.push((off + 0, 4, bar_shift, v_hi.saturating_sub(3), false));
+                            hits.push((off + 5, 3, bar_shift + 2, v_lo, false));
                         }
                     }
                     CompingStyle::BossaClave => {
                         // Silky 3-2 Bossa Clave rhythm
                         if (bar_idx + (b as usize / 4)) % 2 == 0 {
-                            hits.push((off + 0, 3, 0, v_hi, false));
-                            hits.push((off + 3, 3, 1, v_lo, false));
-                            hits.push((off + 6, 2, 0, v_lo, false));
+                            hits.push((off + 0, 3, bar_shift, v_hi, false));
+                            hits.push((off + 3, 3, bar_shift + 1, v_lo, false));
+                            hits.push((off + 6, 2, bar_shift, v_lo, false));
                         } else {
-                            hits.push((off + 2, 3, 0, v_hi, false));
-                            hits.push((off + 5, 3, 1, v_lo, false));
+                            hits.push((off + 2, 3, bar_shift, v_hi, false));
+                            hits.push((off + 5, 3, bar_shift + 1, v_lo, false));
                         }
                     }
                     CompingStyle::BoomBapChops => {
                         // Lush Neo-Soul / Dusty Rhodes chords with half-step chromatic slide-in!
-                        hits.push((off + 0, 4, 0, v_hi.saturating_add(6), false));
-                        hits.push((off + 5, 3, 2, v_hi, true));
+                        hits.push((off + 0, 4, bar_shift, v_hi.saturating_add(6), false));
+                        hits.push((off + 5, 3, bar_shift + 2, v_hi, true));
                     }
                     CompingStyle::OpenTenthRub => {
                         // Spacious nocturnal open-10th + delicate shimmer answer
-                        hits.push((off + 0, 6, 0, v_hi, false));
+                        hits.push((off + 0, 6, bar_shift, v_hi, false));
                         if !bar_is_active && pattern_pick % 2 == 0 {
-                            hits.push((off + 6, 2, 1, v_lo, false));
+                            hits.push((off + 6, 2, bar_shift + 1, v_lo, false));
                         }
                     }
                 }
@@ -1033,6 +1168,7 @@ fn build_crate_dig_pads(
     let pad_beats: f64 = if total_beats >= 64.0 { 4.0 } else { 2.0 };
     let sample_stride = (total_beats / 8.0).max(2.0);
     let mut pads = Vec::with_capacity(8);
+    let mut prev_midis: Vec<i32> = Vec::new();
     let mut prev_center = 58.0;
 
     for pad_i in 0..8_usize {
@@ -1045,7 +1181,9 @@ fn build_crate_dig_pads(
             .unwrap();
         let chord = &span.value;
         let scale = primary_scale(chord);
-        let (step, center) = choose_smooth_step(chord, scale, CompingStyle::BoomBapChops, prev_center, false);
+        let (step, next_midis, center) =
+            choose_smooth_step(chord, scale, CompingStyle::BoomBapChops, &prev_midis, prev_center, false);
+        prev_midis = next_midis;
         prev_center = center;
 
         let mut pad_notes = Vec::new();
@@ -1496,12 +1634,20 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
 
     // 6. Interactive, Phrase-Aware Voice-Led Comping listening directly to `phrase_windows`!
     let mut span_voicings: Vec<(Vec<Pitch>, Vec<Pitch>, String)> = Vec::new();
+    let mut prev_comp_midis: Vec<i32> = Vec::new();
     let mut prev_comp_center = 58.0; // Warm jazz piano sweet spot (Bb3)
     for ev in progression.events() {
         let sc = primary_scale(&ev.value);
         let bar_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
-        let (smooth_step, next_center) =
-            choose_smooth_step(&ev.value, sc, req.comp_style, prev_comp_center, has_solo);
+        let (smooth_step, next_midis, next_center) = choose_smooth_step(
+            &ev.value,
+            sc,
+            req.comp_style,
+            &prev_comp_midis,
+            prev_comp_center,
+            has_solo,
+        );
+        prev_comp_midis = next_midis;
         prev_comp_center = next_center;
 
         let (comp_notes, lh, rh, comp_act) = build_comping_for_span(
