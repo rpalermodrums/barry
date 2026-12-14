@@ -1990,3 +1990,338 @@ pub fn story_two_lenses(mode: &str, piano: bool) -> Result<JsValue, JsValue> {
 
     build_story_response(evs, cues, bpm, 0.56, 14.0, piano)
 }
+
+// ============================================================================
+// Six Load-Bearing Jazz Piano Textures (Same Progression, Six Classic Worlds!)
+// ============================================================================
+
+/// Play the EXACT same classic jazz progression (`Dm7 | G7 | Cmaj7 | A7alt | Dm7 | G7 | C6 | G7`)
+/// in 6 essential, load-bearing jazz piano voicing & comping architectures!
+#[wasm_bindgen(js_name = "storyTextureShowcase")]
+pub fn story_texture_showcase(texture: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+
+    match texture {
+        "shells" => {
+            // Lean 2-note LH shells (root + 7th / 3rd) punching rhythmically while a crisp bebop line sings on top!
+            let bpm = 150.0;
+            let spb = 60.0 / bpm;
+            let prog = Timeline::from_events(vec![
+                TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "Dm7".parse().unwrap()),
+                TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "G7".parse().unwrap()),
+                TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "Cmaj7".parse().unwrap()),
+                TimedEvent::new(Rational::from_int(12), Rational::from_int(4), "A7alt".parse().unwrap()),
+                TimedEvent::new(Rational::from_int(16), Rational::from_int(4), "Dm7".parse().unwrap()),
+                TimedEvent::new(Rational::from_int(20), Rational::from_int(4), "G7".parse().unwrap()),
+                TimedEvent::new(Rational::from_int(24), Rational::from_int(8), "C6".parse().unwrap()),
+            ]);
+            let line = generate_phrased_bebop_line(&prog, Meter::COMMON, "A4".parse().unwrap(), 7)
+                .map_err(to_js_err)?;
+            let trio = build_trio_arrangement(&prog, &line, SpreadKind::Drop2);
+
+            // Walking upright bass
+            for ev in trio.bass.events() {
+                evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value, 84).with_voice(0)));
+            }
+            // Sparse, punchy 2-note LH shells (beat 1 & syncopated 2&!)
+            let shells: [(i64, &str, [&str; 2]); 7] = [
+                (0, "Dm7", ["D3", "C4"]),
+                (4, "G7", ["G2", "F3"]),
+                (8, "Cmaj7", ["C3", "B3"]),
+                (12, "A7alt", ["A2", "G3"]),
+                (16, "Dm7", ["D3", "C4"]),
+                (20, "G7", ["G2", "F3"]),
+                (24, "C6", ["C3", "A3"]),
+            ];
+            for &(bar_b, sym, sh) in &shells {
+                for &(off_num, off_den, dur_num, dur_den) in &[(0, 1, 1, 1), (3, 2, 3, 2)] {
+                    let on = Rational::from_int(bar_b) + Rational::new(off_num, off_den).unwrap();
+                    let dr = Rational::new(dur_num, dur_den).unwrap();
+                    for (vi, s) in sh.iter().enumerate() {
+                        evs.push(TimedEvent::new(on, dr, NoteEvent::new(s.parse().unwrap(), 74).with_voice(1 + vi)));
+                    }
+                }
+                cues.push(StoryCue {
+                    start_sec: bar_b as f64 * spb,
+                    end_sec: (bar_b + 4) as f64 * spb,
+                    title: format!("Lean 2-Note Shell ({sym}: {} + {}) + Singing Line", sh[0], sh[1]),
+                    caption: "Zero clutter in the left hand—just two razor-sharp anchor notes (root + 7th/6th) punching syncopated kicks so the right-hand line cuts like a horn!".into(),
+                    lh_pitches: sh.iter().map(|s| (*s).into()).collect(),
+                    rh_pitches: line
+                        .timeline
+                        .events()
+                        .iter()
+                        .find(|e| e.onset >= Rational::from_int(bar_b))
+                        .map(|e| vec![e.value.pitch.to_string()])
+                        .unwrap_or_default(),
+                    accent_pitches: sh.iter().map(|s| (*s).into()).collect(),
+                    badge: "Lean Shells".into(),
+                });
+            }
+            for ev in line.timeline.events() {
+                evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value.pitch, 108).with_voice(6)));
+            }
+            build_story_response_ex(evs, cues, bpm, 0.62, 0.0, piano, true, true)
+        }
+        "rootless" => {
+            // Floating Rootless Type A/B voicings (no roots in the hands—only 1–2 fingers move by half-step!) + Quartal shimmer over upright bass!
+            let bpm = 92.0;
+            let spb = 60.0 / bpm;
+            let bars: [(&str, &str, &str, [&str; 2], &[&str], &[&str], i64); 8] = [
+                ("Dm9 (Rootless Type A: F–A–C–E)", "No D in the hands! Notice F–A–C–E is literally Fmaj7 (1-note borrow from F6) floating over the upright bass.", "Rootless A", ["D2", "A2"], &["F3", "A3", "C4", "E4"], &["C4"], 4),
+                ("G13 (Move ONE Finger: C → B!)", "Keep F, A, and E glued in place—slide ONLY C down a half-step to B! Instant velvety G13 (Barry's Dm6 + B)!", "1-Finger Move!", ["G2", "D2"], &["F3", "A3", "B3", "E4"], &["B3"], 4),
+                ("Cmaj9 (Smooth Glide: E–G–B–D)", "Two fingers step down a half-step into E–G–B–D (Barry's Major 6th on the 5th: G6 color!).", "Watercolor Glide", ["C2", "G2"], &["E3", "G3", "B3", "D4"], &["E3", "D4"], 4),
+                ("A7(b9,b13) (Dark Half-Step Shift)", "F# and C# shift gently into G–Bb–C#–F—tension without a single heavy jump.", "Altered Float", ["A2", "E2"], &["G3", "Bb3", "C#4", "F4"], &["Bb3", "F4"], 4),
+                ("Dm11 (Dreamy Stacked-4ths Quartal!)", "Stack pure 4ths (F–Bb? No: E–A–D–G / D–G–C–F–A): modern modal shimmer born from contrary moves on the diminished parent!", "Quartal Shimmer", ["D2", "A2"], &["F3", "B3", "E4", "A4"], &["E4", "A4"], 4),
+                ("G7alt (Rootless Tritone's Minor)", "Ab minor 6th tones (F–Ab–B–Eb) floating transparently over a deep walking G bass.", "Tritone's Minor", ["G2", "Db2"], &["F3", "Ab3", "B3", "Eb4"], &["Ab3", "Eb4"], 4),
+                ("C6/9 (Open Stacked-4ths Home)", "E–A–D–G: pure stacked 4ths glowing warmly over low C—zero mud, infinite air.", "6/9 Quartal", ["C2", "G2"], &["E3", "A3", "D4", "G4"], &["A3", "D4"], 4),
+                ("C6/9 Final Shimmer", "Notice how the pianist's hands barely moved 3 inches across the entire 8-bar progression!", "Effortless", ["C2", "C2"], &["E3", "G3", "A3", "D4"], &[], 4),
+            ];
+            let mut beat = 0i64;
+            for (title, cap, badge, bass2, rh, acc, db) in bars {
+                let on = Rational::from_int(beat);
+                // Walking upright bass on beats 1 & 3 (half-note ballad feel)
+                evs.push(TimedEvent::new(on, Rational::from_int(2), NoteEvent::new(bass2[0].parse().unwrap(), 86).with_voice(0)));
+                evs.push(TimedEvent::new(on + Rational::from_int(2), Rational::from_int(2), NoteEvent::new(bass2[1].parse().unwrap(), 80).with_voice(0)));
+                // Soft rootless piano comping on beat 1 and gentle breath re-strike on beat 3&
+                for (vi, s) in rh.iter().enumerate() {
+                    evs.push(TimedEvent::new(on, Rational::new(5, 2).unwrap(), NoteEvent::new(s.parse().unwrap(), 86).with_voice(1 + vi)));
+                    evs.push(TimedEvent::new(on + Rational::new(5, 2).unwrap(), Rational::new(3, 2).unwrap(), NoteEvent::new(s.parse().unwrap(), 74).with_voice(1 + vi)));
+                }
+                cues.push(StoryCue {
+                    start_sec: beat as f64 * spb,
+                    end_sec: (beat + db) as f64 * spb,
+                    title: title.into(),
+                    caption: cap.into(),
+                    lh_pitches: vec![bass2[0].into()],
+                    rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+                    accent_pitches: acc.iter().map(|s| (*s).into()).collect(),
+                    badge: badge.into(),
+                });
+                beat += db;
+            }
+            build_story_response_ex(evs, cues, bpm, 0.60, 14.0, piano, true, true)
+        }
+        "four_beat" => {
+            // Steady 4-to-the-bar LH guitar-like pulse (`1-2-3-4`) + singing octave-and-6th RH melody floating behind the beat!
+            let bpm = 124.0;
+            let spb = 60.0 / bpm;
+            let bars: [(&str, &[&str], &[(&str, &str, i64, i64)]); 8] = [
+                ("Dm7 · 4-to-the-Bar LH Pulse", &["D2", "F3", "C4"], &[("A4", "A5", 0, 2), ("F4", "F5", 2, 2)]),
+                ("G7 · Strumming Quarter-Note Groove", &["G2", "F3", "B3"], &[("E4", "E5", 0, 2), ("D4", "D5", 2, 2)]),
+                ("C6 · Singing Octave + 6th Block Melody", &["C2", "E3", "A3"], &[("G4", "G5", 0, 3), ("E4", "E5", 3, 1)]),
+                ("A7 · Passing Diminished Lift", &["A2", "G3", "C#4"], &[("F4", "F5", 0, 2), ("E4", "E5", 2, 2)]),
+                ("Dm7 · Climbing Back Up", &["D2", "F3", "C4"], &[("A4", "A5", 0, 2), ("C5", "C6", 2, 2)]),
+                ("G7(b9) · Soulful Tension", &["G2", "F3", "Ab3"], &[("B4", "B5", 0, 2), ("Ab4", "Ab5", 2, 2)]),
+                ("Fm6 · Gospel Plagal Pull", &["F2", "Ab3", "D4"], &[("A4", "A5", 0, 2), ("G4", "G5", 2, 2)]),
+                ("C6 · Joyful Home Resolution!", &["C2", "E3", "A3"], &[("E4", "E5", 0, 4)]),
+            ];
+            let mut beat = 0i64;
+            for (title, lh, rh_steps) in bars {
+                // Steady 4-beat LH rhythm-guitar quarter-note pulse!
+                for b in 0..4i64 {
+                    let on = Rational::from_int(beat + b);
+                    let vel = if b % 2 == 1 { 82 } else { 74 };
+                    for (vi, s) in lh.iter().enumerate() {
+                        evs.push(TimedEvent::new(on, Rational::new(3, 4).unwrap(), NoteEvent::new(s.parse().unwrap(), vel).with_voice(vi)));
+                    }
+                }
+                // Singing RH octave + nested inner harmony tone slightly laid-back!
+                for &(lo, hi, off_b, dur_b) in rh_steps {
+                    let on = Rational::from_int(beat + off_b) + Rational::new(1, 16).unwrap(); // subtle behind-the-beat pocket!
+                    let dur = Rational::from_int(dur_b) - Rational::new(1, 16).unwrap();
+                    let p_lo: Pitch = lo.parse().unwrap();
+                    let p_hi: Pitch = hi.parse().unwrap();
+                    let mid = (p_lo + amadeus_core::Interval::MAJOR_3).simplify();
+                    evs.push(TimedEvent::new(on, dur, NoteEvent::new(p_lo, 92).with_voice(4)));
+                    evs.push(TimedEvent::new(on, dur, NoteEvent::new(mid, 80).with_voice(5)));
+                    evs.push(TimedEvent::new(on, dur, NoteEvent::new(p_hi, 106).with_voice(6)));
+
+                    cues.push(StoryCue {
+                        start_sec: (beat + off_b) as f64 * spb,
+                        end_sec: (beat + off_b + dur_b) as f64 * spb,
+                        title: title.into(),
+                        caption: "Feel the left hand strumming a joyful 1–2–3–4 pulse like a rhythm guitar while the right hand floats singing octave chords slightly behind the beat!".into(),
+                        lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+                        rh_pitches: vec![lo.into(), mid.to_string(), hi.into()],
+                        accent_pitches: vec![hi.into()],
+                        badge: "4-Beat Pulse".into(),
+                    });
+                }
+                beat += 4;
+            }
+            build_story_response_ex(evs, cues, bpm, 0.60, 4.0, piano, true, false)
+        }
+        "upbeat_blocks" => {
+            // Crisp two-hand 5-note block-chord comping kicking squarely on the upbeats (`& of 2` and `& of 4`)!
+            let bpm = 138.0;
+            let spb = 60.0 / bpm;
+            let bars: [(&str, &str, [&str; 2], &[&str], &[&str]); 8] = [
+                ("Dm9 · Upbeat Block Kick!", "Left hand grips 3–7–9 while right hand doubles the melody in octaves with the 5th nested inside—bouncing on the upbeat!", ["D2", "F2"], &["F3", "A3", "C4"], &["E4", "A4", "E5"]),
+                ("G13 · Silky 1-Finger Shift on the '&'!", "Same upbeat bounce—just drop C to B in the left hand and feel that classic hard-bop pocket!", ["G2", "B2"], &["F3", "A3", "B3"], &["E4", "G4", "E5"]),
+                ("Cmaj9 · Bright Octave-Plus-Fifth Top", "Crisp, ringing upper octaves with the 5th locked inside—every upbeat lift makes your head nod!", ["C2", "E2"], &["E3", "G3", "B3"], &["D4", "G4", "D5"]),
+                ("A7alt · Punchy Turnaround Push", "Leading chromatically right back into Dm9...", ["A2", "G2"], &["G3", "Bb3", "C#4"], &["F4", "A4", "F5"]),
+                ("Dm9 · Climbing Higher!", "Lifting the octave top into the bright register!", ["D2", "A2"], &["F3", "A3", "C4"], &["G4", "C5", "G5"]),
+                ("G13b9 · Diminished Upper Sparkle", "Parent diminished color glowing right inside the two-hand block!", ["G2", "D2"], &["F3", "Ab3", "B3"], &["E4", "A4", "E5"]),
+                ("C6/9 · Warm Landing...", "...settling into Barry's Major 6/9 harmony...", ["C2", "G2"], &["E3", "A3", "D4"], &["G4", "C5", "G5"]),
+                ("C6/9 · Final Upbeat Tag!", "Clean, swinging, effortless two-hand bounce!", ["C2", "C2"], &["E3", "G3", "A3"], &["E4", "A4", "E5"]),
+            ];
+            let mut beat = 0i64;
+            for (title, cap, bass2, lh, rh) in bars {
+                let on0 = Rational::from_int(beat);
+                // Walking upright bass on all 4 quarter beats
+                for b in 0..4i64 {
+                    let bp = if b % 2 == 0 { bass2[0] } else { bass2[1] };
+                    evs.push(TimedEvent::new(on0 + Rational::from_int(b), Rational::ONE, NoteEvent::new(bp.parse().unwrap(), 86).with_voice(0)));
+                }
+                // Classic upbeat block-chord hits: Beat 1 (short), Beat 2& (pop!), Beat 4& (anticipation!)
+                for &(num, den, dnum, dden, vel) in &[(0, 1, 1, 2, 82u8), (3, 2, 1, 1, 96), (7, 2, 1, 2, 92)] {
+                    let on = on0 + Rational::new(num, den).unwrap();
+                    let dr = Rational::new(dnum, dden).unwrap();
+                    for (vi, s) in lh.iter().enumerate() {
+                        evs.push(TimedEvent::new(on, dr, NoteEvent::new(s.parse().unwrap(), vel - 12).with_voice(1 + vi)));
+                    }
+                    for (vi, s) in rh.iter().enumerate() {
+                        evs.push(TimedEvent::new(on, dr, NoteEvent::new(s.parse().unwrap(), vel + 6).with_voice(4 + vi)));
+                    }
+                }
+                cues.push(StoryCue {
+                    start_sec: beat as f64 * spb,
+                    end_sec: (beat + 4) as f64 * spb,
+                    title: title.into(),
+                    caption: cap.into(),
+                    lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+                    rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+                    accent_pitches: vec![(*rh.last().unwrap()).into()],
+                    badge: "Upbeat Blocks".into(),
+                });
+                beat += 4;
+            }
+            build_story_response_ex(evs, cues, bpm, 0.62, 4.0, piano, true, true)
+        }
+        "blues_walk" => {
+            // Joyful blues-inflected 6/9 comping + minor-3rd->major-3rd grace slides + chromatic diminished passing walk!
+            let bpm = 136.0;
+            let spb = 60.0 / bpm;
+            let walk: [(&str, &str, &str, &str, &[&str], Option<&str>, i64); 9] = [
+                ("C6/9 · Blues Grace-Note Slide (Eb → E!)", "A tiny blues crush from Eb into E brightens up a warm C6/9 chord immediately!", "Blues Slide", "C2", &["E3", "A3", "D4", "G4"], Some("Eb4"), 3),
+                ("C#°7 · Chromatic Diminished Bridge!", "Barry's 'Put a Diminished Between Every Two Chords' rule walks smoothly upward...", "Dim Bridge", "C#2", &["E3", "G3", "Bb3", "C#4"], None, 1),
+                ("Dm7 · Walking Up the Scale", "...landing joyfully on D minor 7...", "Step Up", "D2", &["F3", "A3", "C4", "E4"], None, 3),
+                ("D#°7 · Second Diminished Bridge!", "...another sparkling half-step diminished lift...", "Dim Bridge", "D#2", &["F#3", "A3", "C4", "D#4"], None, 1),
+                ("Em7 · Bright Peak of the Walk", "...arriving at E minor 7 with sunny syncopation...", "Peak", "E2", &["G3", "B3", "D4", "G4"], None, 2),
+                ("Eb°7 · Silky Chromatic Slide Back Down", "...sliding right down by half-step via Eb°7...", "Chromatic Slide", "Eb2", &["Gb3", "A3", "C4", "Eb4"], None, 2),
+                ("Dm9 → G13 · Snappy Turnaround", "...into a crisp swinging ii–V turnaround...", "Turnaround", "D2", &["F3", "A3", "C4", "E4"], None, 2),
+                ("G13 · Bright Bounce Into Home", "...kicking on the upbeat with a sparkling 13th on top...", "Upbeat Kick", "G2", &["F3", "A3", "B3", "E4"], Some("Bb3"), 2),
+                ("C6/9 · Joyful Blues-Jazz Home!", "Pure swinging joy—blues slides + diminished passing chords + crisp 6/9 voicings!", "Home!", "C2", &["E3", "A3", "D4", "G4"], Some("Eb4"), 4),
+            ];
+            let mut beat = 0i64;
+            for (title, cap, badge, bass, rh, grace, db) in walk {
+                let on = Rational::from_int(beat);
+                let dur = Rational::from_int(db);
+                // Walking upright bass
+                for b in 0..db {
+                    evs.push(TimedEvent::new(on + Rational::from_int(b), Rational::ONE, NoteEvent::new(bass.parse().unwrap(), 86).with_voice(0)));
+                }
+                // Optional crisp 16th-note blues grace-note slide!
+                if let Some(g) = grace {
+                    evs.push(TimedEvent::new(on, Rational::new(1, 6).unwrap(), NoteEvent::new(g.parse().unwrap(), 86).with_voice(7)));
+                }
+                for (vi, s) in rh.iter().enumerate() {
+                    evs.push(TimedEvent::new(on, dur, NoteEvent::new(s.parse().unwrap(), 92).with_voice(1 + vi)));
+                }
+                cues.push(StoryCue {
+                    start_sec: beat as f64 * spb,
+                    end_sec: (beat + db) as f64 * spb,
+                    title: title.into(),
+                    caption: cap.into(),
+                    lh_pitches: vec![bass.into()],
+                    rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+                    accent_pitches: grace.map(|g| vec![g.into()]).unwrap_or_default(),
+                    badge: badge.into(),
+                });
+                beat += db;
+            }
+            build_story_response_ex(evs, cues, bpm, 0.62, 6.0, piano, true, true)
+        }
+        _ => {
+            // "open_crunch": Wide open-10th cathedral left hand + luminous next-door Retained-Borrow crunches!
+            let bpm = 80.0;
+            let spb = 60.0 / bpm;
+            let steps: [(&str, &str, &str, &[&str], &[&str], &[&str], i64); 6] = [
+                ("Dm9 · Wide Open 10th + Inner Rub", "A wide low D–A–F frame lets E and F shimmer warmly a half-step apart.", "Open 10th", &["D2", "A2", "F3"], &["C4", "E4", "F4"], &["E4", "F4"], 3),
+                ("G7(b9,13) · Retained Root Crunch", "Parent B°7 (Ab–B–F) + 13th E with a spicy b9 rub against G.", "Semitone Rub", &["G2", "F3"], &["G3", "Ab3", "B3", "E4"], &["G3", "Ab3"], 3),
+                ("Cmaj6(add4) · Major [3–4–6] Cluster", "C6 home with F from B°7 held right against E—tangy sea-salt crunch!", "Cluster Bite", &["C2", "G2"], &["E3", "F3", "A3", "D4"], &["E3", "F3"], 4),
+                ("A7#9 · Angular Half-Step Bite", "Simultaneous minor 3rd (C) and major 3rd (C#) ringing together cleanly.", "#9 Clash", &["A2", "G3"], &["C4", "C#4", "E4"], &["C4", "C#4"], 2),
+                ("Dm7 → G7b9 · Sparse Tritone Frame", "Stripped to bare essential intervals—space and silence do half the work.", "Sparse Frame", &["G2", "F3"], &["Ab3", "B3", "D4"], &["Ab3"], 2),
+                ("Cmaj7 · Shimmering Top Halo!", "Wide open 10th (C–G–E) beneath B4 and C5 ringing together like stained glass!", "Halo!", &["C2", "G2", "E3"], &["A3", "B3", "C4"], &["B3", "C4"], 4),
+            ];
+            let mut beat = 0i64;
+            for (t, cap, badge, lh, rh, acc, db) in steps {
+                let on = Rational::from_int(beat);
+                let dur = Rational::from_int(db);
+                for (i, s) in lh.iter().enumerate() {
+                    evs.push(TimedEvent::new(on, dur, NoteEvent::new(s.parse().unwrap(), 86).with_voice(i)));
+                }
+                for (i, s) in rh.iter().enumerate() {
+                    evs.push(TimedEvent::new(on, dur, NoteEvent::new(s.parse().unwrap(), 96).with_voice(4 + i)));
+                }
+                cues.push(StoryCue {
+                    start_sec: beat as f64 * spb,
+                    end_sec: (beat + db) as f64 * spb,
+                    title: t.into(),
+                    caption: cap.into(),
+                    lh_pitches: lh.iter().map(|s| (*s).into()).collect(),
+                    rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+                    accent_pitches: acc.iter().map(|s| (*s).into()).collect(),
+                    badge: badge.into(),
+                });
+                beat += db;
+            }
+            build_story_response(evs, cues, bpm, 0.5, 14.0, piano)
+        }
+    }
+}
+
+/// Concert Showcase (~21s): Floating Rootless Trio Ballad (Upright Bass + Watercolor Rootless Voicings + Lyrical Melody!)
+#[wasm_bindgen(js_name = "storyRootlessBallad")]
+pub fn story_rootless_ballad(piano: bool) -> Result<JsValue, JsValue> {
+    let bpm = 78.0;
+    let spb = 60.0 / bpm;
+    let bars: [(&str, &str, [&str; 2], &[&str], &[(&str, i64, i64)]); 7] = [
+        ("Fmaj9 · Floating Rootless Opening", "No F in the left hand—A–C–E–G floats weightlessly above the warm acoustic upright bass.", ["F2", "C3"], &["A3", "C4", "E4", "G4"], &[("A4", 0, 2), ("C5", 2, 2)]),
+        ("Gm9 → C13 · One-Finger Inner Glide", "Watch the inner voices glide smoothly by half-steps while the melody breathes slowly overhead.", ["G2", "C2"], &["Bb3", "D4", "F4", "A4"], &[("F5", 0, 2), ("E5", 2, 1), ("D5", 3, 1)]),
+        ("Am11 · Stacked-4ths Quartal Bloom", "Open fourths glow like watercolor—spacious, unhurried, and deeply lyrical.", ["A2", "D2"], &["G3", "C4", "F4", "A4"], &[("C5", 0, 3), ("Bb4", 3, 1)]),
+        ("Gm9 · C7alt (Tritone's Minor)", "Db minor 6th colors float softly over low C before melting toward home...", ["G2", "C2"], &["Bb3", "Db4", "E4", "Ab4"], &[("A4", 0, 2), ("G4", 2, 2)]),
+        ("Bbmaj9#11 · Luminous Lydian Lift", "Major 6th on the 5th (F6 over Bb!) creates a floating, sunlit stillness.", ["Bb2", "F2"], &["A3", "C4", "D4", "G4"], &[("A4", 0, 2), ("C5", 2, 2)]),
+        ("Bbm6 · Heart-Melting Plagal Minor", "Barry's Minor 6th on the 4th—poignant, warm, and timeless.", ["Bb2", "Eb2"], &["Ab3", "Db4", "F4", "G4"], &[("Db5", 0, 2), ("C5", 2, 2)]),
+        ("F6/9 · Weightless Stacked-4ths Home", "G–C–D–A–F ringing gently in concert-hall space as the upright bass settles home.", ["F2", "F2"], &["A3", "D4", "G4", "C5"], &[("F5", 0, 4)]),
+    ];
+
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut beat = 0i64;
+    for (title, cap, bass2, lh, mel) in bars {
+        let on = Rational::from_int(beat);
+        evs.push(TimedEvent::new(on, Rational::from_int(2), NoteEvent::new(bass2[0].parse().unwrap(), 84).with_voice(0)));
+        evs.push(TimedEvent::new(on + Rational::from_int(2), Rational::from_int(2), NoteEvent::new(bass2[1].parse().unwrap(), 78).with_voice(0)));
+        for (vi, s) in lh.iter().enumerate() {
+            evs.push(TimedEvent::new(on, Rational::from_int(4), NoteEvent::new(s.parse().unwrap(), 76).with_voice(1 + vi)));
+        }
+        for &(mp, off, dur) in mel {
+            evs.push(TimedEvent::new(on + Rational::from_int(off), Rational::from_int(dur), NoteEvent::new(mp.parse().unwrap(), 102).with_voice(6)));
+            cues.push(StoryCue {
+                start_sec: (beat + off) as f64 * spb,
+                end_sec: (beat + off + dur) as f64 * spb,
+                title: format!("{title} · Melody {mp}"),
+                caption: cap.into(),
+                lh_pitches: vec![bass2[0].into()],
+                rh_pitches: lh.iter().map(|s| (*s).into()).chain(std::iter::once(mp.into())).collect(),
+                accent_pitches: vec![mp.into()],
+                badge: "Rootless Trio".into(),
+            });
+        }
+        beat += 4;
+    }
+    build_story_response_ex(evs, cues, bpm, 0.56, 12.0, piano, true, true)
+}
