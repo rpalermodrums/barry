@@ -5,15 +5,19 @@ use amadeus_core::{
 };
 use barry_core::{
     all_5432_phrases, analyze_progression, are_brothers, arrange_solo_piano, audit_melody,
-    bipolar_morph, build_trio_arrangement, builtin_solo_pieces, builtin_standards,
-    chromatic_scale_rule, contrary_motion_cycle, cross_parent_hops, descend_with_half_steps,
+    barry_chromatic_scale, bipolar_morph, build_trio_arrangement, builtin_solo_pieces,
+    builtin_standards, chromatic_scale_rule, collapse_ii_v_to_dominant, contrary_motion_cycle,
+    contrary_split_cycle, cross_parent_hops, descend_with_half_steps, descend_with_metric_start,
     diminished_arpeggio_on_dom, dominant_eight_triads, dominant_four_minors, explain_any_voicing,
-    explain_as_borrow, four_brothers, generate_bebop_line, guitar_drop_cycle,
-    harmonize_line_locked_hands, harmonize_melody, important_minor, monk_voicing_corpus,
-    move_under_melody, reharmonize_progression, tritones_minor, valid_half_step_rules,
-    BebopScaleFamily, BipolarClass, BipolarMove, DiminishedHypercube, DiminishedParent,
-    HarmonizeConfig, HypercubeVertexClass, LhAnchorKind, SixthDimKind, SixthDimScale, SoloStyle,
-    SpreadKind, TriadDirection,
+    explain_as_borrow, four_brothers, four_resolutions_to_tonic, generate_bebop_line,
+    generate_phrased_bebop_line, guitar_drop_cycle, harmonize_line_locked_hands, harmonize_melody,
+    important_minor, insert_diminished_bridges, monk_voicing_corpus, move_under_melody,
+    put_minor_in_front_of_dominants, reharmonize_progression, sixth_dim_triads,
+    sixth_dim_two_voice, triads_up_scale_down, tritones_minor, valid_half_step_rules,
+    BebopScaleFamily, BipolarClass, BipolarMove, ChromaticSkipStyle, ContrarySplit,
+    DiminishedHypercube, DiminishedParent, HarmonizeConfig, HypercubeVertexClass, LhAnchorKind,
+    MetricStart, MotionMode, SixthDimKind, SixthDimScale, SoloStyle, SpreadKind, TriadDirection,
+    TwoVoiceMode,
 };
 
 /// Exhaustive 48-vertex proof of the Q4 Diminished Hypercube Theorem across all 3 diminished parents.
@@ -474,4 +478,157 @@ fn chromatic_rules_5432_and_locked_hands_bebop_proof() {
         assert_eq!(lh_ev.value.top().semitones(), mel_ev.value.pitch.semitones());
         assert_eq!(lh_ev.value.bottom().semitones(), mel_ev.value.pitch.semitones() - 12);
     }
+}
+
+/// Exhaustive 12-key proof of Barry Harris's TRUE Chromatic Scale Rule (natural half-step skip):
+/// Every single downbeat across all 12 keys × ascending & descending × both skip styles is an exact diatonic scale tone!
+#[test]
+fn exhaustive_barry_chromatic_skip_theorem() {
+    for chroma in 0..12u8 {
+        let tonic = SpelledPitchClass::from_chroma(chroma, SpellingPreference::Neutral);
+        let scale = BebopScaleFamily::Major.base_scale(tonic);
+        for asc in [true, false] {
+            for style in [ChromaticSkipStyle::DiatonicVault, ChromaticSkipStyle::ChromaticNeighbor] {
+                let ph = barry_chromatic_scale(tonic, BebopScaleFamily::Major, 4, asc, style);
+                assert_eq!(ph.timeline.len(), 15);
+                // Check every single downbeat (indices 0, 2, 4, ..., 14) is an exact scale degree!
+                for ev in ph.timeline.events().iter().step_by(2) {
+                    assert!(
+                        scale.degree_of(ev.value.pitch.spc()).is_some(),
+                        "downbeat {} not in {scale}",
+                        ev.value.pitch
+                    );
+                }
+                // Must contain exactly 2 natural half-step skips (E-F and B-C)!
+                let skips = ph
+                    .timeline
+                    .events()
+                    .iter()
+                    .filter(|e| e.value.role == barry_core::ToneRole::PivotTone)
+                    .count();
+                assert_eq!(skips, 2, "major scale must trigger exactly 2 natural half-step skips!");
+            }
+        }
+    }
+}
+
+/// Exhaustive proof of Barry's Upbeat ("starting on the 'and'") & Ornamental Triplet Parity Theorem!
+#[test]
+fn exhaustive_upbeat_and_triplet_parity_theorem() {
+    for family in [BebopScaleFamily::Dominant, BebopScaleFamily::Major] {
+        for chroma in 0..12u8 {
+            let tonic = SpelledPitchClass::from_chroma(chroma, SpellingPreference::Neutral);
+            let base = family.base_scale(tonic);
+            for deg in 1..=7u8 {
+                let start = base.degree(deg as i32).unwrap().in_octave(5);
+                let up = descend_with_metric_start(tonic, family, start, MetricStart::UpbeatAnd, 11, None).unwrap();
+                assert_eq!(up.timeline.events()[0].onset, Rational::EIGHTH, "Upbeat must start on beat 1&");
+                // Non-chord-tone upbeat starts (2, 4, 6) immediately land beat 2 on a chord tone -> 100% downbeat lock!
+                if !family.chord_tone_degrees().contains(&deg) && !(family == BebopScaleFamily::Major && deg == 7) {
+                    assert!(
+                        up.downbeat_chord_tone_ratio >= 0.80,
+                        "upbeat non-CT start deg={deg} in {tonic} {family:?} should lock downbeats, got {}",
+                        up.downbeat_chord_tone_ratio
+                    );
+                }
+
+                let trip = descend_with_metric_start(tonic, family, start, MetricStart::TripletOrnament, 8, None).unwrap();
+                assert_eq!(trip.timeline.events()[0].duration, Rational::new(1, 3).unwrap());
+                assert_eq!(trip.timeline.events()[3].onset, Rational::ONE, "descent must launch cleanly on beat 2");
+            }
+        }
+    }
+}
+
+/// Verify 2-Voice (3rds/6ths, Parallel/Contrary), 3-Voice Close & Open Triads, and Orchestral Contrary Splits!
+#[test]
+fn two_voice_three_voice_and_contrary_split_counterpoint_proof() {
+    let sd = SixthDimScale::major6(SpelledPitchClass::C);
+    let thirds = sixth_dim_two_voice(sd, TwoVoiceMode::Thirds, MotionMode::Parallel, 4);
+    let sixths = sixth_dim_two_voice(sd, TwoVoiceMode::Sixths, MotionMode::Parallel, 4);
+    let contrary_6 = sixth_dim_two_voice(sd, TwoVoiceMode::Sixths, MotionMode::Contrary, 4);
+    assert_eq!(thirds.len(), 9);
+    assert_eq!(sixths.len(), 9);
+    assert_eq!(contrary_6.len(), 9);
+
+    let close_tri = sixth_dim_triads(sd, false, 4);
+    let open_tri = sixth_dim_triads(sd, true, 4);
+    assert_eq!(close_tri.len(), 9);
+    assert_eq!(open_tri.len(), 9);
+    assert!(open_tri[0].span_semitones() > close_tri[0].span_semitones());
+
+    for split in [
+        ContrarySplit::TwoUpTwoDown,
+        ContrarySplit::ThreeUpOneDown,
+        ContrarySplit::OneUpThreeDown,
+    ] {
+        let seq = contrary_split_cycle(sd, split, SpreadKind::Drop2, 4, 4);
+        assert!(seq.len() >= 4);
+        assert!(seq.last().unwrap().span_semitones() > seq[0].span_semitones());
+    }
+}
+
+/// Verify Barry's Four Resolutions to Home, Minor-in-Front-of-Dominant, ii-V Collapse, and Diminished Bridges!
+#[test]
+fn four_resolutions_minor_before_dominant_and_diminished_bridges_proof() {
+    let res = four_resolutions_to_tonic(SpelledPitchClass::C);
+    assert_eq!(res.len(), 4);
+    assert!(res[0].approach_symbol.contains("G6"));
+    assert!(res[1].approach_symbol.contains("Fm6"));
+    assert!(res[2].approach_symbol.contains("Dm6"));
+    assert!(res[3].approach_symbol.contains("Abm6"));
+
+    // Rhythm Changes bridge: D7 | G7 | C7 | F7 -> expand to 8 chords (ii-V each), then collapse back to 4!
+    let bridge = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "D7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "G7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "C7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(12), Rational::from_int(4), "F7".parse().unwrap()),
+    ]);
+    let expanded = put_minor_in_front_of_dominants(&bridge);
+    assert_eq!(expanded.len(), 8);
+    assert_eq!(expanded.events()[0].value.to_string(), "Am7");
+    assert_eq!(expanded.events()[2].value.to_string(), "Dm7");
+
+    let collapsed = collapse_ii_v_to_dominant(&expanded);
+    assert_eq!(collapsed.len(), 4);
+    assert_eq!(collapsed.events()[0].value.to_string(), "D7");
+
+    // Diminished Bridges: Cmaj7 -> Dm7 -> Em7 -> Cmaj7 => inserts C#°7 and D#°7!
+    let walk = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "Cmaj7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "Dm7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "Em7".parse().unwrap()),
+    ]);
+    let bridged = insert_diminished_bridges(&walk);
+    assert_eq!(bridged.len(), 5);
+    assert_eq!(bridged.events()[1].value.quality, amadeus_core::ChordQuality::Diminished7);
+    assert_eq!(bridged.events()[3].value.quality, amadeus_core::ChordQuality::Diminished7);
+}
+
+/// Verify Triads-Up/Scale-Down and Human-Phrased Bebop Soloing (real triplets, upbeat launches, & breathing rests)!
+#[test]
+fn human_phrased_bebop_with_triplets_rests_and_upbeats_proof() {
+    let tri = triads_up_scale_down(SpelledPitchClass::G, BebopScaleFamily::Dominant, 1, 4).unwrap();
+    assert_eq!(tri.timeline.len(), 8);
+
+    let autumn = builtin_standards().into_iter().find(|s| s.slug == "autumn-leaves").unwrap();
+    let phrased = generate_phrased_bebop_line(&autumn.progression, Meter::COMMON, autumn.start_solo_pitch, 3).unwrap();
+    assert!(
+        phrased.devices_used.iter().any(|d| d.contains("upbeat_and_launch")),
+        "human phrased solo must include upbeat 'and' launches"
+    );
+    assert!(
+        phrased.devices_used.iter().any(|d| d.contains("breathing_rest")),
+        "human phrased solo must include breathing rests"
+    );
+    assert!(
+        phrased.timeline.events().iter().any(|e| e.duration == Rational::new(1, 3).unwrap()),
+        "human phrased solo must contain authentic eighth-note triplets!"
+    );
+    assert!(
+        phrased.downbeat_chord_tone_ratio >= 0.70,
+        "human phrased solo must preserve strong downbeat lock, got {}",
+        phrased.downbeat_chord_tone_ratio
+    );
 }

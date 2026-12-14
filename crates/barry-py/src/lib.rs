@@ -7,12 +7,13 @@ use amadeus_core::{
 };
 use amadeus_io::NoteEvent;
 use barry_core::{
-    all_borrows, arrange_solo_piano, build_trio_arrangement, builtin_standards,
-    contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads, dominant_four_minors,
-    explain_any_voicing, explain_as_borrow, four_brothers as core_four_brothers,
-    generate_bebop_line, guitar_drop_cycle, lookup_solo_piece, lookup_standard,
+    all_borrows, arrange_solo_piano, barry_chromatic_scale, build_trio_arrangement,
+    builtin_standards, contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads,
+    dominant_four_minors, explain_any_voicing, explain_as_borrow,
+    four_brothers as core_four_brothers, four_resolutions_to_tonic, generate_bebop_line,
+    generate_phrased_bebop_line, guitar_drop_cycle, lookup_solo_piece, lookup_standard,
     map_chord_to_scales, monk_voicing_corpus, move_under_melody, reharmonize_progression,
-    BebopScaleFamily, SixthDimKind, SixthDimScale, SoloStyle, SpreadKind,
+    BebopScaleFamily, ChromaticSkipStyle, SixthDimKind, SixthDimScale, SoloStyle, SpreadKind,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -337,6 +338,55 @@ fn play_solo_piece(slug: &str, style: &str, bpm: Option<f64>, piano: bool) -> Py
     play_buffer(&buf).map_err(to_py_err)
 }
 
+#[pyfunction]
+#[pyo3(signature = (tonic="C", family="major", ascending=true, vault_skip=true))]
+fn chromatic_scale(tonic: &str, family: &str, ascending: bool, vault_skip: bool) -> PyResult<Vec<String>> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_py_err)?;
+    let style = if vault_skip { ChromaticSkipStyle::DiatonicVault } else { ChromaticSkipStyle::ChromaticNeighbor };
+    let ph = barry_chromatic_scale(spc, parse_family(family)?, 4, ascending, style);
+    Ok(ph.timeline.events().iter().map(|e| e.value.pitch.to_string()).collect())
+}
+
+#[pyfunction]
+#[pyo3(signature = (tonic="C"))]
+fn four_resolutions(tonic: &str) -> PyResult<Vec<(String, String, String)>> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_py_err)?;
+    Ok(four_resolutions_to_tonic(spc)
+        .into_iter()
+        .map(|r| (r.name, r.approach_symbol, r.rationale))
+        .collect())
+}
+
+#[pyfunction]
+#[pyo3(signature = (slug="autumn-leaves", bpm=None, seed=3))]
+fn play_phrased_standard(slug: &str, bpm: Option<f64>, seed: u64) -> PyResult<()> {
+    let std = lookup_standard(slug).ok_or_else(|| PyValueError::new_err("unknown standard"))?;
+    let line = generate_phrased_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, seed)
+        .map_err(to_py_err)?;
+    let trio = build_trio_arrangement(&std.progression, &line, SpreadKind::Drop2);
+    let mut evs = Vec::new();
+    for ev in trio.bass.events() {
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value, 86).with_voice(0)));
+    }
+    for ev in trio.comp.events() {
+        for (vi, &p) in ev.value.pitches().iter().enumerate() {
+            evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(p, 62).with_voice(1 + vi)));
+        }
+    }
+    for ev in trio.melody.events() {
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value.pitch, 108).with_voice(6)));
+    }
+    let cfg = AuditionConfig {
+        bpm: bpm.unwrap_or(std.default_bpm),
+        swing_ratio: 0.62,
+        strum_ms: 0.0,
+        patch: SynthPatch::WarmPiano,
+        ..Default::default()
+    };
+    let buf = render_timeline(&Timeline::from_events(evs), &cfg, &EqualTemperament::default());
+    play_buffer(&buf).map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -360,5 +410,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(dominant_minors, m)?)?;
     m.add_function(wrap_pyfunction!(dominant_triads, m)?)?;
     m.add_function(wrap_pyfunction!(play_solo_piece, m)?)?;
+    m.add_function(wrap_pyfunction!(chromatic_scale, m)?)?;
+    m.add_function(wrap_pyfunction!(four_resolutions, m)?)?;
+    m.add_function(wrap_pyfunction!(play_phrased_standard, m)?)?;
     Ok(())
 }

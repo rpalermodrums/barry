@@ -27,6 +27,7 @@ pub mod sixth_dim;
 pub mod solo_piano;
 pub mod standards;
 pub mod theory;
+pub mod workshop;
 
 pub use analysis::{
     analyze_progression, audit_melody, MelodyAuditReport, ProgressionAnalysis, SpanAnalysis,
@@ -69,4 +70,11 @@ pub use theory::{
     bipolar_morph, closest_bipolar_origin, explain_any_voicing, monk_voicing_corpus, BipolarClass,
     BipolarMorphResult, BipolarMove, LhAnchorKind, MonkVoicingStudy, RetainedBorrowRub,
     UniversalVoicingProof,
+};
+pub use workshop::{
+    barry_chromatic_scale, collapse_ii_v_to_dominant, contrary_split_cycle,
+    descend_with_metric_start, four_resolutions_to_tonic, generate_phrased_bebop_line,
+    insert_diminished_bridges, put_minor_in_front_of_dominants, sixth_dim_triads,
+    sixth_dim_two_voice, triads_up_scale_down, valid_rules_for_metric_start, ChromaticSkipStyle,
+    ContrarySplit, HomeResolution, MetricStart, MotionMode, TwoVoiceMode,
 };

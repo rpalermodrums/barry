@@ -6,14 +6,17 @@ use amadeus_core::{
 };
 use amadeus_io::NoteEvent;
 use barry_core::{
-    all_5432_phrases, all_borrows, analyze_progression, arrange_solo_piano, bipolar_morph,
-    build_trio_arrangement, builtin_solo_pieces, builtin_standards, chromatic_scale_rule,
-    contrary_motion_cycle, cross_parent_hops, descend_with_half_steps, dominant_eight_triads,
-    dominant_four_minors, explain_any_voicing, four_brothers, generate_bebop_line,
-    guitar_drop_cycle, harmonize_line_locked_hands, lookup_solo_piece, lookup_standard,
-    map_chord_to_scales, monk_voicing_corpus, move_under_melody, reharmonize_progression,
-    BebopScaleFamily, BipolarMove, DiminishedParent, SixthDimKind, SixthDimScale, SoloStyle,
-    SpreadKind,
+    all_5432_phrases, all_borrows, analyze_progression, arrange_solo_piano, barry_chromatic_scale,
+    bipolar_morph, build_trio_arrangement, builtin_solo_pieces, builtin_standards,
+    chromatic_scale_rule, collapse_ii_v_to_dominant, contrary_motion_cycle, contrary_split_cycle,
+    cross_parent_hops, descend_with_half_steps, descend_with_metric_start, dominant_eight_triads,
+    dominant_four_minors, explain_any_voicing, four_brothers, four_resolutions_to_tonic,
+    generate_bebop_line, generate_phrased_bebop_line, guitar_drop_cycle,
+    harmonize_line_locked_hands, insert_diminished_bridges, lookup_solo_piece, lookup_standard,
+    map_chord_to_scales, monk_voicing_corpus, move_under_melody, put_minor_in_front_of_dominants,
+    reharmonize_progression, sixth_dim_triads, sixth_dim_two_voice, BebopScaleFamily, BipolarMove,
+    ChromaticSkipStyle, ContrarySplit, DiminishedParent, MetricStart, MotionMode, SixthDimKind,
+    SixthDimScale, SoloStyle, SpreadKind, TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
 
@@ -1410,5 +1413,425 @@ pub fn story_standard_concert(
         }
     }
 
+    build_story_response(evs, cues, bpm, 0.62, 0.0, piano)
+}
+
+// ============================================================================
+// v0.4 Live Workshop Endpoints (True Chromatic Skip, Metric Starts, 2/3-Voice,
+// 4 Resolutions to Home, Diminished Bridges, & Human-Phrased Bebop!)
+// ============================================================================
+
+#[wasm_bindgen(js_name = "workshopChromaticData")]
+pub fn workshop_chromatic_data_js(
+    tonic: &str,
+    family: &str,
+    ascending: bool,
+    vault_skip: bool,
+) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let style = if vault_skip {
+        ChromaticSkipStyle::DiatonicVault
+    } else {
+        ChromaticSkipStyle::ChromaticNeighbor
+    };
+    let ph = barry_chromatic_scale(spc, parse_family(family)?, 4, ascending, style);
+    #[derive(serde::Serialize)]
+    struct Row {
+        pitch: String,
+        role: String,
+        provenance: String,
+        downbeat: bool,
+    }
+    let rows: Vec<Row> = ph
+        .timeline
+        .events()
+        .iter()
+        .enumerate()
+        .map(|(i, e)| Row {
+            pitch: e.value.pitch.to_string(),
+            role: format!("{:?}", e.value.role),
+            provenance: e.value.provenance.clone(),
+            downbeat: i % 2 == 0,
+        })
+        .collect();
+    serde_wasm_bindgen::to_value(&rows).map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "storyWorkshopChromatic")]
+pub fn story_workshop_chromatic(
+    tonic: &str,
+    family: &str,
+    ascending: bool,
+    vault_skip: bool,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let fam = parse_family(family)?;
+    let style = if vault_skip {
+        ChromaticSkipStyle::DiatonicVault
+    } else {
+        ChromaticSkipStyle::ChromaticNeighbor
+    };
+    let ph = barry_chromatic_scale(spc, fam, 4, ascending, style);
+    let bpm = 112.0;
+    let spb = 60.0 / bpm;
+
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let lh_chord = [spc.in_octave(2), (spc.in_octave(2) + amadeus_core::Interval::P5)];
+    for b in [0i64, 4] {
+        for (vi, &p) in lh_chord.iter().enumerate() {
+            evs.push(TimedEvent::new(Rational::from_int(b), Rational::from_int(4), NoteEvent::new(p, 64).with_voice(vi)));
+        }
+    }
+
+    let n = ph.timeline.events().len();
+    for (i, ev) in ph.timeline.events().iter().enumerate() {
+        let dur = if i + 1 == n { Rational::from_int(2) } else { ev.duration };
+        evs.push(TimedEvent::new(ev.onset, dur, NoteEvent::new(ev.value.pitch, 106).with_voice(5)));
+        let start_s = ev.onset.to_f64() * spb;
+        let end_s = start_s + dur.to_f64() * spb;
+        let p_str = ev.value.pitch.to_string();
+        let is_skip = ev.value.role == barry_core::ToneRole::PivotTone;
+        let on_beat = i % 2 == 0;
+        let (title, caption, badge) = if is_skip {
+            (
+                format!("NATURAL HALF-STEP SKIP → {p_str}!"),
+                "No room for a chromatic note between E–F or B–C, so Barry vaults right past it—creating an instant Charlie Parker bebop leap!".into(),
+                "Barry Skip!".into(),
+            )
+        } else if on_beat {
+            (
+                format!("Downbeat Scale Tone · {p_str}"),
+                "100% of the real scale notes stay locked on heavy beats (1, 2, 3, 4) from bottom to top!".into(),
+                "✓ Scale Tone".into(),
+            )
+        } else {
+            (
+                format!("Chromatic Passing Tone · {p_str}"),
+                "Whole-step gap filled smoothly with a half-step on the off-beat.".into(),
+                "½-Step".into(),
+            )
+        };
+        cues.push(StoryCue {
+            start_sec: start_s,
+            end_sec: end_s,
+            title,
+            caption,
+            lh_pitches: lh_chord.iter().map(|p| p.to_string()).collect(),
+            rh_pitches: vec![p_str.clone()],
+            accent_pitches: if is_skip { vec![p_str] } else { vec![] },
+            badge,
+        });
+    }
+    build_story_response(evs, cues, bpm, 0.58, 0.0, piano)
+}
+
+#[wasm_bindgen(js_name = "workshopMetricStart")]
+pub fn workshop_metric_start_js(
+    tonic: &str,
+    family: &str,
+    start_pitch: &str,
+    metric_mode: &str,
+) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let start: Pitch = start_pitch.parse().map_err(to_js_err)?;
+    let ms = match metric_mode {
+        "upbeat" => MetricStart::UpbeatAnd,
+        "triplet" => MetricStart::TripletOrnament,
+        _ => MetricStart::Downbeat,
+    };
+    let ph = descend_with_metric_start(spc, parse_family(family)?, start, ms, 9, None).map_err(to_js_err)?;
+    #[derive(serde::Serialize)]
+    struct Row {
+        pitch: String,
+        onset: f64,
+        role: String,
+        is_triplet: bool,
+    }
+    #[derive(serde::Serialize)]
+    struct Out {
+        device: String,
+        downbeat_ratio: f64,
+        notes: Vec<Row>,
+    }
+    let notes = ph
+        .timeline
+        .events()
+        .iter()
+        .map(|e| Row {
+            pitch: e.value.pitch.to_string(),
+            onset: e.onset.to_f64(),
+            role: format!("{:?}", e.value.role),
+            is_triplet: e.duration == Rational::new(1, 3).unwrap(),
+        })
+        .collect();
+    serde_wasm_bindgen::to_value(&Out {
+        device: ph.device,
+        downbeat_ratio: ph.downbeat_chord_tone_ratio,
+        notes,
+    })
+    .map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "renderMetricStartPcm")]
+pub fn render_metric_start_pcm(
+    tonic: &str,
+    family: &str,
+    start_pitch: &str,
+    metric_mode: &str,
+    bpm: f64,
+    piano: bool,
+) -> Result<js_sys::Float32Array, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let start: Pitch = start_pitch.parse().map_err(to_js_err)?;
+    let ms = match metric_mode {
+        "upbeat" => MetricStart::UpbeatAnd,
+        "triplet" => MetricStart::TripletOrnament,
+        _ => MetricStart::Downbeat,
+    };
+    let ph = descend_with_metric_start(spc, parse_family(family)?, start, ms, 9, None).map_err(to_js_err)?;
+    let mut evs = Vec::new();
+    // Subtle beat-1 chord anchor so you immediately feel Downbeat vs Upbeat "and" vs Triplet!
+    let anchor: Chord = format!("{tonic}7").parse().unwrap_or_else(|_| "G7".parse().unwrap());
+    for (vi, p) in anchor.default_voicing(3).into_iter().take(3).enumerate() {
+        evs.push(TimedEvent::new(Rational::ZERO, Rational::from_int(4), NoteEvent::new(p, 58).with_voice(vi)));
+    }
+    for ev in ph.timeline.events() {
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value.pitch, 108).with_voice(5)));
+    }
+    let cfg = AuditionConfig {
+        bpm,
+        swing_ratio: 0.62,
+        strum_ms: 0.0,
+        patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
+        ..Default::default()
+    };
+    let buf = render_timeline(&Timeline::from_events(evs), &cfg, &EqualTemperament::default());
+    Ok(js_sys::Float32Array::from(buf.samples.as_slice()))
+}
+
+#[wasm_bindgen(js_name = "workshopFourResolutions")]
+pub fn workshop_four_resolutions_js(tonic: &str) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    serde_wasm_bindgen::to_value(&four_resolutions_to_tonic(spc)).map_err(to_js_err)
+}
+
+#[wasm_bindgen(js_name = "storyWorkshopFourResolutions")]
+pub fn story_workshop_four_resolutions(tonic: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let res = four_resolutions_to_tonic(spc);
+    let bpm = 76.0;
+    let spb = 60.0 / bpm;
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut beat = 0i64;
+
+    for r in res {
+        let ap: Vec<Pitch> = r.approach_voicing.iter().map(|s| s.parse().unwrap()).collect();
+        let hm: Vec<Pitch> = r.home_voicing.iter().map(|s| s.parse().unwrap()).collect();
+        let on1 = Rational::from_int(beat);
+        let on2 = Rational::from_int(beat + 3);
+        for (i, &p) in ap.iter().enumerate() {
+            evs.push(TimedEvent::new(on1, Rational::from_int(3), NoteEvent::new(p, 92).with_voice(i)));
+        }
+        for (i, &p) in hm.iter().enumerate() {
+            evs.push(TimedEvent::new(on2, Rational::from_int(3), NoteEvent::new(p, 94).with_voice(i)));
+        }
+        cues.push(StoryCue {
+            start_sec: beat as f64 * spb,
+            end_sec: (beat + 3) as f64 * spb,
+            title: format!("{} ({})", r.name, r.approach_symbol),
+            caption: r.rationale.clone(),
+            lh_pitches: r.approach_voicing.iter().take(1).cloned().collect(),
+            rh_pitches: r.approach_voicing.iter().skip(1).cloned().collect(),
+            accent_pitches: r.approach_voicing.iter().skip(1).take(1).cloned().collect(),
+            badge: "Approach".into(),
+        });
+        cues.push(StoryCue {
+            start_sec: (beat + 3) as f64 * spb,
+            end_sec: (beat + 6) as f64 * spb,
+            title: format!("→ Resolving Home ({})", r.target_symbol),
+            caption: format!("Every voice melts gently into {} — notice how all 4 approaches feel totally different yet land at the exact same home!", r.target_symbol),
+            lh_pitches: r.home_voicing.iter().take(1).cloned().collect(),
+            rh_pitches: r.home_voicing.iter().skip(1).cloned().collect(),
+            accent_pitches: vec![],
+            badge: "Home (I6)".into(),
+        });
+        beat += 6;
+    }
+    build_story_response(evs, cues, bpm, 0.5, 14.0, piano)
+}
+
+#[wasm_bindgen(js_name = "storyWorkshopCounterpoint")]
+pub fn story_workshop_counterpoint(tonic: &str, mode: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd = SixthDimScale::major6(spc);
+    let bpm = 96.0;
+    let spb = 60.0 / bpm;
+
+    let (seq, label, explain): (Vec<amadeus_core::Voicing>, &str, &str) = match mode {
+        "sixths" => (
+            sixth_dim_two_voice(sd, TwoVoiceMode::Sixths, MotionMode::Parallel, 4),
+            "2-Voice Sixths (Monk / Barry Ballad Foundation)",
+            "Barry makes every student master 2-note 6ths up and down the 6th-diminished scale before ever playing big chords!",
+        ),
+        "open_triads" => (
+            sixth_dim_triads(sd, true, 4),
+            "Open Drop-2 Triads ('Small Chords')",
+            "Alternating glowing Major/Minor Open Triads with Diminished Triads — wide, orchestral, zero mud!",
+        ),
+        "three_up_one_down" => (
+            contrary_split_cycle(sd, ContrarySplit::ThreeUpOneDown, SpreadKind::Drop2, 4, 5),
+            "3 Voices Up, 1 Bass Voice Down",
+            "Bass walks down the 6th-diminished scale while the upper 3-note choir climbs smoothly upward!",
+        ),
+        _ => (
+            contrary_split_cycle(sd, ContrarySplit::TwoUpTwoDown, SpreadKind::Drop2, 4, 5),
+            "Orchestral Wedge: 2 Voices Up, 2 Voices Down",
+            "Top pair climbs while bottom pair descends symmetrically—pure cinema-orchestra contrary motion from one scale!",
+        ),
+    };
+
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut beat = 0i64;
+    for (idx, v) in seq.iter().enumerate() {
+        let dur_b = if idx + 1 == seq.len() { 4 } else { 2 };
+        let onset = Rational::from_int(beat);
+        for (vi, &p) in v.pitches().iter().enumerate() {
+            evs.push(TimedEvent::new(onset, Rational::from_int(dur_b), NoteEvent::new(p, 92).with_voice(vi)));
+        }
+        let ps: Vec<String> = v.pitches().iter().map(|p| p.to_string()).collect();
+        let split_at = ps.len() / 2;
+        cues.push(StoryCue {
+            start_sec: beat as f64 * spb,
+            end_sec: (beat + dur_b) as f64 * spb,
+            title: format!("{label} · Step {}", idx + 1),
+            caption: explain.into(),
+            lh_pitches: ps[..split_at].to_vec(),
+            rh_pitches: ps[split_at..].to_vec(),
+            accent_pitches: vec![ps.last().cloned().unwrap_or_default()],
+            badge: if idx % 2 == 0 { "Home".into() } else { "Passing".into() },
+        });
+        beat += dur_b;
+    }
+    build_story_response(evs, cues, bpm, 0.5, 12.0, piano)
+}
+
+#[wasm_bindgen(js_name = "workshopHarmonicTransform")]
+pub fn workshop_harmonic_transform_js(chords: Vec<String>, mode: &str) -> Result<JsValue, JsValue> {
+    let mut evs = Vec::new();
+    for (i, sym) in chords.iter().enumerate() {
+        evs.push(TimedEvent::new(
+            Rational::from_int((i * 4) as i64),
+            Rational::from_int(4),
+            sym.parse::<Chord>().map_err(to_js_err)?,
+        ));
+    }
+    let prog = Timeline::from_events(evs);
+    let out_tl = match mode {
+        "minor_before_dom" => put_minor_in_front_of_dominants(&prog),
+        "collapse_ii_v" => collapse_ii_v_to_dominant(&prog),
+        _ => insert_diminished_bridges(&prog),
+    };
+    let res: Vec<(String, f64)> = out_tl
+        .events()
+        .iter()
+        .map(|e| (e.value.to_string(), e.duration.to_f64()))
+        .collect();
+    serde_wasm_bindgen::to_value(&res).map_err(to_js_err)
+}
+
+/// A/B Synced Concert: "Sewing Machine Continuous 8ths" vs "Human-Phrased Barry Harris Workshop Solo"
+/// (with Upbeat 'and' launches, authentic eighth-note triplets, & breathing rests)!
+#[wasm_bindgen(js_name = "storyPhrasedBebop")]
+pub fn story_phrased_bebop(
+    slug: &str,
+    human_phrasing: bool,
+    bpm: f64,
+    seed: u32,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let std = lookup_standard(slug).ok_or_else(|| JsValue::from_str("unknown standard"))?;
+    let line = if human_phrasing {
+        generate_phrased_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, seed as u64)
+            .map_err(to_js_err)?
+    } else {
+        generate_bebop_line(&std.progression, Meter::COMMON, std.start_solo_pitch, seed as u64)
+            .map_err(to_js_err)?
+    };
+    let trio = build_trio_arrangement(&std.progression, &line, SpreadKind::Drop2);
+    let spb = 60.0 / bpm;
+
+    let mut evs = Vec::new();
+    for ev in trio.bass.events() {
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value, 86).with_voice(0)));
+    }
+    for ev in trio.comp.events() {
+        for (vi, &p) in ev.value.pitches().iter().enumerate() {
+            evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(p, 62).with_voice(1 + vi)));
+        }
+    }
+
+    let mut cues = Vec::new();
+    for (i, ev) in trio.melody.events().iter().enumerate() {
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value.pitch, 108).with_voice(6)));
+        let is_trip = ev.duration == Rational::new(1, 3).unwrap();
+        if i % 2 == 0 || is_trip {
+            let chord = std
+                .progression
+                .events()
+                .iter()
+                .find(|c| ev.onset >= c.onset && ev.onset < c.end())
+                .map(|c| c.value.to_string())
+                .unwrap_or_default();
+            let start_s = ev.onset.to_f64() * spb;
+            let end_s = start_s + spb.max(ev.duration.to_f64() * spb);
+            let mel = ev.value.pitch.to_string();
+            let bass = trio
+                .bass
+                .events()
+                .iter()
+                .find(|b| ev.onset >= b.onset && ev.onset < b.end())
+                .map(|b| vec![b.value.to_string()])
+                .unwrap_or_default();
+            let (title, caption, badge) = if !human_phrasing {
+                (
+                    format!("Continuous 8ths ('Sewing Machine') · {chord}"),
+                    "All chord tones lock accurately, yet notice there are zero rests, zero triplets, and zero upbeat starts—non-stop eighth notes.".into(),
+                    "Continuous 8ths".into(),
+                )
+            } else if is_trip {
+                (
+                    format!("Barry Harris Triplet Turn! · {chord}"),
+                    format!("A sparkling 3-note bebop triplet around {mel} launches the next phrase—pure Tuesday-night workshop phrasing!"),
+                    "Triplet Turn!".into(),
+                )
+            } else if ev.value.provenance.starts_with("upbeat") {
+                (
+                    format!("Upbeat 'And-of-1' Launch · {chord}"),
+                    "Starts off the beat with Barry's flipped upbeat parity rule—instantly human, conversational, and swinging!".into(),
+                    "Upbeat Launch".into(),
+                )
+            } else {
+                (
+                    format!("Breathing Human Bebop · {chord}"),
+                    format!("Phrase breathes with natural rests and resolves smoothly through {mel} over walking bass & Drop-2 comping."),
+                    "Human Phrasing".into(),
+                )
+            };
+            cues.push(StoryCue {
+                start_sec: start_s,
+                end_sec: end_s,
+                title,
+                caption,
+                lh_pitches: bass,
+                rh_pitches: vec![mel.clone()],
+                accent_pitches: if is_trip { vec![mel] } else { vec![] },
+                badge,
+            });
+        }
+    }
     build_story_response(evs, cues, bpm, 0.62, 0.0, piano)
 }

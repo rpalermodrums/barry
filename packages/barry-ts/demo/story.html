@@ -336,7 +336,46 @@
         </button>
       </div>
       <p style="margin-top:20px; font-size:0.9rem; color:var(--muted); text-align:center">
-        Ready to take the wheel and explore every chord, keyboard rub, fretboard shape, and scale yourself?
+        Want to peek even deeper? Scroll one more chapter for secrets straight from Barry Harris's legendary NYC &amp; Holland Tuesday-night workshops!
+      </p>
+    </article>
+
+    <!-- CHAPTER 6: INSIDE BARRY'S TUESDAY-NIGHT WORKSHOP -->
+    <article class="chapter">
+      <div class="chap-num">Chapter 6 · Inside Barry Harris's Live Workshops</div>
+      <h2>Chromatic "Skips," Four Ways Home, Choir Wedges &amp; Human Breathing</h2>
+      <p>
+        For over forty years in New York and at the Royal Conservatory in The Hague, Barry Harris drilled four deeper secrets that turn textbook exercises into living, breathing jazz:
+      </p>
+      <div class="analogy">
+        <strong>1. The Chromatic "Skip":</strong> Try putting a chromatic note between every scale step—when you hit a natural half-step (like E→F or B→C) with no room, Barry <em>vaults right over it</em>, creating instant Charlie Parker leaps.<br/>
+        <strong>2. Four Ways Home:</strong> You don't just resolve to C Major from G7—you can glide home from <strong>G6</strong> (bright), <strong>F minor 6</strong> (soulful gospel), <strong>D minor 6</strong> (classic jazz), or <strong>Ab minor 6</strong> (dark &amp; moody).<br/>
+        <strong>3. Stop Playing Like a Sewing Machine:</strong> Real solos start on the upbeat ("the <em>and</em> of 1"), sparkle with quick 3-note triplets, and leave space to <em>breathe</em>!
+      </div>
+      <div class="play-grid">
+        <button class="play-card highlight" data-story="ws-chrom">
+          <div class="top"><span class="cta">▶ 1. Barry's Chromatic "Skip" Scale</span><span class="dur">~9 sec</span></div>
+          <div class="desc">Watch the coral spotlight flash twice on E→[G]→F and B→[D]→C as natural half-steps trigger automatic bebop leaps!</div>
+        </button>
+        <button class="play-card" data-story="ws-4res">
+          <div class="top"><span class="cta">▶ 2. Four Ways to Come Home</span><span class="dur">~19 sec · 4 moods</span></div>
+          <div class="desc">Hear G6, Fm6 (Gospel!), Dm6 (Important Minor), and Abm6 (Tritone's Minor) each melt gently into C6 back-to-back.</div>
+        </button>
+        <button class="play-card" data-story="ws-wedge">
+          <div class="top"><span class="cta">▶ 3. Orchestral Wedge (2 Up, 2 Down)</span><span class="dur">~11 sec</span></div>
+          <div class="desc">Watch the top two voices climb while the bottom two descend symmetrically—like a string section opening wide!</div>
+        </button>
+        <button class="play-card" data-story="ws-sewing">
+          <div class="top"><span class="cta">▶ 4A. "Sewing Machine" 8th Notes</span><span class="dur">~14 sec · Compare</span></div>
+          <div class="desc">Non-stop wall of straight eighth notes over Autumn Leaves. Accurate notes, zero breathing room.</div>
+        </button>
+        <button class="play-card monk-card" data-story="ws-human">
+          <div class="top"><span class="cta">▶ 4B. Human-Phrased Barry Solo!</span><span class="dur">~14 sec · Workshop</span></div>
+          <div class="desc">Same tune—now with upbeat "and-of-1" launches, sparkling 3-note triplets, and natural breathing rests!</div>
+        </button>
+      </div>
+      <p style="margin-top:20px; font-size:0.9rem; color:var(--muted); text-align:center">
+        Ready to take the wheel and explore every chord, keyboard rub, fretboard shape, workshop rule, and scale yourself?
         <a href="/barry/packages/barry-ts/demo/" style="color:var(--gold); font-weight:700">Open the Pro Interactive Studio →</a>
       </p>
     </article>
@@ -374,8 +413,12 @@
       storyChapter2Breathing,
       storyChapter3MonkZoom,
       storyChapter4SwingParity,
+      storyPhrasedBebop,
       storySoloConcert,
       storyStandardConcert,
+      storyWorkshopChromatic,
+      storyWorkshopCounterpoint,
+      storyWorkshopFourResolutions,
     } from "../pkg/barry_wasm.js";
 
     const PC_MAP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -535,6 +578,11 @@
         case "midnight-monk": return storySoloConcert("midnight-study", "monk", 72, p);
         case "coltrane-locked": return storySoloConcert("coltrane-lattice", "locked", 148, p);
         case "rhythm-locked": return storyStandardConcert("rhythm-changes", true, 168, 2, p);
+        case "ws-chrom": return storyWorkshopChromatic("C", "major", true, true, p);
+        case "ws-4res": return storyWorkshopFourResolutions("C", p);
+        case "ws-wedge": return storyWorkshopCounterpoint("C", "two_up_two_down", p);
+        case "ws-sewing": return storyPhrasedBebop("autumn-leaves", false, 152, 3, p);
+        case "ws-human": return storyPhrasedBebop("autumn-leaves", true, 152, 3, p);
         default: return storyChapter1Genesis(p);
       }
     }

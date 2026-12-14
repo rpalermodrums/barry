@@ -193,7 +193,7 @@
   <header>
     <div class="brand">
       <h1>barry</h1>
-      <span class="badge">v0.3 · Theory of Theories &amp; Monk Edition (Rust + WASM)</span>
+      <span class="badge">v0.4 · Theory of Theories, Monk &amp; Live Workshop (Rust + WASM)</span>
       <span id="wasmStatus" class="status-pill">Loading WASM…</span>
     </div>
     <nav class="nav-links">
@@ -213,8 +213,9 @@
     </p>
 
     <div class="mode-tabs">
-      <button class="mode-tab active" data-tab="masterclass">✦ Theory of Theories &amp; Monk Masterclass (5 God-Level Demos)</button>
-      <button class="mode-tab" data-tab="foundations">Foundations · 6th-Diminished Lab (6 Core Demos)</button>
+      <button class="mode-tab active" data-tab="masterclass">✦ Theory of Theories &amp; Monk Masterclass (5 Demos)</button>
+      <button class="mode-tab" data-tab="workshop">✦ Tuesday-Night Workshop · Live Lectures (4 Demos)</button>
+      <button class="mode-tab" data-tab="foundations">Foundations · 6th-Diminished Lab (6 Demos)</button>
     </div>
 
     <!-- =================================================================== -->
@@ -375,7 +376,97 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- TAB 2: FOUNDATIONS (6 CORE 6TH-DIMINISHED DEMOS FROM v0.2)          -->
+    <!-- TAB 2: TUESDAY-NIGHT WORKSHOP (LIVE LECTURE CANON — v0.4)           -->
+    <!-- =================================================================== -->
+    <div id="tab-workshop" class="view-section">
+      <div class="grid">
+        <!-- W1: True Barry Chromatic Scale (Natural Half-Step Skip) -->
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">W1</span> True Barry Chromatic Scale (Natural Half-Step Skip)</h2>
+            <button id="w1Play">▶ Hear Chromatic Skip</button>
+          </div>
+          <div class="row">
+            <select id="w1Tonic"><option>C</option><option>Bb</option><option>F</option><option>G</option><option>Eb</option></select>
+            <select id="w1Fam"><option value="major">Major</option><option value="dominant">Dominant</option><option value="dorian">Dorian</option></select>
+            <select id="w1Dir"><option value="asc">Ascending</option><option value="desc">Descending</option></select>
+            <select id="w1Style"><option value="vault">Diatonic Vault (E→G→F)</option><option value="chrom">Chromatic Neighbor (E→F#→F)</option></select>
+          </div>
+          <div class="viz-box">
+            <div style="font-size:0.78rem; color:var(--muted); margin-bottom:8px">Every downbeat locks 100% to a real scale tone; coral cells mark Barry's natural half-step skips!</div>
+            <div class="beat-strip" id="w1Strip"></div>
+          </div>
+        </section>
+
+        <!-- W2: Metric-Start Parity Lab (Downbeat vs Upbeat "And" vs Triplet) -->
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">W2</span> Metric-Start Parity: Beat 1 vs. "The And" vs. Triplet</h2>
+            <button id="w2Play">▶ Play Metric Start</button>
+          </div>
+          <div class="row">
+            <select id="w2Tonic"><option>G</option><option>C</option><option>F</option><option>Bb</option></select>
+            <select id="w2Fam"><option value="dominant">Dominant</option><option value="major">Major</option></select>
+            <input id="w2Start" type="text" value="A5" style="width:62px" />
+            <select id="w2Mode">
+              <option value="upbeat" selected>Start on "the &amp;" (Beat 1&amp;)</option>
+              <option value="triplet">Barry Triplet Ornament Launch</option>
+              <option value="downbeat">Standard Downbeat (Beat 1)</option>
+            </select>
+          </div>
+          <div class="viz-box">
+            <div id="w2Summary" style="font-size:0.82rem; color:var(--green); font-weight:600; margin-bottom:8px"></div>
+            <div class="beat-strip" id="w2Strip"></div>
+          </div>
+        </section>
+
+        <!-- W3: 2-Voice Sixths, Open Triads & Orchestral Contrary Splits -->
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">W3</span> 2-Voice Sixths, Open Triads &amp; Orchestral Splits</h2>
+          </div>
+          <div class="row">
+            <select id="w3Tonic"><option>C</option><option>F</option><option>Bb</option><option>Eb</option><option>G</option></select>
+            <button class="chip active" data-m="sixths">2-Voice Sixths</button>
+            <button class="chip" data-m="open_triads">Open Drop-2 Triads</button>
+            <button class="chip" data-m="two_up_two_down">2 Up / 2 Down Wedge</button>
+            <button class="chip" data-m="three_up_one_down">3 Up / 1 Down</button>
+          </div>
+          <div id="w3Desc" style="font-size:0.84rem; color:var(--muted)">Click any counterpoint texture above to hear Barry's foundational voice-leading exercises live.</div>
+          <div class="row">
+            <button id="w3Play">▶ Hear Counterpoint Sequence</button>
+          </div>
+        </section>
+
+        <!-- W4: Four Resolutions Home + Harmonic Transforms + Human Phrased Bebop -->
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="num">W4</span> Four Ways Home &amp; Harmonic Workshop Rules</h2>
+            <select id="w4Tonic"><option>C</option><option>F</option><option>Bb</option><option>Eb</option><option>G</option></select>
+          </div>
+          <div class="lattice-grid" id="w4Res"></div>
+          <div class="row" style="border-top:1px solid var(--border); padding-top:10px">
+            <input id="w4Prog" type="text" value="D7 G7 C7 F7" style="flex:1; min-width:140px" />
+            <select id="w4Tx">
+              <option value="minor_before_dom">Put a Minor in Front of Every Dominant</option>
+              <option value="collapse_ii_v">Collapse ii–V into V ("Only V!")</option>
+              <option value="dim_bridges">Put a Diminished Between Every 2 Chords</option>
+            </select>
+          </div>
+          <pre id="w4TxOut"></pre>
+          <div class="row" style="border-top:1px solid var(--border); padding-top:10px; justify-content:space-between">
+            <strong style="font-size:0.82rem; color:var(--accent)">Human-Phrased Bebop A/B (Autumn Leaves):</strong>
+            <div class="row">
+              <button id="w4Sew" class="sec">▶ Sewing-Machine 8ths</button>
+              <button id="w4Human" class="rub-btn">▶ Triplets, Upbeats &amp; Breaths!</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: FOUNDATIONS (6 CORE 6TH-DIMINISHED DEMOS FROM v0.2)          -->
     <!-- =================================================================== -->
     <div id="tab-foundations" class="view-section">
       <div class="grid">
@@ -527,6 +618,7 @@
       renderCyclePcm,
       renderDescendPcm,
       renderLockedHandsStandardPcm,
+      renderMetricStartPcm,
       renderSoloPiecePcm,
       renderStandardTrioPcm,
       renderUnderMelodyPcm,
@@ -534,8 +626,15 @@
       renderVoicingPcm,
       renderVoicingStyledPcm,
       renderWorkshopPhrasePcm,
+      storyPhrasedBebop,
+      storyWorkshopChromatic,
+      storyWorkshopCounterpoint,
       underMelodyData,
       workshop5432,
+      workshopChromaticData,
+      workshopFourResolutions,
+      workshopHarmonicTransform,
+      workshopMetricStart,
     } from "../pkg/barry_wasm.js";
 
     let audioCtx = null;
@@ -1028,8 +1127,90 @@
     b6Swing.addEventListener("input", () => { b6SwingVal.textContent = b6Swing.value; });
     b6Play.onclick = () => playPcm(renderStandardTrioPcm(b6Std.value, b6Voice.value, Number(b6Bpm.value), Number(b6Swing.value), Number(b6Seed.value)));
 
+    // =========================================================================
+    // TAB 2: TUESDAY-NIGHT WORKSHOP (v0.4 LIVE LECTURE DEMOS)
+    // =========================================================================
+    function updateW1() {
+      const rows = workshopChromaticData(w1Tonic.value, w1Fam.value, w1Dir.value === "asc", w1Style.value === "vault");
+      w1Strip.innerHTML = rows.map((r, i) => {
+        const beat = Math.floor(i / 2) + 1;
+        const lbl = i % 2 === 0 ? `Beat ${beat}` : `${beat}&`;
+        const cls = r.role === "PivotTone" ? "extra" : (r.downbeat ? "downbeat" : "");
+        const tag = r.role === "PivotTone" ? "SKIP!" : r.downbeat ? "Scale" : "½-step";
+        return `<div class="beat-cell ${cls}"><div class="p">${r.pitch}</div><div class="b">${lbl} · ${tag}</div></div>`;
+      }).join("");
+    }
+    [w1Tonic, w1Fam, w1Dir, w1Style].forEach(el => el.addEventListener("change", updateW1));
+    w1Play.onclick = () => {
+      const res = storyWorkshopChromatic(w1Tonic.value, w1Fam.value, w1Dir.value === "asc", w1Style.value === "vault", usePiano());
+      playPcm(res.pcm);
+    };
+
+    function updateW2() {
+      try {
+        const res = workshopMetricStart(w2Tonic.value, w2Fam.value, w2Start.value.trim(), w2Mode.value);
+        w2Summary.textContent = `${res.device}  ·  Downbeat Lock: ${Math.round(res.downbeat_ratio * 100)}%`;
+        w2Strip.innerHTML = res.notes.map(n => {
+          const cls = n.is_triplet ? "extra" : (Math.abs(n.onset - Math.round(n.onset)) < 0.01 ? "downbeat" : "");
+          const lbl = n.is_triplet ? "trip" : `b${(n.onset + 1).toFixed(1).replace(".0", "")}`;
+          return `<div class="beat-cell ${cls}"><div class="p">${n.pitch}</div><div class="b">${lbl} · ${n.role === "HalfStepExtra" ? "½-step" : n.role === "ChordTone" ? "CT" : "pass"}</div></div>`;
+        }).join("");
+      } catch (e) { w2Summary.textContent = String(e); w2Strip.innerHTML = ""; }
+    }
+    [w2Tonic, w2Fam, w2Mode].forEach(el => el.addEventListener("change", updateW2));
+    w2Start.addEventListener("input", updateW2);
+    w2Play.onclick = () => playPcm(renderMetricStartPcm(w2Tonic.value, w2Fam.value, w2Start.value.trim(), w2Mode.value, 168, usePiano()));
+
+    let w3Mode = "sixths";
+    document.querySelectorAll("#tab-workshop [data-m]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#tab-workshop [data-m]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        w3Mode = btn.dataset.m;
+        const res = storyWorkshopCounterpoint(w3Tonic.value, w3Mode, usePiano());
+        w3Desc.textContent = res.cues[0]?.caption || "";
+        playPcm(res.pcm);
+      };
+    });
+    w3Play.onclick = () => {
+      const res = storyWorkshopCounterpoint(w3Tonic.value, w3Mode, usePiano());
+      w3Desc.textContent = res.cues[0]?.caption || "";
+      playPcm(res.pcm);
+    };
+
+    function updateW4() {
+      const res = workshopFourResolutions(w4Tonic.value);
+      w4Res.innerHTML = res.map((r, i) =>
+        `<div class="l-card min" data-i="${i}"><div class="title">${r.approach_symbol} → ${r.target_symbol}</div><div class="sub">${r.name}</div></div>`
+      ).join("");
+      w4Res.querySelectorAll(".l-card").forEach(el => {
+        el.onclick = () => {
+          const r = res[Number(el.dataset.i)];
+          playPcm(renderVoicingPairPcm(r.approach_voicing, r.home_voicing, 82, usePiano()));
+        };
+      });
+    }
+    function updateW4Tx() {
+      try {
+        const syms = w4Prog.value.trim().split(/\s+/).filter(Boolean);
+        const rows = workshopHarmonicTransform(syms, w4Tx.value);
+        w4TxOut.textContent = rows.map(([c, b]) => `${c} (${b}b)`).join("  →  ");
+      } catch (e) { w4TxOut.textContent = String(e); }
+    }
+    w4Tonic.addEventListener("change", updateW4);
+    w4Prog.addEventListener("input", updateW4Tx);
+    w4Tx.addEventListener("change", () => {
+      if (w4Tx.value === "dim_bridges") w4Prog.value = "Cmaj7 Dm7 Em7 Dm7 Cmaj7";
+      else if (w4Tx.value === "collapse_ii_v") w4Prog.value = "Am7 D7 Dm7 G7 Gm7 C7";
+      else w4Prog.value = "D7 G7 C7 F7";
+      updateW4Tx();
+    });
+    w4Sew.onclick = () => playPcm(storyPhrasedBebop("autumn-leaves", false, 154, 3, usePiano()).pcm);
+    w4Human.onclick = () => playPcm(storyPhrasedBebop("autumn-leaves", true, 154, 3, usePiano()).pcm);
+
     // Boot all demos!
     updateM1(); updateM2(false); updateM3(); updateM4(); updateM5Chord();
+    updateW1(); updateW2(); updateW4(); updateW4Tx();
     updateB1(); updateB2(); showB3("under"); updateB4(); updateB5(); updateB6();
   </script>
 </body>
