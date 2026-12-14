@@ -2745,8 +2745,8 @@ pub fn story_concept_stretch_js(
                 c.solo_device
             ),
             caption: format!(
-                "{} | {} — {}",
-                c.extension_tag, c.comp_activity, c.solo_detail
+                "Throughline: {} | {} | {} — {}",
+                c.throughline_preview, c.extension_tag, c.comp_activity, c.solo_detail
             ),
             lh_pitches: c.lh_pitches,
             rh_pitches: c.rh_pitches,
@@ -2769,6 +2769,7 @@ struct JamCueJs {
     period_arc: String,
     comp_activity: String,
     extension_tag: String,
+    throughline_preview: String,
     chord_symbol: String,
     scale_name: String,
     role_label: String,
@@ -2884,6 +2885,7 @@ pub fn render_jam_chorus_js(
             period_arc: c.period_arc,
             comp_activity: c.comp_activity,
             extension_tag: c.extension_tag,
+            throughline_preview: c.throughline_preview,
             chord_symbol: c.chord_symbol,
             scale_name: c.scale_name,
             role_label: c.role_label,

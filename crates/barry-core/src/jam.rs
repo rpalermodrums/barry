@@ -161,6 +161,7 @@ pub struct JamCue {
     pub period_arc: String,
     pub comp_activity: String,
     pub extension_tag: String,
+    pub throughline_preview: String,
     pub chord_symbol: String,
     pub scale_name: String,
     pub role_label: String,
@@ -1254,6 +1255,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 },
                 comp_activity: "🎛️ Dusty Rhodes MPC Chop · Boom-Bap Lock".into(),
                 extension_tag: "🎛️ 8-Pad Crate-Dig Chop Flip".into(),
+                throughline_preview: format!("MPC Pad {} · {}", pad_id + 1, pad.chord_symbol),
                 chord_symbol: if tape_shift != 0 {
                     format!("{} (+{}st Flip)", pad.chord_symbol, tape_shift)
                 } else {
@@ -1311,6 +1313,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
     // (beat, pitch, device, detail, period_role, extension_tag)
     let mut solo_notes_for_cues: Vec<(f64, Pitch, String, String, String, String)> = Vec::new();
     let mut phrase_windows: Vec<PhraseWindow> = Vec::new();
+    let mut solo_throughline: Vec<(f64, Pitch)> = Vec::new();
     let mut played_head = false;
     let (_, default_arc_lbl) = req.solo_stretch.resolve_for_chorus(req.chorus_index);
     let mut chorus_arc_label = if req.solo_mode == SoloMode::CompOnly {
@@ -1403,6 +1406,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             );
             chorus_arc_label = solo.chorus_arc_label;
             extension_techniques = solo.extension_techniques;
+            solo_throughline = solo.throughline_pitches;
             match req.solo_mode {
                 SoloMode::LockedHands => {
                     phrase_windows = solo.phrase_windows;
@@ -1517,14 +1521,37 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         }
     }
 
-    // 7. Synchronized bar cues (Period Narrative Arc + Band Conversation + Extension Tag!)
+    // 7. Synchronized bar cues (Period Narrative Arc + Band Conversation + Throughline Target Preview!)
+    if solo_throughline.is_empty() {
+        for ev in progression.events() {
+            let g_pc = ev
+                .value
+                .guide_tones()
+                .first()
+                .copied()
+                .unwrap_or(ev.value.root)
+                .chroma() as i32;
+            solo_throughline.push((ev.onset.to_f64(), pitch_from_midi_flat(60 + g_pc)));
+        }
+    }
     let mut cues: Vec<JamCue> = Vec::new();
-    for (idx, ev) in progression.events().iter().enumerate() {
+    let prog_events = progression.events();
+    for (idx, ev) in prog_events.iter().enumerate() {
         let start_b = ev.onset.to_f64();
         let end_b = ev.end().to_f64();
         let bar_idx = (start_b / 4.0).floor() as usize;
         let sc = primary_scale(&ev.value);
         let (lh, rh, comp_act) = &span_voicings[idx];
+        // Live Forward-Motion Throughline preview: next 3 upcoming voice-led guide tones!
+        let throughline_preview = (0..3)
+            .filter_map(|k| {
+                let ti = (idx + k) % solo_throughline.len().max(1);
+                let (_, p) = solo_throughline.get(ti)?;
+                let ch = &prog_events[(idx + k) % prog_events.len()].value;
+                Some(format!("{} ({})", p, ch.format(SymbolStyle::Ascii)))
+            })
+            .collect::<Vec<_>>()
+            .join(" → ");
         let bar_solos: Vec<&(f64, Pitch, String, String, String, String)> = solo_notes_for_cues
             .iter()
             .filter(|(t, _, _, _, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
@@ -1600,6 +1627,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             period_arc,
             comp_activity: comp_act.clone(),
             extension_tag: ext_tag,
+            throughline_preview,
             chord_symbol: ev.value.format(SymbolStyle::Ascii),
             scale_name: format!("{} {}", sc.tonic, sc.kind.name()),
             role_label: role.into(),

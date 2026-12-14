@@ -815,6 +815,7 @@ fn barry_master_soloist_contour_and_barline_resolution_proof() {
     }
 
     // Verify AutoBuild progressive multi-chorus escalation (Ch 1 Inside -> Ch 2 Develop -> Ch 3 Stretch)
+    // plus genuine bebop dynamic articulation (ghosted passing tones + accented upbeat peaks!)
     {
         let al = barry_core::lookup_standard("autumn-leaves").unwrap();
         let c1 = improvise_barry_solo_extended(&al.progression, al.start_solo_pitch, SoloistStyle::Bebop, SoloStretch::AutoBuild, 1, 9);
@@ -825,6 +826,9 @@ fn barry_master_soloist_contour_and_barline_resolution_proof() {
         assert_eq!(c3.effective_stretch, SoloStretch::Stretch);
         assert!(c3.double_time_note_count >= 4);
         assert!(c3.extension_techniques.len() >= 3);
+        let has_ghost = c2.notes.iter().any(|n| n.velocity <= 78);
+        let has_accent = c2.notes.iter().any(|n| n.velocity >= 98);
+        assert!(has_ghost && has_accent, "bebop articulation must span ghosted passing notes and crisp accents");
     }
 
     // Verify interactive comping listens to soloist breathing space & sets up 8-bar periods!

@@ -520,8 +520,9 @@
             <span class="ext-pill" id="nowExtTag">🧵 Guide-Tone Throughline</span>
             <span class="convo-pill" id="nowBandConvo">🎷 Interactive Trio · Ready to Converse</span>
           </div>
-          <div style="font-size:0.76rem; color:var(--sky); margin:-4px 0 6px; font-weight:650;" id="nowChorusArc">Arc: Chorus 1 · Throughline Statement &amp; Over-the-Barline Phrasing</div>
-          <div class="now-detail" id="nowDetail">Press ▶ Start Endless Jam to hear baked-in guide-tone throughlines, over-the-barline phrasing, double-time stretches &amp; interactive comping.</div>
+          <div style="font-size:0.76rem; color:var(--sky); margin:-4px 0 4px; font-weight:650;" id="nowChorusArc">Arc: Chorus 1 · Singing Riff, Throughline &amp; Over-the-Barline Phrasing</div>
+          <div style="font-size:0.74rem; color:#fde68a; margin:0 0 6px; font-family:ui-monospace, monospace;" id="nowThroughline">🧵 Forward-Motion Targets: Press Play to watch live voice-led 3rd/7th guide-tone targets!</div>
+          <div class="now-detail" id="nowDetail">Press ▶ Start Endless Jam to hear Hal Galper Forward Motion, backwards-targeted enclosures, Doo-DAT bebop articulation, ghost notes &amp; interactive comping.</div>
 
           <div class="up-next" id="upNextBox">
             <span><strong>Up Next (Queued):</strong> <span id="upNextText">Press ▶ Start Endless Jam to spin up the gapless engine</span></span>
@@ -714,6 +715,7 @@
     const nowPeriodArc = document.getElementById("nowPeriodArc");
     const nowExtTag = document.getElementById("nowExtTag");
     const nowChorusArc = document.getElementById("nowChorusArc");
+    const nowThroughline = document.getElementById("nowThroughline");
     const nowBandConvo = document.getElementById("nowBandConvo");
     const nowDetail = document.getElementById("nowDetail");
     const pushStretchBtn = document.getElementById("pushStretchBtn");
@@ -1300,6 +1302,9 @@
             const convoText = cue.comp_activity || "🎷 Interactive Trio Pocket";
             nowBandConvo.textContent = convoText;
             nowBandConvo.classList.toggle("answering", convoText.includes("Answering") || convoText.includes("Setup"));
+            if (cue.throughline_preview) {
+              nowThroughline.textContent = `🧵 Forward-Motion Targets: ${cue.throughline_preview}`;
+            }
             nowDetail.textContent = cue.solo_detail || "";
             nowScale.textContent = `${cue.chord_symbol} → ${cue.scale_name}`;
             paintStage(cue.lh_pitches, cue.rh_pitches, cue.solo_pitches);
