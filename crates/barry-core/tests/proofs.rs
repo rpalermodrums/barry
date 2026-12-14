@@ -766,4 +766,50 @@ fn barry_master_soloist_contour_and_barline_resolution_proof() {
             );
         }
     }
+
+    // Verify clean comping styles NEVER produce accidental minor-2nd high clusters!
+    use barry_core::{generate_jam_chorus, CompingStyle, JamRequest, SoloMode};
+    for style in [
+        CompingStyle::SwingSyncopated,
+        CompingStyle::RootlessFloat,
+        CompingStyle::BossaClave,
+        CompingStyle::FourBeatPulse,
+        CompingStyle::BoomBapChops,
+    ] {
+        let ch = generate_jam_chorus(&JamRequest {
+            song_slug: "autumn-leaves".into(),
+            comp_style: style,
+            solo_mode: SoloMode::CompOnly,
+            chorus_index: 1,
+            seed: 42,
+            ..Default::default()
+        })
+        .unwrap();
+        // Group simultaneous comping voices (`voice_index 1..=4`) and verify zero minor-2nd or top major-2nd clusters!
+        let mut by_onset: std::collections::BTreeMap<Rational, Vec<i16>> = std::collections::BTreeMap::new();
+        for n in &ch.notes {
+            if (1..=4).contains(&n.voice_index) {
+                by_onset.entry(n.onset).or_default().push(n.pitch.semitones());
+            }
+        }
+        for (on, mut ms) in by_onset {
+            ms.sort_unstable();
+            ms.dedup();
+            for w in ms.windows(2) {
+                assert!(
+                    w[1] - w[0] >= 2,
+                    "accidental minor-2nd cluster ({:?}) in clean style {style:?} at onset {on}",
+                    ms
+                );
+            }
+            if ms.len() >= 3 {
+                let top_gap = ms[ms.len() - 1] - ms[ms.len() - 2];
+                assert!(
+                    top_gap >= 3,
+                    "accidental high major-2nd cluster ({:?}) in clean style {style:?} at onset {on}",
+                    ms
+                );
+            }
+        }
+    }
 }

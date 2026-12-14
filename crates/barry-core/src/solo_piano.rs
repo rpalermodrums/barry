@@ -439,8 +439,8 @@ pub fn arrange_solo_piano(piece: &ChordMelodyPiece, style: SoloStyle) -> SoloPia
                 let mut rh = vec![close4[1], close4[2], close4[3]];
                 let mut tech = "Monk Open-10th + Angular Shell".to_string();
 
-                // Inject authentic Monk Retained-Borrow rub on sustained/downbeat chords!
-                if note.duration_eighths >= 4 || (note.onset_eighths % 8) == 0 {
+                // Inject Monk Retained-Borrow rub ONLY as a momentary cadential/accent color (never every bar!)
+                if note.duration_eighths >= 6 || (note.onset_eighths % 16) == 0 {
                     // Add the passing diminished / M7 tone 1 semitone below top melody (or 1 semitone above inner voice)!
                     let rub = (note.pitch - Interval::MINOR_2).simplify();
                     if !rh.iter().any(|p| p.semitones() == rub.semitones()) {

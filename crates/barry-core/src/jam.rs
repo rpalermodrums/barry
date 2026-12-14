@@ -153,10 +153,12 @@ pub struct JamCue {
     pub start_beat: f64,
     pub end_beat: f64,
     pub bar_index: usize,
+    pub section_label: String,
     pub chord_symbol: String,
     pub scale_name: String,
     pub role_label: String,
     pub solo_device: String,
+    pub solo_detail: String,
     pub lh_pitches: Vec<String>,
     pub rh_pitches: Vec<String>,
     pub solo_pitches: Vec<String>,
@@ -166,6 +168,7 @@ pub struct JamCue {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProgressionBarInfo {
     pub bar_index: usize,
+    pub section_label: String,
     pub start_beat: f64,
     pub duration_beats: f64,
     pub chord_symbol: String,
@@ -230,11 +233,16 @@ fn transpose_interval(semitones: i8) -> Interval {
     }
 }
 
+#[inline]
+fn pitch_midi(p: Pitch) -> i32 {
+    p.semitones() as i32 + 12
+}
+
 fn transpose_pitch_clean(p: Pitch, semitones: i8) -> Pitch {
     if semitones == 0 {
         return p;
     }
-    let m = (p.semitones() as i32 + semitones as i32).clamp(24, 108) as u8;
+    let m = (pitch_midi(p) + semitones as i32).clamp(24, 108) as u8;
     Pitch::from_midi(m, SpellingPreference::Flat).unwrap_or(p)
 }
 
@@ -266,55 +274,146 @@ fn pitch_from_midi_flat(m: i32) -> Pitch {
         .unwrap_or_else(|_| "C4".parse().unwrap())
 }
 
-fn fold_into_register(pitches: &[Pitch], low: i32, high: i32) -> Vec<Pitch> {
-    let mut out: Vec<Pitch> = pitches
-        .iter()
-        .map(|&p| {
-            let mut m = p.semitones() as i32;
-            while m < low {
-                m += 12;
+/// Shift an ENTIRE voicing uniformly by whole octaves (`±12`) so its center sits near `target_center`
+/// WITHOUT folding individual notes independently — preserving clean open Drop-2 / Drop-3 spacing!
+fn shift_voicing_as_unit(pitches: &[Pitch], target_center: f64, max_top: i32) -> Vec<Pitch> {
+    if pitches.is_empty() {
+        return Vec::new();
+    }
+    let mut midis: Vec<i32> = pitches.iter().map(|&p| pitch_midi(p)).collect();
+    midis.sort_unstable();
+    midis.dedup();
+    let avg = midis.iter().sum::<i32>() as f64 / midis.len() as f64;
+    let mut oct_shift = ((target_center - avg) / 12.0).round() as i32 * 12;
+    while midis.last().copied().unwrap_or(60) + oct_shift > max_top {
+        oct_shift -= 12;
+    }
+    while midis.first().copied().unwrap_or(60) + oct_shift < 45 {
+        oct_shift += 12;
+    }
+    midis
+        .into_iter()
+        .map(|m| pitch_from_midi_flat(m + oct_shift))
+        .collect()
+}
+
+/// Remove unintended high clusters (minor 2nds anywhere, or major 2nds at the very top of a voicing)
+/// so clean comping rings with open, crystal-clear jazz piano intervals!
+fn decluster_clean_voicing(pitches: Vec<Pitch>) -> Vec<Pitch> {
+    let mut midis: Vec<i32> = pitches.into_iter().map(pitch_midi).collect();
+    midis.sort_unstable();
+    midis.dedup();
+    // 1. Never allow unintended 1-semitone minor-2nd clashes in clean voicings
+    let mut clean: Vec<i32> = Vec::with_capacity(midis.len());
+    for m in midis {
+        if let Some(&prev) = clean.last() {
+            if m - prev <= 1 {
+                continue;
             }
-            while m > high {
-                m -= 12;
+        }
+        clean.push(m);
+    }
+    // 2. Keep the top two voices open (>= 3 semitones apart — NO harsh high major-2nd cluster!)
+    if clean.len() >= 3 {
+        let top = clean[clean.len() - 1];
+        let below = clean[clean.len() - 2];
+        if top - below <= 2 {
+            // Drop the inner note down an octave if room (classic Drop-2 opening!), else omit redundant tone
+            let dropped = below - 12;
+            clean.remove(clean.len() - 2);
+            if dropped >= 47 && clean.iter().all(|&x| (x - dropped).abs() >= 2) {
+                clean.push(dropped);
+                clean.sort_unstable();
             }
-            pitch_from_midi_flat(m)
-        })
-        .collect();
-    out.sort_by_key(|p| p.semitones());
-    out.dedup_by_key(|p| p.semitones());
-    out
+        }
+    }
+    clean.into_iter().map(pitch_from_midi_flat).collect()
 }
 
 fn avg_midi(pitches: &[Pitch]) -> f64 {
     if pitches.is_empty() {
-        return 58.0;
+        return 57.0;
     }
-    pitches.iter().map(|p| p.semitones() as f64).sum::<f64>() / pitches.len() as f64
+    pitches.iter().map(|&p| pitch_midi(p) as f64).sum::<f64>() / pitches.len() as f64
 }
 
-/// Build an idiomatic, voice-led jazz comping voicing tucked warmly in the golden comping pocket
-/// so it supports a soloist without muddying the melody register.
+fn section_label_for(slug: &str, bar_idx: usize, total_bars: usize) -> String {
+    match slug {
+        "autumn-leaves" => match bar_idx {
+            0..=7 => "A1",
+            8..=15 => "A2",
+            16..=23 => "B",
+            _ => "C",
+        }
+        .into(),
+        "rhythm-changes" | "so-what-modal" => match bar_idx {
+            0..=7 => "A1",
+            8..=15 => "A2",
+            16..=23 => "B Bridge",
+            _ => "A3",
+        }
+        .into(),
+        "all-the-things" => match bar_idx {
+            0..=7 => "A1",
+            8..=15 => "A2",
+            16..=23 => "B Bridge",
+            _ => "A3",
+        }
+        .into(),
+        "cherokee-bridge" => match bar_idx {
+            0..=15 => "A1",
+            16..=31 => "A2",
+            32..=47 => "B Bridge",
+            _ => "A3",
+        }
+        .into(),
+        "jazz-blues" | "minor-blues" => match bar_idx {
+            0..=3 => "Blues I",
+            4..=7 => "Blues IV",
+            _ => "Turnaround",
+        }
+        .into(),
+        _ => {
+            if total_bars <= 16 {
+                if bar_idx < 8 { "A" } else { "B" }.into()
+            } else {
+                format!("Sec {}", (bar_idx / 8) + 1)
+            }
+        }
+    }
+}
+
+/// Build an open, crystal-clear, voice-led jazz comping voicing from Barry Harris's 6th-Diminished
+/// scale — ZERO unintended high clusters! Momentary rubs appear ONLY on cadence accents in `OpenTenthRub`.
 fn build_comp_voicing(
     chord: &Chord,
     scale: SixthDimScale,
     style: CompingStyle,
     step_offset: i32,
     has_solo: bool,
+    allow_momentary_rub: bool,
 ) -> (Vec<Pitch>, Vec<Pitch>) {
     let root_pc = chord.root.chroma() as i32;
-    let base_midi = 48 + root_pc; // C3..B3
-    // Keep comping right under the soloist (`E3..F4`) when soloing; open up slightly when CompOnly!
-    let (lo, hi) = if has_solo { (51, 66) } else { (50, 70) };
+    let base_midi = 48 + root_pc;
+    let target_center = if has_solo { 56.0 } else { 60.0 };
+    let max_top = if has_solo { 66 } else { 71 };
 
     match style {
         CompingStyle::RootlessFloat => {
-            let v = scale.chord_at(step_offset, SpreadKind::Drop2, 3);
-            let pitches = fold_into_register(v.pitches(), lo, hi);
+            // Spacious unfolded Drop-2 / Drop-3 Barry 6th-diminished voicing — velvety & open!
+            let spread = if step_offset % 4 == 0 {
+                SpreadKind::Drop2
+            } else {
+                SpreadKind::Drop3
+            };
+            let v = scale.chord_at(step_offset, spread, 3);
+            let shifted = shift_voicing_as_unit(v.pitches(), target_center, max_top);
+            let pitches = decluster_clean_voicing(shifted);
             let split = (pitches.len() / 2).max(1).min(pitches.len());
             (pitches[..split].to_vec(), pitches[split..].to_vec())
         }
         CompingStyle::OpenTenthRub => {
-            // Warm open 10th/7th LH + gentle upper shimmer RH
+            // Wide open 10th LH + crisp open guide-tone/9th RH; momentary half-step halo ONLY on rare cadences!
             let root_m = if base_midi > 52 { base_midi - 12 } else { base_midi }; // C2..E3
             let guide_pcs: Vec<i32> = chord.guide_tones().iter().map(|g| g.chroma() as i32).collect();
             let third_pc = guide_pcs.first().copied().unwrap_or((root_pc + 4) % 12);
@@ -325,44 +424,47 @@ fn build_comp_voicing(
             }
             let lh = vec![pitch_from_midi_flat(root_m), pitch_from_midi_flat(tenth_m)];
 
-            let v = scale.chord_at(step_offset, SpreadKind::Close, 4);
-            let mut rh: Vec<Pitch> = fold_into_register(v.pitches(), 58, 70).into_iter().take(2).collect();
-            let mut sev_m = 60 + seventh_pc;
-            while sev_m > 69 {
-                sev_m -= 12;
+            // Clean open upper shell (7th + 9th/5th — >= 3 semitones apart!)
+            let mut sev_m = 56 + ((seventh_pc - 8).rem_euclid(12));
+            while sev_m < tenth_m + 3 {
+                sev_m += 12;
             }
-            rh.push(pitch_from_midi_flat(sev_m));
-            rh.sort_by_key(|p| p.semitones());
-            rh.dedup_by_key(|p| p.semitones());
+            let ninth_m = sev_m + 4; // open 3rd/4th above 7th
+            let mut rh_midis = vec![sev_m.min(max_top - 3), ninth_m.min(max_top)];
+            if allow_momentary_rub {
+                // Rare momentary shimmering color on phrase cadences (~1 in 8 bars), NOT a constant shape!
+                rh_midis.push((sev_m + 1).min(max_top - 2));
+            }
+            rh_midis.sort_unstable();
+            rh_midis.dedup();
+            let rh = rh_midis.into_iter().map(pitch_from_midi_flat).collect();
             (lh, rh)
         }
         CompingStyle::FourBeatPulse => {
-            let root_m = if base_midi > 53 { base_midi - 12 } else { base_midi };
+            // Bouncy LH open 5th/shell + clean declustered RH 6th-diminished chord (declustered together!)
+            let root_m = if base_midi > 52 { base_midi - 12 } else { base_midi };
             let fifth_m = root_m + 7;
-            let lh = vec![pitch_from_midi_flat(root_m), pitch_from_midi_flat(fifth_m)];
-            let v = scale.chord_at(step_offset, SpreadKind::Close, 3);
-            let rh = fold_into_register(v.pitches(), 55, 68);
-            (lh, rh)
+            let v = scale.chord_at(step_offset, SpreadKind::Drop2, 3);
+            let shifted = shift_voicing_as_unit(v.pitches(), target_center + 2.0, max_top);
+            let mut combined = vec![pitch_from_midi_flat(root_m), pitch_from_midi_flat(fifth_m)];
+            combined.extend(shifted);
+            let clean = decluster_clean_voicing(combined);
+            let split = 2.min(clean.len());
+            (clean[..split].to_vec(), clean[split..].to_vec())
         }
         CompingStyle::BoomBapChops => {
-            // Lush Neo-Soul / Dusty Rhodes Drop-2 + warm 9th color tone
+            // Lush Neo-Soul / Dusty Rhodes Drop-2 voicing (clean open spacing, NO muddy upper cluster!)
             let v = scale.chord_at(step_offset, SpreadKind::Drop2, 3);
-            let mut all = fold_into_register(v.pitches(), 50, 68);
-            let mut ninth_m = 60 + ((root_pc + 2) % 12);
-            if ninth_m < 64 {
-                ninth_m += 12;
-            }
-            if ninth_m <= 74 {
-                all.push(pitch_from_midi_flat(ninth_m));
-            }
-            all.sort_by_key(|p| p.semitones());
-            all.dedup_by_key(|p| p.semitones());
+            let shifted = shift_voicing_as_unit(v.pitches(), target_center + 1.0, max_top + 2);
+            let all = decluster_clean_voicing(shifted);
             let split = (all.len() / 2).max(1).min(all.len());
             (all[..split].to_vec(), all[split..].to_vec())
         }
         CompingStyle::BossaClave | CompingStyle::SwingSyncopated => {
+            // Classic unfolded Barry Harris Drop-2 6th-Diminished comping — pure open jazz harmony!
             let v = scale.chord_at(step_offset, SpreadKind::Drop2, 3);
-            let pitches = fold_into_register(v.pitches(), lo, hi);
+            let shifted = shift_voicing_as_unit(v.pitches(), target_center, max_top);
+            let pitches = decluster_clean_voicing(shifted);
             let split = (pitches.len() / 2).max(1).min(pitches.len());
             (pitches[..split].to_vec(), pitches[split..].to_vec())
         }
@@ -383,7 +485,7 @@ fn choose_smooth_step(
     let mut best_center = prev_center;
 
     for cand in [0, 2, 4, 6] {
-        let (lh, rh) = build_comp_voicing(chord, scale, style, cand, has_solo);
+        let (lh, rh) = build_comp_voicing(chord, scale, style, cand, has_solo, false);
         let all: Vec<Pitch> = lh.into_iter().chain(rh).collect();
         let center = avg_midi(&all);
         let dist = (center - prev_center).abs();
@@ -618,7 +720,8 @@ fn build_comping_for_span(
 ) -> (Vec<JamNote>, Vec<Pitch>, Vec<Pitch>) {
     let mut notes = Vec::new();
     let span_beats = span.duration.to_f64().round() as i64;
-    let (first_lh, first_rh) = build_comp_voicing(&span.value, scale, style, base_step, has_solo);
+    let momentary_rub = (bar_idx % 8) == 7;
+    let (first_lh, first_rh) = build_comp_voicing(&span.value, scale, style, base_step, has_solo, momentary_rub);
 
     // Subtle supportive comping velocity so piano/Rhodes stays velvety under the soloist!
     let v_hi: u8 = if has_solo { 70 } else { 82 };
@@ -714,10 +817,11 @@ fn build_comping_for_span(
         }
     }
 
-    for (off_8, dur_8, step_d, vel, slide) in hits {
+    for (hit_idx, (off_8, dur_8, step_d, vel, slide)) in hits.into_iter().enumerate() {
         let onset = span.onset + Rational::new(off_8, 2).unwrap();
         let dur = Rational::new(dur_8, 2).unwrap();
-        let (lh, rh) = build_comp_voicing(&span.value, scale, style, base_step + step_d, has_solo);
+        let rub_here = momentary_rub && hit_idx == 0;
+        let (lh, rh) = build_comp_voicing(&span.value, scale, style, base_step + step_d, has_solo, rub_here);
         let mut combined: Vec<Pitch> = lh.into_iter().chain(rh).collect();
         if slide {
             let pre_on = (onset - Rational::new(1, 4).unwrap()).max(span.onset);
@@ -748,25 +852,30 @@ fn build_comping_for_span(
     (notes, first_lh, first_rh)
 }
 
-/// Build a 5-voice Barry Harris / Shearing locked-hands chord directly beneath `melody_pitch`
-/// using the active 6th-Diminished scale (melody doubled an octave below + 3 close inner tones).
+/// Build a clean, open 5-voice Barry Harris / Shearing locked-hands chord beneath `melody_pitch`
+/// (melody doubled an octave below + 3 inner 6th-diminished tones, skipping any harsh 1-2 semitone top cluster!).
 fn locked_hands_under_pitch(melody_pitch: Pitch, scale: SixthDimScale) -> Vec<Pitch> {
-    let mel_m = melody_pitch.semitones() as i32;
-    let pool: Vec<i32> = ((mel_m - 14)..=mel_m)
+    let mel_m = pitch_midi(melody_pitch);
+    let t_pcs = scale.tonic_chord().pcset();
+    let d_pcs = scale.diminished_chord().pcset();
+    let mel_in_tonic = t_pcs.contains((mel_m.rem_euclid(12)) as u8);
+    let pool: Vec<i32> = ((mel_m - 12)..(mel_m - 2))
         .filter(|&m| {
             let pc = m.rem_euclid(12) as u8;
-            let t_pcs = scale.tonic_chord().pcset();
-            let d_pcs = scale.diminished_chord().pcset();
-            let mel_in_tonic = t_pcs.contains((mel_m.rem_euclid(12)) as u8);
-            if mel_in_tonic {
-                t_pcs.contains(pc)
-            } else {
-                d_pcs.contains(pc)
-            }
+            if mel_in_tonic { t_pcs.contains(pc) } else { d_pcs.contains(pc) }
         })
         .collect();
-    let mut inner: Vec<i32> = pool.into_iter().filter(|&m| m < mel_m).rev().take(3).collect();
+    let mut inner: Vec<i32> = Vec::with_capacity(5);
     inner.push(mel_m);
+    for m in pool.into_iter().rev() {
+        // Maintain clean >= 2 semitone spacing inside the block and >= 3 semitones right under the melody!
+        if inner.iter().all(|&x| (x - m).abs() >= 2) && (mel_m - m) >= 3 {
+            inner.push(m);
+            if inner.len() >= 4 {
+                break;
+            }
+        }
+    }
     inner.push(mel_m - 12);
     inner.sort_unstable();
     inner.dedup();
@@ -824,7 +933,7 @@ fn build_crate_dig_pads(
         }
 
         // 2. Lush 5-note Rhodes 6th-diminished/9th chord stab (with chromatic slide on alternating pads!)
-        let (lh, rh) = build_comp_voicing(chord, scale, CompingStyle::BoomBapChops, step, false);
+        let (lh, rh) = build_comp_voicing(chord, scale, CompingStyle::BoomBapChops, step, false, false);
         let chord_pitches: Vec<Pitch> = lh.into_iter().chain(rh).collect();
         let chord_dur = Rational::new((pad_beats * 3.0).round().max(3.0) as i64, 4).unwrap();
         for (vi, &p) in chord_pitches.iter().enumerate() {
@@ -841,10 +950,10 @@ fn build_crate_dig_pads(
         let hook_deg = ((pad_i as i32 * 2) + (lcg_next(rng) % 3) as i32 * 2) % 8;
         let top1 = scale.pitch_at_step(hook_deg, 5);
         let top2 = scale.pitch_at_step(hook_deg + 2, 5);
-        let mut m1 = top1.semitones() as i32;
+        let mut m1 = pitch_midi(top1);
         while m1 < 69 { m1 += 12; }
         while m1 > 81 { m1 -= 12; }
-        let mut m2 = top2.semitones() as i32;
+        let mut m2 = pitch_midi(top2);
         while m2 < 69 { m2 += 12; }
         while m2 > 83 { m2 -= 12; }
 
@@ -925,12 +1034,14 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         .wrapping_add((req.chorus_index as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9))
         ^ 0xD1B5_4A32_D192_ED03;
 
-    // 1. Lead-sheet progression metadata
+    // 1. Lead-sheet progression metadata (with authentic form section labels: A1 / A2 / B Bridge / A3 / C)
     let mut progression_bars = Vec::new();
     for ev in progression.events() {
         let sc = primary_scale(&ev.value);
+        let b_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
         progression_bars.push(ProgressionBarInfo {
-            bar_index: (ev.onset.to_f64() / 4.0).floor() as usize,
+            bar_index: b_idx,
+            section_label: section_label_for(&std.slug, b_idx, total_bars),
             start_beat: ev.onset.to_f64(),
             duration_beats: ev.duration.to_f64(),
             chord_symbol: ev.value.format(SymbolStyle::Ascii),
@@ -994,6 +1105,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 start_beat: slot_start_beats,
                 end_beat: slot_start_beats + pad_beats_q,
                 bar_index: (slot_start_beats / 4.0).floor() as usize,
+                section_label: format!("Chop {}", step_idx + 1),
                 chord_symbol: if tape_shift != 0 {
                     format!("{} (+{}st Flip)", pad.chord_symbol, tape_shift)
                 } else {
@@ -1006,6 +1118,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 } else {
                     format!("🎛️ PAD {} · 6th-Dim Chop", pad_id + 1)
                 },
+                solo_detail: format!("Sliced {} ({}) re-sequenced over Boom-Bap pocket.", pad.chord_symbol, pad.scale_name),
                 lh_pitches: lh_p,
                 rh_pitches: rh_p,
                 solo_pitches: solo_p,
@@ -1069,7 +1182,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
 
     // 6. Singing Head Melody (Chorus 1 when available in Lyrical mode) OR Authentic Barry Harris Master Soloist!
     let solo_seed = req.seed.wrapping_add(req.chorus_index as u64 * 37 + 11);
-    let mut solo_notes_for_cues: Vec<(f64, Pitch, String)> = Vec::new();
+    let mut solo_notes_for_cues: Vec<(f64, Pitch, String, String)> = Vec::new();
     let mut played_head = false;
 
     if has_solo {
@@ -1089,7 +1202,12 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                             voice_index: 5,
                         });
                     }
-                    solo_notes_for_cues.push((beat, p, "🎵 Theme Melody · Head Statement".into()));
+                    solo_notes_for_cues.push((
+                        beat,
+                        p,
+                        "🎵 Theme Melody · Head Statement".into(),
+                        "Playing the full-form singing melody over voice-led Drop-2 6th-diminished comping.".into(),
+                    ));
                     all_notes.push(JamNote {
                         onset: ev.onset,
                         duration: ev.duration,
@@ -1120,13 +1238,18 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                             .unwrap();
                         let sc = primary_scale(&chord_ev.value);
                         let ps = locked_hands_under_pitch(n.pitch, sc);
-                        solo_notes_for_cues.push((beat, n.pitch, format!("🎹 Locked-Hands · {}", n.device)));
+                        solo_notes_for_cues.push((
+                            beat,
+                            n.pitch,
+                            format!("🎹 Locked-Hands · {}", n.device),
+                            n.detail.clone(),
+                        ));
                         for (vi, &p) in ps.iter().enumerate() {
                             all_notes.push(JamNote {
                                 onset: n.onset,
                                 duration: n.duration,
                                 pitch: p,
-                                velocity: if vi + 1 == ps.len() { n.velocity } else { 66 },
+                                velocity: if vi + 1 == ps.len() { n.velocity } else { 64 },
                                 voice_index: if vi + 1 == ps.len() { 5 } else { 1 + (vi % 4) },
                             });
                         }
@@ -1137,7 +1260,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                         let beat = n.onset.to_f64();
                         let bar = (beat / 4.0).floor() as usize;
                         if (bar / 4) % 2 == 0 {
-                            solo_notes_for_cues.push((beat, n.pitch, n.device.clone()));
+                            solo_notes_for_cues.push((beat, n.pitch, n.device.clone(), n.detail.clone()));
                             all_notes.push(JamNote {
                                 onset: n.onset,
                                 duration: n.duration,
@@ -1151,7 +1274,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 SoloMode::LyricalSolo | SoloMode::BebopSolo | SoloMode::BluesSolo => {
                     for n in solo.notes {
                         let beat = n.onset.to_f64();
-                        solo_notes_for_cues.push((beat, n.pitch, n.device.clone()));
+                        solo_notes_for_cues.push((beat, n.pitch, n.device.clone(), n.detail.clone()));
                         all_notes.push(JamNote {
                             onset: n.onset,
                             duration: n.duration,
@@ -1166,7 +1289,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         }
     }
 
-    // 7. Synchronized bar cues (including live Barry Harris Soloist Device telemetry!)
+    // 7. Synchronized bar cues (including live Barry Harris Soloist Device + Plain-English Micro-Caption!)
     let mut cues: Vec<JamCue> = Vec::new();
     for (idx, ev) in progression.events().iter().enumerate() {
         let start_b = ev.onset.to_f64();
@@ -1174,19 +1297,25 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         let bar_idx = (start_b / 4.0).floor() as usize;
         let sc = primary_scale(&ev.value);
         let (lh, rh) = &span_voicings[idx];
-        let bar_solos: Vec<&(f64, Pitch, String)> = solo_notes_for_cues
+        let bar_solos: Vec<&(f64, Pitch, String, String)> = solo_notes_for_cues
             .iter()
-            .filter(|(t, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
+            .filter(|(t, _, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
             .collect();
-        let solo_p: Vec<String> = bar_solos.iter().map(|(_, p, _)| p.to_string()).take(5).collect();
-        let solo_dev = bar_solos
+        let solo_p: Vec<String> = bar_solos.iter().map(|(_, p, _, _)| p.to_string()).take(5).collect();
+        let (solo_dev, solo_det) = bar_solos
             .first()
-            .map(|(_, _, d)| d.clone())
+            .map(|(_, _, d, det)| (d.clone(), det.clone()))
             .unwrap_or_else(|| {
                 if req.solo_mode == SoloMode::CompOnly {
-                    "🎹 Rhythm Section Comping".into()
+                    (
+                        "🎹 Open Drop-2 6th-Dim Comping".into(),
+                        format!("Clean voice-led {} harmony gliding through passing diminished chords.", sc.kind.name()),
+                    )
                 } else {
-                    "🌬️ Rhythm Section Space".into()
+                    (
+                        "🌬️ Rhythm Section Space".into(),
+                        "Soloist breathing while upright bass, drums, and open comping hold the pocket.".into(),
+                    )
                 }
             });
 
@@ -1214,10 +1343,12 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             start_beat: start_b,
             end_beat: end_b,
             bar_index: bar_idx,
+            section_label: section_label_for(&std.slug, bar_idx, total_bars),
             chord_symbol: ev.value.format(SymbolStyle::Ascii),
             scale_name: format!("{} {}", sc.tonic, sc.kind.name()),
             role_label: role.into(),
             solo_device: solo_dev,
+            solo_detail: solo_det,
             lh_pitches: lh.iter().map(|p| p.to_string()).collect(),
             rh_pitches: rh.iter().map(|p| p.to_string()).collect(),
             solo_pitches: solo_p,
