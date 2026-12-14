@@ -176,6 +176,27 @@
       font-size: 0.8rem; color: #ddd6fe; margin: -2px 0 10px;
       min-height: 1.25em;
     }
+    .convo-strip {
+      display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
+      margin: 0 0 10px;
+    }
+    .convo-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700;
+      background: var(--mint-soft); border: 1px solid rgba(52, 211, 153, 0.42); color: var(--mint);
+      transition: all 0.16s;
+    }
+    .convo-pill.answering {
+      background: var(--gold-soft); border-color: rgba(245, 158, 11, 0.58); color: #fde68a;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.22);
+    }
+    .period-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700;
+      background: var(--violet-soft); border: 1px solid rgba(167, 139, 250, 0.45); color: #ddd6fe;
+    }
     .beat-strip {
       display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
     }
@@ -273,8 +294,10 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 7px 9px;
+      cursor: pointer;
       transition: all 0.12s;
     }
+    .chord-cell:hover { border-color: rgba(245, 158, 11, 0.55); }
     .chord-cell .ch-sym { font-weight: 800; font-size: 0.95rem; color: var(--text); }
     .chord-cell .ch-sc { font-size: 0.69rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .chord-cell.active {
@@ -463,7 +486,11 @@
             <span id="nowScale" style="color:var(--gold)">6th-Dim Scale: —</span>
             <span class="device-pill" id="nowDevice">🎵 Ready · Barry Harris Soloist</span>
           </div>
-          <div class="now-detail" id="nowDetail">Press ▶ Start Endless Jam to hear open Drop-2 6th-diminished comping &amp; live Barry Harris improvisation.</div>
+          <div class="convo-strip">
+            <span class="period-pill" id="nowPeriodArc">📖 Period: A1 · Opening Statement</span>
+            <span class="convo-pill" id="nowBandConvo">🎷 Interactive Trio · Ready to Converse</span>
+          </div>
+          <div class="now-detail" id="nowDetail">Press ▶ Start Endless Jam to hear sample-locked rhythm section sync, 8-bar period solos &amp; interactive Barry 6th-diminished comping.</div>
 
           <div class="up-next" id="upNextBox">
             <span><strong>Up Next (Queued):</strong> <span id="upNextText">Press ▶ Start Endless Jam to spin up the gapless engine</span></span>
@@ -569,6 +596,16 @@
         </div>
 
         <div class="ctrl-group">
+          <div class="ctrl-label"><span>Swing Pocket Feel</span></div>
+          <select id="swingSel">
+            <option value="0" selected>Auto-Match Style (63% Swing · 60% Boom-Bap · Straight Bossa)</option>
+            <option value="0.58">58% Light Modern Swing (Breezy &amp; Floating)</option>
+            <option value="0.62">62% Classic Blue Note Pocket</option>
+            <option value="0.66">66% Deep Triplet Groove (Hard Bop)</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
           <div class="ctrl-label"><span>Keyboard Instrument</span></div>
           <select id="patchSel">
             <option value="auto" selected>Auto-Match Style (Piano for Swing · Rhodes for Bossa/Boom-Bap)</option>
@@ -601,6 +638,7 @@
       jamCatalog,
       previewJamChorus,
       renderSamplerPad,
+      setJamSwingOverride,
     } from "../pkg/barry_wasm.js";
 
     await init();
@@ -617,6 +655,7 @@
     const songSel = document.getElementById("songSel");
     const styleSel = document.getElementById("styleSel");
     const modeSel = document.getElementById("modeSel");
+    const swingSel = document.getElementById("swingSel");
     const patchSel = document.getElementById("patchSel");
     const autoSongChk = document.getElementById("autoSongChk");
     const autoStyleChk = document.getElementById("autoStyleChk");
@@ -640,6 +679,8 @@
     const nowKey = document.getElementById("nowKey");
     const nowBar = document.getElementById("nowBar");
     const nowDevice = document.getElementById("nowDevice");
+    const nowPeriodArc = document.getElementById("nowPeriodArc");
+    const nowBandConvo = document.getElementById("nowBandConvo");
     const nowDetail = document.getElementById("nowDetail");
     const nowScale = document.getElementById("nowScale");
     const liveApplyChk = document.getElementById("liveApplyChk");
@@ -926,6 +967,7 @@
         seed: state.seed,
         transposeSemitones: Number(transposeRng.value),
         tempoScale: Number(tempoRng.value),
+        swingOverride: Number(swingSel.value || 0),
         patchMode: patchSel.value,
         drumsEnabled: state.drums,
         bassEnabled: state.bass,
@@ -935,6 +977,7 @@
     }
 
     function previewSpec(spec) {
+      setJamSwingOverride(Number(spec.swingOverride || 0));
       return previewJamChorus(
         spec.songSlug,
         spec.compStyle,
@@ -1036,6 +1079,14 @@
           : `<div class="ch-sec" style="opacity:0.45">Bar ${b.bar_index + 1}</div>`;
         lastSec = b.section_label || lastSec;
         div.innerHTML = `${secTag}<div class="ch-sym">${b.chord_symbol}</div><div class="ch-sc">${b.scale_name}</div>`;
+        div.title = `Click to inspect Bar ${b.bar_index + 1} (${b.section_label || "Form"})`;
+        div.onclick = () => {
+          chordGrid.querySelectorAll(".chord-cell").forEach(el => el.classList.remove("active"));
+          div.classList.add("active");
+          nowBar.textContent = `Bar ${b.bar_index + 1} / ${data.totalBars}${b.section_label ? " · " + b.section_label : ""}`;
+          nowScale.textContent = `${b.chord_symbol} → ${b.scale_name}`;
+          nowDetail.textContent = `Lead Sheet Inspection — Bar ${b.bar_index + 1} (${b.section_label || "Form"}): ${b.chord_symbol} maps to Barry Harris's ${b.scale_name} scale of chords.`;
+        };
         chordGrid.appendChild(div);
       });
     }
@@ -1045,7 +1096,9 @@
       bChorus.textContent = `Chorus #${data.chorusIndex}`;
       bStyle.textContent = data.compStyleLabel;
       bMode.textContent = data.soloModeLabel;
-      bGroove.textContent = `${data.grooveName} · ${Math.round(data.bpm)} BPM`;
+      const swPct = data.swingRatio ? Math.round(data.swingRatio * 100) : 0;
+      const swTag = swPct >= 52 ? ` · ${swPct}% swing` : (swPct > 0 ? " · straight" : "");
+      bGroove.textContent = `${data.grooveName} · ${Math.round(data.bpm)} BPM${swTag}`;
       nowSongTitle.textContent = data.songTitle;
       nowKey.textContent = `Key: ${data.keyLabel}`;
       renderChordGrid(data);
@@ -1196,6 +1249,10 @@
             const sec = cue.section_label ? ` · ${cue.section_label}` : "";
             nowBar.textContent = `Bar ${cue.bar_index + 1} / ${cur.data.totalBars}${sec}`;
             nowDevice.textContent = cue.solo_device || cue.role_label;
+            nowPeriodArc.textContent = `📖 ${cue.period_arc || (cue.section_label + " · Form")}`;
+            const convoText = cue.comp_activity || "🎷 Interactive Trio Pocket";
+            nowBandConvo.textContent = convoText;
+            nowBandConvo.classList.toggle("answering", convoText.includes("Answering") || convoText.includes("Setup"));
             nowDetail.textContent = cue.solo_detail || "";
             nowScale.textContent = `${cue.chord_symbol} → ${cue.scale_name}`;
             paintStage(cue.lh_pitches, cue.rh_pitches, cue.solo_pitches);
@@ -1384,8 +1441,8 @@
     stemCompBtn.onclick = () => { state.comp = !state.comp; refreshStemBtns(); applyControlChange(false); };
     stemSoloBtn.onclick = () => { state.solo = !state.solo; refreshStemBtns(); applyControlChange(false); };
 
-    // Live apply or instant preview whenever Song, Comping Style, Solo Mode, or Patch changes!
-    for (const sel of [songSel, styleSel, modeSel, patchSel]) {
+    // Live apply or instant preview whenever Song, Comping Style, Solo Mode, Swing Feel, or Patch changes!
+    for (const sel of [songSel, styleSel, modeSel, swingSel, patchSel]) {
       sel.onchange = () => {
         if (sel === songSel) state.chorusCounter = 0;
         applyControlChange(false);

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::BarryError;
 use crate::sixth_dim::{map_chord_to_scales, SixthDimScale, SpreadKind};
-use crate::soloist::{improvise_barry_solo, SoloistStyle};
+use crate::soloist::{improvise_barry_solo, PhraseWindow, SoloistStyle};
 use crate::standards::{builtin_standards, lookup_standard, JazzStandard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -116,6 +116,7 @@ pub struct JamRequest {
     pub seed: u64,
     pub transpose_semitones: i8,
     pub bpm_override: Option<f64>,
+    pub swing_override: Option<f64>,
     pub bass_enabled: bool,
     pub comp_enabled: bool,
     pub solo_enabled: bool,
@@ -131,6 +132,7 @@ impl Default for JamRequest {
             seed: 1,
             transpose_semitones: 0,
             bpm_override: None,
+            swing_override: None,
             bass_enabled: true,
             comp_enabled: true,
             solo_enabled: true,
@@ -154,6 +156,8 @@ pub struct JamCue {
     pub end_beat: f64,
     pub bar_index: usize,
     pub section_label: String,
+    pub period_arc: String,
+    pub comp_activity: String,
     pub chord_symbol: String,
     pub scale_name: String,
     pub role_label: String,
@@ -708,7 +712,26 @@ fn build_bassline(
     notes
 }
 
-/// Generate breathing, voice-led comping for one chord span — leaving real musical space!
+/// Fraction `[0.0, 1.0]` of beat range `[start_b, end_b]` where the soloist is actively speaking.
+fn soloist_speaking_fraction(windows: &[PhraseWindow], start_b: f64, end_b: f64) -> f64 {
+    let len = (end_b - start_b).max(0.01);
+    let mut covered = 0.0_f64;
+    for w in windows {
+        let ov_s = start_b.max(w.start_beat);
+        let ov_e = end_b.min(w.end_beat);
+        if ov_e > ov_s {
+            covered += ov_e - ov_s;
+        }
+    }
+    (covered / len).clamp(0.0, 1.0)
+}
+
+/// Generate interactive, phrase-aware voice-led comping that LISTENS to the soloist:
+/// - Ducks softly & leaves clean air while the soloist speaks (`vel 54–62`),
+/// - Steps forward with Barry Harris 6th-diminished movement fills (`I6 → °7 → I6_inv`, `vel 68–76`)
+///   whenever the soloist takes a breathing rest, and
+/// - Locks a crisp syncopated `"and"-of-4` setup chord with the drummer at 8-bar period boundaries!
+#[allow(clippy::too_many_arguments)]
 fn build_comping_for_span(
     span: &TimedEvent<Chord>,
     scale: SixthDimScale,
@@ -716,87 +739,172 @@ fn build_comping_for_span(
     base_step: i32,
     rng: &mut u64,
     bar_idx: usize,
+    total_bars: usize,
     has_solo: bool,
-) -> (Vec<JamNote>, Vec<Pitch>, Vec<Pitch>) {
+    phrase_windows: &[PhraseWindow],
+) -> (Vec<JamNote>, Vec<Pitch>, Vec<Pitch>, String) {
     let mut notes = Vec::new();
     let span_beats = span.duration.to_f64().round() as i64;
-    let momentary_rub = (bar_idx % 8) == 7;
-    let (first_lh, first_rh) = build_comp_voicing(&span.value, scale, style, base_step, has_solo, momentary_rub);
+    let span_start_b = span.onset.to_f64();
+    let span_end_b = span.end().to_f64();
+    let end_bar_1based = (span_end_b / 4.0).round() as usize;
+    let is_period_setup = if total_bars == 12 {
+        end_bar_1based > 0 && end_bar_1based % 4 == 0
+    } else {
+        end_bar_1based > 0 && end_bar_1based % 8 == 0
+    };
+    let momentary_rub = is_period_setup;
+    let (first_lh, first_rh) =
+        build_comp_voicing(&span.value, scale, style, base_step, has_solo, momentary_rub);
 
-    // Subtle supportive comping velocity so piano/Rhodes stays velvety under the soloist!
-    let v_hi: u8 = if has_solo { 70 } else { 82 };
-    let v_lo: u8 = if has_solo { 58 } else { 70 };
+    let solo_cov = if has_solo {
+        soloist_speaking_fraction(phrase_windows, span_start_b, span_end_b)
+    } else {
+        0.0
+    };
+    let in_solo_breath = has_solo && solo_cov < 0.35;
+    let soloist_active = has_solo && solo_cov >= 0.35;
+
+    // Interactive comping dynamics:
+    // - Soloist actively speaking -> velvety cushion (54–62)
+    // - Soloist breathing -> responsive conversational fill (68–76)
+    // - Comp-only practice band -> confident full band presence (72–84)
+    let (v_hi, v_lo): (u8, u8) = if soloist_active {
+        (62, 54)
+    } else if in_solo_breath {
+        (76, 68)
+    } else {
+        (82, 70)
+    };
 
     // (onset_offset_eighths, dur_eighths, step_delta, velocity, chromatic_slide)
     let mut hits: Vec<(i64, i64, i32, u8, bool)> = Vec::new();
     let pattern_pick = (lcg_next(rng) % 4) as usize;
+    let mut did_fill = false;
+    let mut did_setup = false;
 
     let mut b = 0_i64;
     while b < span_beats {
         let rem = span_beats - b;
         let off = b * 2;
+        let bar_start_b = span_start_b + b as f64;
+        let bar_end_b = bar_start_b + rem.min(4) as f64;
+        let bar_cov = if has_solo {
+            soloist_speaking_fraction(phrase_windows, bar_start_b, bar_end_b)
+        } else {
+            0.0
+        };
+        let bar_is_breath = has_solo && bar_cov < 0.32;
+        let bar_is_active = has_solo && bar_cov >= 0.45;
+        let is_last_bar_of_period = is_period_setup && (b + rem.min(4) >= span_beats);
+
         if rem >= 4 {
-            match style {
-                CompingStyle::SwingSyncopated => match pattern_pick {
-                    // Classic Charleston: Beat 1 + "and" of 2, then BREATHE on beats 3-4!
-                    0 => {
-                        hits.push((off + 0, 3, 0, v_hi, false));
-                        hits.push((off + 3, 2, 1, v_lo, false));
+            if bar_is_breath
+                && matches!(
+                    style,
+                    CompingStyle::SwingSyncopated
+                        | CompingStyle::RootlessFloat
+                        | CompingStyle::OpenTenthRub
+                )
+            {
+                // Interactive Barry 6th-Diminished Movement Fill inside the soloist's breathing rest!
+                // Steps smoothly I6 (0) -> passing dim (+1) -> inverted I6 (+2) to converse with the soloist.
+                did_fill = true;
+                hits.push((off + 1, 2, 0, v_lo, false));
+                hits.push((off + 3, 2, 1, v_hi, false));
+                hits.push((off + 5, 3, 2, v_hi.saturating_sub(2), false));
+            } else {
+                match style {
+                    CompingStyle::SwingSyncopated => {
+                        if bar_is_active {
+                            // Ultra-clean sparse pocket under active soloist: Charleston or single cushion!
+                            match pattern_pick % 3 {
+                                0 => {
+                                    hits.push((off + 0, 3, 0, v_hi, false));
+                                    hits.push((off + 3, 2, 1, v_lo, false));
+                                }
+                                1 => {
+                                    hits.push((off + 3, 4, 0, v_hi, false));
+                                }
+                                _ => {
+                                    hits.push((off + 1, 3, 0, v_hi, false));
+                                }
+                            }
+                        } else {
+                            match pattern_pick {
+                                0 => {
+                                    hits.push((off + 0, 3, 0, v_hi, false));
+                                    hits.push((off + 3, 2, 1, v_lo, false));
+                                }
+                                1 => {
+                                    hits.push((off + 1, 3, 0, v_hi, false));
+                                    hits.push((off + 7, 1, 1, v_lo, false));
+                                }
+                                2 => {
+                                    hits.push((off + 0, 4, 0, v_hi, false));
+                                    hits.push((off + 4, 2, 1, v_lo, false));
+                                }
+                                _ => {
+                                    hits.push((off + 3, 4, 0, v_hi, false));
+                                }
+                            }
+                        }
                     }
-                    // Smooth upbeat conversation: "and" of 1 + "and" of 4 push!
-                    1 => {
-                        hits.push((off + 1, 3, 0, v_hi, false));
-                        hits.push((off + 7, 1, 1, v_lo, false));
-                    }
-                    // Wynton Kelly pocket: Beat 1 (held) + crisp passing dim on Beat 3
-                    2 => {
-                        hits.push((off + 0, 4, 0, v_hi, false));
-                        hits.push((off + 4, 2, 1, v_lo, false));
-                    }
-                    // Airy jazz space: single warm chord on "and" of 2!
-                    _ => {
-                        hits.push((off + 3, 4, 0, v_hi, false));
-                    }
-                },
-                CompingStyle::FourBeatPulse => {
-                    // Bouncy 1-2-3-4 left-hand pulse climbing gently through 6th-diminished!
-                    hits.push((off + 0, 2, 0, v_hi, false));
-                    hits.push((off + 2, 2, 1, v_lo, false));
-                    hits.push((off + 4, 2, 2, v_hi.saturating_sub(2), false));
-                    hits.push((off + 6, 2, 1, v_lo, false));
-                }
-                CompingStyle::RootlessFloat => {
-                    // Velvety watercolor chords with generous sustain & space
-                    if pattern_pick % 2 == 0 {
-                        hits.push((off + 0, 6, 0, v_hi.saturating_sub(4), false));
-                    } else {
-                        hits.push((off + 0, 4, 0, v_hi.saturating_sub(4), false));
-                        hits.push((off + 5, 3, 2, v_lo, false));
-                    }
-                }
-                CompingStyle::BossaClave => {
-                    // Silky 3-2 Bossa Clave rhythm
-                    if (bar_idx + (b as usize / 4)) % 2 == 0 {
-                        hits.push((off + 0, 3, 0, v_hi, false));
-                        hits.push((off + 3, 3, 1, v_lo, false));
-                        hits.push((off + 6, 2, 0, v_lo, false));
-                    } else {
-                        hits.push((off + 2, 3, 0, v_hi, false));
-                        hits.push((off + 5, 3, 1, v_lo, false));
-                    }
-                }
-                CompingStyle::BoomBapChops => {
-                    // Lush Neo-Soul / Dusty Rhodes chords with half-step chromatic slide-in!
-                    hits.push((off + 0, 4, 0, v_hi + 8, false));
-                    hits.push((off + 5, 3, 2, v_hi, true));
-                }
-                CompingStyle::OpenTenthRub => {
-                    // Spacious nocturnal open-10th + delicate shimmer answer
-                    hits.push((off + 0, 6, 0, v_hi, false));
-                    if pattern_pick % 2 == 0 {
+                    CompingStyle::FourBeatPulse => {
+                        // Bouncy 1-2-3-4 left-hand pulse climbing gently through 6th-diminished!
+                        hits.push((off + 0, 2, 0, v_hi, false));
+                        hits.push((off + 2, 2, 1, v_lo, false));
+                        hits.push((off + 4, 2, 2, v_hi.saturating_sub(2), false));
                         hits.push((off + 6, 2, 1, v_lo, false));
                     }
+                    CompingStyle::RootlessFloat => {
+                        // Velvety watercolor chords with generous sustain & space
+                        if bar_is_active || pattern_pick % 2 == 0 {
+                            hits.push((off + 0, 6, 0, v_hi.saturating_sub(3), false));
+                        } else {
+                            hits.push((off + 0, 4, 0, v_hi.saturating_sub(3), false));
+                            hits.push((off + 5, 3, 2, v_lo, false));
+                        }
+                    }
+                    CompingStyle::BossaClave => {
+                        // Silky 3-2 Bossa Clave rhythm
+                        if (bar_idx + (b as usize / 4)) % 2 == 0 {
+                            hits.push((off + 0, 3, 0, v_hi, false));
+                            hits.push((off + 3, 3, 1, v_lo, false));
+                            hits.push((off + 6, 2, 0, v_lo, false));
+                        } else {
+                            hits.push((off + 2, 3, 0, v_hi, false));
+                            hits.push((off + 5, 3, 1, v_lo, false));
+                        }
+                    }
+                    CompingStyle::BoomBapChops => {
+                        // Lush Neo-Soul / Dusty Rhodes chords with half-step chromatic slide-in!
+                        hits.push((off + 0, 4, 0, v_hi.saturating_add(6), false));
+                        hits.push((off + 5, 3, 2, v_hi, true));
+                    }
+                    CompingStyle::OpenTenthRub => {
+                        // Spacious nocturnal open-10th + delicate shimmer answer
+                        hits.push((off + 0, 6, 0, v_hi, false));
+                        if !bar_is_active && pattern_pick % 2 == 0 {
+                            hits.push((off + 6, 2, 1, v_lo, false));
+                        }
+                    }
                 }
+            }
+
+            // Crisp 8-bar section setup hit on "and" of 4 — locked with the drummer's 8-bar setup!
+            if is_last_bar_of_period
+                && style != CompingStyle::BossaClave
+                && hits.iter().all(|h| h.0 != off + 7)
+            {
+                // Trim any overlapping prior hit cleanly so voices never double-stack
+                if let Some(last) = hits.last_mut() {
+                    if last.0 + last.1 > off + 7 {
+                        last.1 = (off + 7 - last.0).max(1);
+                    }
+                }
+                hits.push((off + 7, 1, 1, v_hi.saturating_add(6).min(88), false));
+                did_setup = true;
             }
             b += 4;
         } else {
@@ -807,11 +915,23 @@ fn build_comping_for_span(
                     hits.push((off + 2, 2, 1, v_lo, false));
                 }
                 CompingStyle::BoomBapChops => {
-                    hits.push((off + 0, 4, 0, v_hi + 6, bar_idx % 2 == 1));
+                    hits.push((off + 0, 4, 0, v_hi.saturating_add(6), bar_idx % 2 == 1));
                 }
                 _ => {
                     hits.push((off + 0, 3, 0, v_hi, false));
                 }
+            }
+            if is_last_bar_of_period
+                && style != CompingStyle::BossaClave
+                && hits.iter().all(|h| h.0 != off + 3)
+            {
+                if let Some(last) = hits.last_mut() {
+                    if last.0 + last.1 > off + 3 {
+                        last.1 = (off + 3 - last.0).max(1);
+                    }
+                }
+                hits.push((off + 3, 1, 1, v_hi.saturating_add(5).min(86), false));
+                did_setup = true;
             }
             b += 2;
         }
@@ -821,7 +941,8 @@ fn build_comping_for_span(
         let onset = span.onset + Rational::new(off_8, 2).unwrap();
         let dur = Rational::new(dur_8, 2).unwrap();
         let rub_here = momentary_rub && hit_idx == 0;
-        let (lh, rh) = build_comp_voicing(&span.value, scale, style, base_step + step_d, has_solo, rub_here);
+        let (lh, rh) =
+            build_comp_voicing(&span.value, scale, style, base_step + step_d, has_solo, rub_here);
         let mut combined: Vec<Pitch> = lh.into_iter().chain(rh).collect();
         if slide {
             let pre_on = (onset - Rational::new(1, 4).unwrap()).max(span.onset);
@@ -849,7 +970,19 @@ fn build_comping_for_span(
         }
     }
 
-    (notes, first_lh, first_rh)
+    let comp_activity = if did_setup {
+        "⚡ 8-Bar Section Setup · Band Kicks Together".into()
+    } else if did_fill {
+        "🎹 Comping Answering in Breath! (6th-Dim Fill)".into()
+    } else if !has_solo {
+        "🎹 Open Drop-2 Rhythm Section Groove".into()
+    } else if soloist_active {
+        "🎷 Soloist Leading · Sparse Velvet Comp".into()
+    } else {
+        "🌬️ Open Pocket Conversation".into()
+    };
+
+    (notes, first_lh, first_rh, comp_activity)
 }
 
 /// Build a clean, open 5-voice Barry Harris / Shearing locked-hands chord beneath `melody_pitch`
@@ -1026,7 +1159,10 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         _ => std.default_bpm.min(186.0),
     };
     let bpm = req.bpm_override.unwrap_or(natural_bpm).clamp(60.0, 260.0);
-    let swing_ratio = req.comp_style.default_swing();
+    let swing_ratio = req
+        .swing_override
+        .map(|s| s.clamp(0.50, 0.72))
+        .unwrap_or_else(|| req.comp_style.default_swing());
 
     let mut rng = req
         .seed
@@ -1106,6 +1242,12 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                 end_beat: slot_start_beats + pad_beats_q,
                 bar_index: (slot_start_beats / 4.0).floor() as usize,
                 section_label: format!("Chop {}", step_idx + 1),
+                period_arc: if step_idx < 4 {
+                    "MPC Chop A · Opening Loop".into()
+                } else {
+                    "MPC Chop B · Flip & Turnaround".into()
+                },
+                comp_activity: "🎛️ Dusty Rhodes MPC Chop · Boom-Bap Lock".into(),
                 chord_symbol: if tape_shift != 0 {
                     format!("{} (+{}st Flip)", pad.chord_symbol, tape_shift)
                 } else {
@@ -1136,7 +1278,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             chorus_index: req.chorus_index,
             seed: req.seed,
             bpm: req.bpm_override.unwrap_or(bpm.clamp(84.0, 96.0)),
-            swing_ratio: 0.60,
+            swing_ratio: req.swing_override.map(|s| s.clamp(0.50, 0.72)).unwrap_or(0.60),
             groove_name: "boombap".into(),
             total_beats: final_total_beats,
             total_bars: (final_total_beats / 4.0).ceil() as usize,
@@ -1155,44 +1297,43 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         all_notes.extend(build_bassline(&progression, req.comp_style, &mut rng));
     }
 
-    // 5. Smooth Voice-Led Comping across every chord span!
-    let mut span_voicings: Vec<(Vec<Pitch>, Vec<Pitch>)> = Vec::new();
-    let mut prev_comp_center = 58.0; // Warm jazz piano sweet spot (Bb3)
-    for ev in progression.events() {
-        let sc = primary_scale(&ev.value);
-        let bar_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
-        let (smooth_step, next_center) =
-            choose_smooth_step(&ev.value, sc, req.comp_style, prev_comp_center, has_solo);
-        prev_comp_center = next_center;
-
-        let (comp_notes, lh, rh) = build_comping_for_span(
-            ev,
-            sc,
-            req.comp_style,
-            smooth_step,
-            &mut rng,
-            bar_idx,
-            has_solo,
-        );
-        span_voicings.push((lh, rh));
-        if req.comp_enabled {
-            all_notes.extend(comp_notes);
-        }
-    }
-
-    // 6. Singing Head Melody (Chorus 1 when available in Lyrical mode) OR Authentic Barry Harris Master Soloist!
+    // 5. Generate Singing Head Melody OR Barry Harris Period & Phrase Soloist FIRST
+    //    so the comping pianist receives exact `phrase_windows` and listens/answers in real time!
     let solo_seed = req.seed.wrapping_add(req.chorus_index as u64 * 37 + 11);
-    let mut solo_notes_for_cues: Vec<(f64, Pitch, String, String)> = Vec::new();
+    // (beat, pitch, device, detail, period_role)
+    let mut solo_notes_for_cues: Vec<(f64, Pitch, String, String, String)> = Vec::new();
+    let mut phrase_windows: Vec<PhraseWindow> = Vec::new();
     let mut played_head = false;
 
     if has_solo {
         if req.chorus_index == 1 && req.solo_mode == SoloMode::LyricalSolo {
             if let Some(ref mel_tl) = std.melody {
                 played_head = true;
+                let mut cur_win: Option<(f64, f64, String)> = None;
                 for (mi, ev) in mel_tl.events().iter().enumerate() {
                     let p = transpose_pitch_clean(ev.value, req.transpose_semitones);
                     let vel = if mi % 2 == 0 { 106 } else { 96 };
                     let beat = ev.onset.to_f64();
+                    let end_b = ev.end().to_f64();
+                    let bar_i = (beat / 4.0).floor() as usize;
+                    let sec = section_label_for(&std.slug, bar_i, total_bars);
+                    let p_role = format!("{sec} · Head Theme Statement");
+
+                    if let Some((ws, we, ref wr)) = cur_win {
+                        if beat - we >= 1.5 {
+                            phrase_windows.push(PhraseWindow {
+                                start_beat: ws,
+                                end_beat: we,
+                                period_role: wr.clone(),
+                            });
+                            cur_win = Some((beat, end_b, p_role.clone()));
+                        } else {
+                            cur_win = Some((ws, we.max(end_b), wr.clone()));
+                        }
+                    } else {
+                        cur_win = Some((beat, end_b, p_role.clone()));
+                    }
+
                     if mi > 0 && ev.duration >= Rational::from_int(4) && mi % 3 == 0 {
                         all_notes.push(JamNote {
                             onset: ev.onset - Rational::new(1, 8).unwrap(),
@@ -1206,7 +1347,8 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                         beat,
                         p,
                         "🎵 Theme Melody · Head Statement".into(),
-                        "Playing the full-form singing melody over voice-led Drop-2 6th-diminished comping.".into(),
+                        "Playing the full-form singing melody over interactive voice-led 6th-diminished comping.".into(),
+                        p_role,
                     ));
                     all_notes.push(JamNote {
                         onset: ev.onset,
@@ -1214,6 +1356,13 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                         pitch: p,
                         velocity: vel,
                         voice_index: 5,
+                    });
+                }
+                if let Some((ws, we, wr)) = cur_win {
+                    phrase_windows.push(PhraseWindow {
+                        start_beat: ws,
+                        end_beat: we,
+                        period_role: wr,
                     });
                 }
             }
@@ -1228,6 +1377,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             let solo = improvise_barry_solo(&progression, start_pitch, soloist_style, solo_seed);
             match req.solo_mode {
                 SoloMode::LockedHands => {
+                    phrase_windows = solo.phrase_windows;
                     for n in solo.notes {
                         let beat = n.onset.to_f64();
                         let chord_ev = progression
@@ -1243,6 +1393,7 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                             n.pitch,
                             format!("🎹 Locked-Hands · {}", n.device),
                             n.detail.clone(),
+                            n.period_role.clone(),
                         ));
                         for (vi, &p) in ps.iter().enumerate() {
                             all_notes.push(JamNote {
@@ -1256,11 +1407,23 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                     }
                 }
                 SoloMode::TradingFours => {
+                    // Only keep phrase windows on the soloist's 4-bar turns so comping steps up on the rhythm 4s!
+                    phrase_windows = solo
+                        .phrase_windows
+                        .into_iter()
+                        .filter(|w| (((w.start_beat / 4.0).floor() as usize) / 4) % 2 == 0)
+                        .collect();
                     for n in solo.notes {
                         let beat = n.onset.to_f64();
                         let bar = (beat / 4.0).floor() as usize;
                         if (bar / 4) % 2 == 0 {
-                            solo_notes_for_cues.push((beat, n.pitch, n.device.clone(), n.detail.clone()));
+                            solo_notes_for_cues.push((
+                                beat,
+                                n.pitch,
+                                n.device.clone(),
+                                n.detail.clone(),
+                                n.period_role.clone(),
+                            ));
                             all_notes.push(JamNote {
                                 onset: n.onset,
                                 duration: n.duration,
@@ -1272,9 +1435,16 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                     }
                 }
                 SoloMode::LyricalSolo | SoloMode::BebopSolo | SoloMode::BluesSolo => {
+                    phrase_windows = solo.phrase_windows;
                     for n in solo.notes {
                         let beat = n.onset.to_f64();
-                        solo_notes_for_cues.push((beat, n.pitch, n.device.clone(), n.detail.clone()));
+                        solo_notes_for_cues.push((
+                            beat,
+                            n.pitch,
+                            n.device.clone(),
+                            n.detail.clone(),
+                            n.period_role.clone(),
+                        ));
                         all_notes.push(JamNote {
                             onset: n.onset,
                             duration: n.duration,
@@ -1289,22 +1459,64 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
         }
     }
 
-    // 7. Synchronized bar cues (including live Barry Harris Soloist Device + Plain-English Micro-Caption!)
+    // 6. Interactive, Phrase-Aware Voice-Led Comping listening directly to `phrase_windows`!
+    let mut span_voicings: Vec<(Vec<Pitch>, Vec<Pitch>, String)> = Vec::new();
+    let mut prev_comp_center = 58.0; // Warm jazz piano sweet spot (Bb3)
+    for ev in progression.events() {
+        let sc = primary_scale(&ev.value);
+        let bar_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
+        let (smooth_step, next_center) =
+            choose_smooth_step(&ev.value, sc, req.comp_style, prev_comp_center, has_solo);
+        prev_comp_center = next_center;
+
+        let (comp_notes, lh, rh, comp_act) = build_comping_for_span(
+            ev,
+            sc,
+            req.comp_style,
+            smooth_step,
+            &mut rng,
+            bar_idx,
+            total_bars,
+            has_solo,
+            &phrase_windows,
+        );
+        span_voicings.push((lh, rh, comp_act));
+        if req.comp_enabled {
+            all_notes.extend(comp_notes);
+        }
+    }
+
+    // 7. Synchronized bar cues (Period Narrative Arc + Band Conversation + Soloist Device!)
     let mut cues: Vec<JamCue> = Vec::new();
     for (idx, ev) in progression.events().iter().enumerate() {
         let start_b = ev.onset.to_f64();
         let end_b = ev.end().to_f64();
         let bar_idx = (start_b / 4.0).floor() as usize;
         let sc = primary_scale(&ev.value);
-        let (lh, rh) = &span_voicings[idx];
-        let bar_solos: Vec<&(f64, Pitch, String, String)> = solo_notes_for_cues
+        let (lh, rh, comp_act) = &span_voicings[idx];
+        let bar_solos: Vec<&(f64, Pitch, String, String, String)> = solo_notes_for_cues
             .iter()
-            .filter(|(t, _, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
+            .filter(|(t, _, _, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
             .collect();
-        let solo_p: Vec<String> = bar_solos.iter().map(|(_, p, _, _)| p.to_string()).take(5).collect();
+        let solo_p: Vec<String> = bar_solos
+            .iter()
+            .map(|(_, p, _, _, _)| p.to_string())
+            .take(5)
+            .collect();
+        let sec_lbl = section_label_for(&std.slug, bar_idx, total_bars);
+        let period_arc = bar_solos
+            .first()
+            .map(|(_, _, _, _, pr)| pr.clone())
+            .or_else(|| {
+                phrase_windows
+                    .iter()
+                    .find(|w| start_b >= w.start_beat - 4.0 && start_b <= w.end_beat + 4.0)
+                    .map(|w| w.period_role.clone())
+            })
+            .unwrap_or_else(|| format!("{sec_lbl} · Rhythm Section Groove"));
         let (solo_dev, solo_det) = bar_solos
             .first()
-            .map(|(_, _, d, det)| (d.clone(), det.clone()))
+            .map(|(_, _, d, det, _)| (d.clone(), det.clone()))
             .unwrap_or_else(|| {
                 if req.solo_mode == SoloMode::CompOnly {
                     (
@@ -1313,8 +1525,8 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
                     )
                 } else {
                     (
-                        "🌬️ Rhythm Section Space".into(),
-                        "Soloist breathing while upright bass, drums, and open comping hold the pocket.".into(),
+                        "🌬️ Soloist Breath · Comping Answers!".into(),
+                        "Soloist leaves breathing space while piano fills with Barry 6th-diminished movement.".into(),
                     )
                 }
             });
@@ -1343,7 +1555,9 @@ pub fn generate_jam_chorus(req: &JamRequest) -> Result<JamChorus, BarryError> {
             start_beat: start_b,
             end_beat: end_b,
             bar_index: bar_idx,
-            section_label: section_label_for(&std.slug, bar_idx, total_bars),
+            section_label: sec_lbl,
+            period_arc,
+            comp_activity: comp_act.clone(),
             chord_symbol: ev.value.format(SymbolStyle::Ascii),
             scale_name: format!("{} {}", sc.tonic, sc.kind.name()),
             role_label: role.into(),

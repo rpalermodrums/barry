@@ -694,6 +694,7 @@ fn continuous_jam_comping_soloing_and_sampler_proof() {
             seed: 42 + idx as u64,
             transpose_semitones: shift,
             bpm_override: None,
+            swing_override: None,
             bass_enabled: true,
             comp_enabled: true,
             solo_enabled: true,
@@ -764,7 +765,50 @@ fn barry_master_soloist_contour_and_barline_resolution_proof() {
                 std.slug,
                 chorus.barline_resolution_rate
             );
+            // Verify real Period & Phrase construction (multi-bar speaking windows + real breathing rests!)
+            assert!(
+                chorus.phrase_windows.len() >= 2,
+                "solo must organize into multiple phrasing windows on {} ({style:?}), got {}",
+                std.slug,
+                chorus.phrase_windows.len()
+            );
+            if std.progression.total_duration().to_f64() >= 64.0 {
+                let breathing_gaps = chorus
+                    .phrase_windows
+                    .windows(2)
+                    .filter(|w| (w[1].start_beat - w[0].end_beat) >= 1.5)
+                    .count();
+                assert!(
+                    breathing_gaps >= 2,
+                    "full-form solo must include real >= 1.5-beat breathing rests on {} ({style:?}), got {breathing_gaps}",
+                    std.slug
+                );
+            }
         }
+    }
+
+    // Verify interactive comping listens to soloist breathing space & sets up 8-bar periods!
+    {
+        use barry_core::{generate_jam_chorus, CompingStyle, JamRequest, SoloMode};
+        let convo = generate_jam_chorus(&JamRequest {
+            song_slug: "autumn-leaves".into(),
+            comp_style: CompingStyle::SwingSyncopated,
+            solo_mode: SoloMode::BebopSolo,
+            chorus_index: 2,
+            seed: 42,
+            swing_override: Some(0.66),
+            ..Default::default()
+        })
+        .unwrap();
+        assert!((convo.swing_ratio - 0.66).abs() < 1e-6);
+        assert!(
+            convo.cues.iter().any(|c| c.comp_activity.contains("Soloist Leading")),
+            "interactive comping must duck while soloist speaks"
+        );
+        assert!(
+            convo.cues.iter().any(|c| c.comp_activity.contains("8-Bar Section Setup")),
+            "interactive comping must kick 8-bar section setups with the drummer"
+        );
     }
 
     // Verify clean comping styles NEVER produce accidental minor-2nd high clusters!

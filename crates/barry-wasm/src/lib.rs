@@ -2638,6 +2638,26 @@ fn resolve_groove(groove_name: &str) -> DrumGroove {
     }
 }
 
+thread_local! {
+    static JAM_SWING_OVERRIDE: Cell<f64> = const { Cell::new(0.0) };
+}
+
+/// Optional swing pocket override for Jam/Radio rendering:
+/// `<= 0.0` = auto-match comping style, `0.50..=0.72` = explicit swing ratio (e.g. `0.58`, `0.62`, `0.66`).
+#[wasm_bindgen(js_name = "setJamSwingOverride")]
+pub fn set_jam_swing_override_js(ratio: f64) {
+    if ratio <= 0.0 || !ratio.is_finite() {
+        JAM_SWING_OVERRIDE.with(|c| c.set(0.0));
+    } else {
+        JAM_SWING_OVERRIDE.with(|c| c.set(ratio.clamp(0.50, 0.72)));
+    }
+}
+
+fn current_jam_swing_override() -> Option<f64> {
+    let v = JAM_SWING_OVERRIDE.with(|c| c.get());
+    if v >= 0.50 { Some(v) } else { None }
+}
+
 #[derive(serde::Serialize)]
 struct JamCueJs {
     start_sec: f64,
@@ -2646,6 +2666,8 @@ struct JamCueJs {
     end_beat: f64,
     bar_index: usize,
     section_label: String,
+    period_arc: String,
+    comp_activity: String,
     chord_symbol: String,
     scale_name: String,
     role_label: String,
@@ -2693,6 +2715,7 @@ pub fn render_jam_chorus_js(
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
         bpm_override: None,
+        swing_override: current_jam_swing_override(),
         bass_enabled,
         comp_enabled,
         solo_enabled,
@@ -2756,6 +2779,8 @@ pub fn render_jam_chorus_js(
             end_beat: c.end_beat,
             bar_index: c.bar_index,
             section_label: c.section_label,
+            period_arc: c.period_arc,
+            comp_activity: c.comp_activity,
             chord_symbol: c.chord_symbol,
             scale_name: c.scale_name,
             role_label: c.role_label,
@@ -2799,6 +2824,7 @@ pub fn render_jam_chorus_js(
     set("soloModeLabel", JsValue::from_str(mode.label()))?;
     set("grooveName", JsValue::from_str(&chorus.groove_name))?;
     set("bpm", JsValue::from_f64(bpm))?;
+    set("swingRatio", JsValue::from_f64(chorus.swing_ratio))?;
     set("totalBeats", JsValue::from_f64(chorus.total_beats))?;
     set("totalBars", JsValue::from_f64(chorus.total_bars as f64))?;
     set("chorusIndex", JsValue::from_f64(chorus.chorus_index as f64))?;
@@ -2838,6 +2864,7 @@ pub fn render_sampler_pad_js(
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
         bpm_override: None,
+        swing_override: current_jam_swing_override(),
         bass_enabled: true,
         comp_enabled: true,
         solo_enabled: true,
@@ -2940,6 +2967,7 @@ pub fn preview_jam_chorus_js(
         seed: seed as u64,
         transpose_semitones: transpose_semitones.clamp(-6, 6),
         bpm_override: None,
+        swing_override: current_jam_swing_override(),
         bass_enabled: true,
         comp_enabled: true,
         solo_enabled: true,
@@ -2969,6 +2997,7 @@ pub fn preview_jam_chorus_js(
     set("soloModeLabel", JsValue::from_str(mode.label()))?;
     set("grooveName", JsValue::from_str(&chorus.groove_name))?;
     set("bpm", JsValue::from_f64(bpm))?;
+    set("swingRatio", JsValue::from_f64(chorus.swing_ratio))?;
     set("totalBeats", JsValue::from_f64(chorus.total_beats))?;
     set("totalBars", JsValue::from_f64(chorus.total_bars as f64))?;
     set("chorusIndex", JsValue::from_f64(chorus.chorus_index as f64))?;
