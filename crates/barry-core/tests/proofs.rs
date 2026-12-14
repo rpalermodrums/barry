@@ -1443,3 +1443,59 @@ bpm: 152
     assert!(go_hard_custom.taste_critique.is_some());
     assert!(go_hard_custom.notes.iter().any(|n| n.voice_index == 7), "must have 3rd horn voice");
 }
+
+#[test]
+fn dual_lens_amadeus_vs_barry_cross_genre_and_score_proof() {
+    use barry_core::{
+        builtin_dual_lens_benchmarks, compare_chart_dual_lens, compare_notes_dual_lens,
+        LensRelation,
+    };
+
+    // 1. All 6 curated cross-genre benchmarks run cleanly through BOTH engines!
+    let benchmarks = builtin_dual_lens_benchmarks();
+    assert_eq!(benchmarks.len(), 6);
+    for bm in &benchmarks {
+        let rep = compare_chart_dual_lens(&bm.chart_text)
+            .unwrap_or_else(|e| panic!("benchmark `{}` failed: {e}", bm.slug));
+        assert!(!rep.bars.is_empty(), "benchmark `{}` must produce bars", bm.slug);
+        assert!(rep.parsimony.barry_distinct_parents <= 3, "Barry always uses <= 3 diminished parents");
+        assert!(!rep.parsimony.barry_wins.is_empty());
+        assert!(!rep.parsimony.amadeus_wins.is_empty());
+    }
+
+    // 2. Giant Steps proves BOTH lenses shine in complementary ways:
+    //    - `amadeus` discovers exact Neo-Riemannian `PR`/`RP` chromatic mediants (`Bmaj7 -> D7`, `Gmaj7 -> Bb7`, `Ebmaj7 -> F#7`)!
+    //    - `barry` unifies all 3 key centers inside <= 3 Diminished Parents + II-V collapses!
+    let gs = benchmarks.iter().find(|b| b.slug == "giant-steps").unwrap();
+    let gs_rep = compare_chart_dual_lens(&gs.chart_text).unwrap();
+    assert!(
+        gs_rep.bars.iter().any(|b| matches!(b.amadeus_tonnetz_ops.as_deref(), Some("PR" | "RP" | "PL" | "LP"))),
+        "Giant Steps must surface Neo-Riemannian chromatic mediants (PR/RP/PL/LP) in amadeus lens"
+    );
+    assert!(
+        gs_rep.parsimony.barry_collapsed_moves >= 4,
+        "Giant Steps must collapse its II-V cells in barry lens"
+    );
+
+    // 3. Bach Chromatic Chorale proves `F#dim7 -> Ab7 -> G7` share Diminished Parent symmetry!
+    let bach = benchmarks.iter().find(|b| b.slug == "bach-chromatic-chorale").unwrap();
+    let bach_rep = compare_chart_dual_lens(&bach.chart_text).unwrap();
+    assert!(bach_rep.bars.iter().any(|b| b.relation == LensRelation::BarryCollapse));
+
+    // 4. Symbolic score (raw polyphonic notes) -> segmentation -> Dual-Lens + NCT + Barry Parity Audit!
+    let mk = |onset: i64, names: &[&str]| -> Vec<amadeus_core::TimedEvent<Pitch>> {
+        names
+            .iter()
+            .map(|s| amadeus_core::TimedEvent::new(Rational::from_int(onset), Rational::from_int(4), s.parse().unwrap()))
+            .collect()
+    };
+    let mut notes = Vec::new();
+    notes.extend(mk(0, &["D3", "F3", "A3", "C4", "A4"]));
+    notes.extend(mk(4, &["G2", "B3", "D4", "F4", "B4"]));
+    notes.extend(mk(8, &["C3", "E3", "G3", "B3", "C5"]));
+    let tl = Timeline::from_events(notes);
+    let score_rep = compare_notes_dual_lens("Raw Score II-V-I", "MIDI", &tl, Rational::from_int(4), None);
+    assert_eq!(score_rep.bars.len(), 3);
+    assert!(score_rep.amadeus_report.nct_summary.is_some());
+    assert!(score_rep.barry_melody_audit.is_some());
+}

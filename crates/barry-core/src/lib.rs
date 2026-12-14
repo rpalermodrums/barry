@@ -18,6 +18,7 @@ pub use amadeus_core as amadeus;
 pub mod analysis;
 pub mod borrowing;
 pub mod chart;
+pub mod dual_lens;
 pub mod ensemble;
 pub mod error;
 pub mod genesis;
@@ -44,6 +45,11 @@ pub use borrowing::{
 };
 pub use chart::{
     builtin_chart_templates, parse_custom_chart, ChartBarXray, ChartTemplate, CustomChart,
+};
+pub use dual_lens::{
+    builtin_dual_lens_benchmarks, compare_chart_dual_lens, compare_notes_dual_lens,
+    compare_progression_dual_lens, DualLensBar, DualLensBenchmark, DualLensParsimony,
+    DualLensReport, LensRelation,
 };
 pub use ensemble::{
     apply_frontline_arrangement, harmonize_barry_horn_below, FrontlineArrangement, FrontlineMode,

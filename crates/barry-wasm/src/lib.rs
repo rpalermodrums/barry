@@ -6,12 +6,13 @@ use amadeus_audio::{render_timeline, AuditionConfig, DrumGroove, SynthPatch};
 use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
-use amadeus_io::{encode_midi_bytes, MidiOptions, NoteEvent};
+use amadeus_io::{decode_midi_pitched, decode_musicxml, encode_midi_bytes, MidiOptions, NoteEvent};
 use barry_core::{
     all_5432_phrases, all_borrows, analyze_progression, arrange_solo_piano,
     augmented_three_majors, augmented_three_minors, barry_chromatic_scale, bipolar_morph,
-    build_trio_arrangement, builtin_chart_templates, builtin_solo_pieces, builtin_standards,
-    chromatic_scale_rule, classical_rosetta_catalog, collapse_ii_v_to_dominant,
+    build_trio_arrangement, builtin_chart_templates, builtin_dual_lens_benchmarks,
+    builtin_solo_pieces, builtin_standards, chromatic_scale_rule, classical_rosetta_catalog,
+    collapse_ii_v_to_dominant, compare_chart_dual_lens, compare_notes_dual_lens,
     contrary_motion_cycle, contrary_split_cycle, cross_parent_hops, descend_with_half_steps,
     descend_with_metric_start, dominant_eight_triads, dominant_four_minors,
     double_diminished_scale, essential_scale_arpeggios, explain_any_voicing, four_brothers,
@@ -3930,4 +3931,183 @@ pub fn render_rhythm_lab_js(
     }
 
     build_story_response_with_solo(evs, cues, eff_bpm, 0.62, 6.0, piano, Some(SynthPatch::TenorSax), true, true)
+}
+
+// ============================================================================
+// Dual-Lens Comparative Engine (`amadeus` vs `barry`) + MIDI / MusicXML X-Ray
+// ============================================================================
+
+/// Return all 6 curated cross-genre benchmark pieces (Giant Steps, Chopin Em, Bach Chorale, ATTYA, 'Round Midnight, Gospel).
+#[wasm_bindgen(js_name = "dualLensBenchmarks")]
+pub fn dual_lens_benchmarks_js() -> Result<JsValue, JsValue> {
+    serde_wasm_bindgen::to_value(&builtin_dual_lens_benchmarks()).map_err(to_js_err)
+}
+
+/// Compare ANY custom chord chart through BOTH `amadeus` and `barry` simultaneously.
+#[wasm_bindgen(js_name = "compareChartDualLens")]
+pub fn compare_chart_dual_lens_js(chart_text: &str) -> Result<JsValue, JsValue> {
+    let report = compare_chart_dual_lens(chart_text).map_err(to_js_err)?;
+    serde_wasm_bindgen::to_value(&report).map_err(to_js_err)
+}
+
+/// Render warm voice-led stereo piano audio + per-bar timings for a Dual-Lens chord chart!
+#[wasm_bindgen(js_name = "renderDualLensChartAudio")]
+pub fn render_dual_lens_chart_audio_js(
+    chart_text: &str,
+    bpm_override: Option<f64>,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let parsed = parse_custom_chart(chart_text).map_err(to_js_err)?;
+    let report = compare_chart_dual_lens(chart_text).map_err(to_js_err)?;
+    let bpm = bpm_override.unwrap_or(parsed.default_bpm).clamp(52.0, 240.0);
+    let spb = 60.0 / bpm;
+
+    let chords: Vec<Chord> = parsed.progression.events().iter().map(|e| e.value.clone()).collect();
+    let vl_cfg = amadeus_core::VoiceLeadConfig::default();
+    let voiced = amadeus_core::voice_lead_progression(&chords, &vl_cfg).ok();
+
+    let mut evs: Vec<TimedEvent<NoteEvent>> = Vec::new();
+    for (idx, ev) in parsed.progression.events().iter().enumerate() {
+        // Warm LH root bass anchor
+        let bass_p = ev.value.root.in_octave(2);
+        evs.push(TimedEvent::new(
+            ev.onset,
+            ev.duration,
+            NoteEvent::new(bass_p, 82).with_voice(0),
+        ));
+        let rh_pitches: Vec<Pitch> = voiced
+            .as_ref()
+            .and_then(|vp| vp.voicings.get(idx))
+            .map(|v| v.pitches().to_vec())
+            .unwrap_or_else(|| ev.value.default_voicing(3));
+        for (vi, &p) in rh_pitches.iter().enumerate() {
+            evs.push(TimedEvent::new(
+                ev.onset,
+                ev.duration,
+                NoteEvent::new(p, 88).with_voice(1 + vi),
+            ));
+        }
+    }
+
+    let tl = Timeline::from_events(evs);
+    let cfg = AuditionConfig {
+        bpm,
+        swing_ratio: 0.50,
+        strum_ms: 14.0,
+        sample_rate: 32_000,
+        patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
+        tail_seconds: 0.9,
+        room_ambience: true,
+        upright_bass_voice0: false,
+        ..Default::default()
+    };
+    let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+
+    let obj = js_sys::Object::new();
+    let set = |k: &str, v: JsValue| -> Result<(), JsValue> {
+        js_sys::Reflect::set(&obj, &JsValue::from_str(k), &v).map(|_| ())
+    };
+    set("pcm", js_sys::Float32Array::from(buf.samples.as_slice()).into())?;
+    set("sampleRate", JsValue::from_f64(buf.sample_rate as f64))?;
+    set("bpm", JsValue::from_f64(bpm))?;
+    set("durationSec", JsValue::from_f64(parsed.total_beats * spb))?;
+    set("report", serde_wasm_bindgen::to_value(&report).map_err(to_js_err)?)?;
+    Ok(obj.into())
+}
+
+/// Drop ANY Standard MIDI File (`.mid`) bytes → decode, segment chords, run BOTH `amadeus` & `barry` lenses,
+/// AND render instant stereo audio of the actual MIDI file!
+#[wasm_bindgen(js_name = "compareMidiDualLens")]
+pub fn compare_midi_dual_lens_js(
+    midi_bytes: &[u8],
+    title: &str,
+    window_beats: Option<u32>,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let (bpm, note_tl) = decode_midi_pitched(midi_bytes).map_err(to_js_err)?;
+    let pitch_tl = note_tl.map_values(|n| n.pitch);
+    let win = Rational::from_int(window_beats.unwrap_or(2).clamp(1, 8) as i64);
+    let report = compare_notes_dual_lens(title, "MIDI File (.mid)", &pitch_tl, win, None);
+
+    // Cap playback render to 64 bars (256 beats) so giant symphonic MIDIs stay snappy in the browser
+    let clamped_evs: Vec<TimedEvent<NoteEvent>> = note_tl
+        .events()
+        .iter()
+        .filter(|e| e.onset.to_f64() < 256.0)
+        .cloned()
+        .collect();
+    let render_tl = Timeline::from_events(clamped_evs);
+    let eff_bpm = bpm.clamp(45.0, 240.0);
+    let cfg = AuditionConfig {
+        bpm: eff_bpm,
+        swing_ratio: 0.50,
+        strum_ms: 0.0,
+        sample_rate: 32_000,
+        patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
+        tail_seconds: 0.8,
+        room_ambience: true,
+        ..Default::default()
+    };
+    let buf = render_timeline(&render_tl, &cfg, &EqualTemperament::default());
+    let spb = 60.0 / eff_bpm;
+
+    let obj = js_sys::Object::new();
+    let set = |k: &str, v: JsValue| -> Result<(), JsValue> {
+        js_sys::Reflect::set(&obj, &JsValue::from_str(k), &v).map(|_| ())
+    };
+    set("pcm", js_sys::Float32Array::from(buf.samples.as_slice()).into())?;
+    set("sampleRate", JsValue::from_f64(buf.sample_rate as f64))?;
+    set("bpm", JsValue::from_f64(eff_bpm))?;
+    set("durationSec", JsValue::from_f64(render_tl.total_duration().to_f64() * spb))?;
+    set("noteCount", JsValue::from_f64(note_tl.len() as f64))?;
+    set("report", serde_wasm_bindgen::to_value(&report).map_err(to_js_err)?)?;
+    Ok(obj.into())
+}
+
+/// Drop ANY MusicXML (`.musicxml`/`.xml`) text → decode with exact enharmonics, segment chords,
+/// run BOTH `amadeus` & `barry` lenses, AND render instant stereo audio!
+#[wasm_bindgen(js_name = "compareMusicXmlDualLens")]
+pub fn compare_musicxml_dual_lens_js(
+    xml_text: &str,
+    window_beats: Option<u32>,
+    piano: bool,
+) -> Result<JsValue, JsValue> {
+    let decoded = decode_musicxml(xml_text).map_err(to_js_err)?;
+    let pitch_tl = decoded.timeline.map_values(|n| n.pitch);
+    let win = Rational::from_int(window_beats.unwrap_or(2).clamp(1, 8) as i64);
+    let report = compare_notes_dual_lens(&decoded.title, "MusicXML Score", &pitch_tl, win, None);
+
+    let clamped_evs: Vec<TimedEvent<NoteEvent>> = decoded
+        .timeline
+        .events()
+        .iter()
+        .filter(|e| e.onset.to_f64() < 256.0)
+        .cloned()
+        .collect();
+    let render_tl = Timeline::from_events(clamped_evs);
+    let eff_bpm = decoded.bpm.clamp(45.0, 240.0);
+    let cfg = AuditionConfig {
+        bpm: eff_bpm,
+        swing_ratio: 0.50,
+        strum_ms: 0.0,
+        sample_rate: 32_000,
+        patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
+        tail_seconds: 0.8,
+        room_ambience: true,
+        ..Default::default()
+    };
+    let buf = render_timeline(&render_tl, &cfg, &EqualTemperament::default());
+    let spb = 60.0 / eff_bpm;
+
+    let obj = js_sys::Object::new();
+    let set = |k: &str, v: JsValue| -> Result<(), JsValue> {
+        js_sys::Reflect::set(&obj, &JsValue::from_str(k), &v).map(|_| ())
+    };
+    set("pcm", js_sys::Float32Array::from(buf.samples.as_slice()).into())?;
+    set("sampleRate", JsValue::from_f64(buf.sample_rate as f64))?;
+    set("bpm", JsValue::from_f64(eff_bpm))?;
+    set("durationSec", JsValue::from_f64(render_tl.total_duration().to_f64() * spb))?;
+    set("noteCount", JsValue::from_f64(decoded.timeline.len() as f64))?;
+    set("report", serde_wasm_bindgen::to_value(&report).map_err(to_js_err)?)?;
+    Ok(obj.into())
 }

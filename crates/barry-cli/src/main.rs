@@ -5,18 +5,20 @@ use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
 use amadeus_io::{
-    encode_lilypond, encode_midi_bytes, encode_musicxml, write_wav_file, MidiOptions, NoteEvent,
+    decode_midi_pitched, decode_musicxml, encode_lilypond, encode_midi_bytes, encode_musicxml,
+    write_wav_file, MidiOptions, NoteEvent,
 };
 use barry_core::{
     all_borrows, analyze_progression, arrange_solo_piano, audit_melody, build_trio_arrangement,
-    builtin_chart_templates, builtin_solo_pieces, builtin_standards, classical_rosetta_catalog,
+    builtin_chart_templates, builtin_dual_lens_benchmarks, builtin_solo_pieces, builtin_standards,
+    classical_rosetta_catalog, compare_chart_dual_lens, compare_notes_dual_lens,
     contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads, dominant_four_minors,
     explain_any_voicing, explain_chord_via_rosetta, four_brothers, generate_bebop_line,
     generate_jam_chorus, guitar_drop_cycle, harmonize_melody, lookup_solo_piece, lookup_standard,
     map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
     parse_custom_chart, reharmonize_progression, BebopScaleFamily, CompingStyle, FrontlineMode,
-    HarmonizeConfig, JamRequest, SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle,
-    SpreadKind, TasteProfile,
+    HarmonizeConfig, JamRequest, LensRelation, SixthDimKind, SixthDimScale, SoloMode, SoloStretch,
+    SoloStyle, SpreadKind, TasteProfile,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -358,6 +360,23 @@ enum Command {
         /// Show all 7 Classical Chromatic Harmony -> Barry Harris cadences (Fr+6, Ger+6, Neapolitan, etc.)
         #[arg(long)]
         classical: bool,
+    },
+    /// Dual-Lens Head-to-Head Comparison (`amadeus` Functional/Tonnetz vs. `barry` 6th-Dim/Parents) on any MIDI, MusicXML, chart, or benchmark
+    Compare {
+        /// Built-in benchmark (`giant-steps`, `chopin-em-prelude`, `bach-chromatic-chorale`, `all-the-things-16`, `round-midnight`, `gospel-backdoor`)
+        #[arg(long)]
+        benchmark: Option<String>,
+        /// Analyze any `.mid`, `.musicxml`, `.xml`, or `.txt` chart file
+        #[arg(long)]
+        file: Option<PathBuf>,
+        /// Inline chord chart string (e.g. `| Cm7 | F7 | Bbmaj7 | Ebmaj7 |`)
+        chart: Option<String>,
+        /// Window size in beats when segmenting raw MIDI/MusicXML notes
+        #[arg(long, default_value_t = 2)]
+        window_beats: i64,
+        /// List all 6 cross-genre Dual-Lens benchmarks
+        #[arg(long)]
+        list: bool,
     },
 }
 
@@ -893,6 +912,98 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         c.classical_name, c.parent_dim, c.barry_derivation, c.composer_reference
                     );
                 }
+            }
+        }
+        Command::Compare {
+            benchmark,
+            file,
+            chart,
+            window_beats,
+            list,
+        } => {
+            let bms = builtin_dual_lens_benchmarks();
+            if list {
+                println!("Cross-Genre Dual-Lens Benchmarks (`amadeus` vs. `barry`):");
+                for b in &bms {
+                    println!("  {:<24} {:<38} ({})", b.slug, b.title, b.composer);
+                }
+                return Ok(());
+            }
+            let report = if let Some(slug) = benchmark {
+                let bm = bms
+                    .into_iter()
+                    .find(|b| b.slug.eq_ignore_ascii_case(&slug))
+                    .ok_or_else(|| format!("unknown benchmark `{slug}` — use `--list`"))?;
+                compare_chart_dual_lens(&bm.chart_text)?
+            } else if let Some(path) = file {
+                let ext = path
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                let win = Rational::from_int(window_beats.clamp(1, 8));
+                if ext == "mid" || ext == "midi" {
+                    let bytes = std::fs::read(&path)?;
+                    let (_, tl) = decode_midi_pitched(&bytes)?;
+                    compare_notes_dual_lens(&path.display().to_string(), "MIDI File", &tl.map_values(|n| n.pitch), win, None)
+                } else if ext == "xml" || ext == "musicxml" {
+                    let xml = std::fs::read_to_string(&path)?;
+                    let dec = decode_musicxml(&xml)?;
+                    compare_notes_dual_lens(&dec.title, "MusicXML", &dec.timeline.map_values(|n| n.pitch), win, None)
+                } else {
+                    let txt = std::fs::read_to_string(&path)?;
+                    compare_chart_dual_lens(&txt)?
+                }
+            } else if let Some(inline) = chart {
+                compare_chart_dual_lens(&inline)?
+            } else {
+                compare_chart_dual_lens(&bms[0].chart_text)?
+            };
+
+            println!(
+                "DUAL-LENS COMPARISON: {} [{}]\nKey: {} (r={:.2}) | {} bars ({} chord spans)\nVerdict: {}\n",
+                report.title,
+                report.source_kind,
+                report.key_label,
+                report.key_correlation,
+                report.total_bars,
+                report.bars.len(),
+                report.parsimony.overall_verdict
+            );
+            println!(
+                "Parsimony: amadeus = {} chord-scales, {} chromatic exceptions, avg L1 {:.2}st | barry = {} Dim Parents, {} collapsed moves\n",
+                report.parsimony.amadeus_distinct_scales,
+                report.parsimony.amadeus_chromatic_exceptions,
+                report.parsimony.amadeus_avg_vl_l1,
+                report.parsimony.barry_distinct_parents,
+                report.parsimony.barry_collapsed_moves
+            );
+            for b in &report.bars {
+                let rel = match b.relation {
+                    LensRelation::BarryCollapse => "★ BARRY COLLAPSE",
+                    LensRelation::AmadeusInsight => "◆ AMADEUS INSIGHT",
+                    LensRelation::Convergent => "• CONVERGENT",
+                };
+                println!(
+                    "  Bar {:>2} {:<9} | AMADEUS: {:<7} ({:<18} PLR:{:<4} L1:{:>2}st) | BARRY: {:<22} [{}] | {}",
+                    b.bar_index + 1,
+                    b.chord_symbol,
+                    b.amadeus_roman,
+                    b.amadeus_chord_scale,
+                    b.amadeus_tonnetz_ops.as_deref().unwrap_or("—"),
+                    b.amadeus_vl_l1,
+                    b.barry_scale_name,
+                    b.barry_parent_dim.split(' ').next().unwrap_or("D?"),
+                    rel
+                );
+            }
+            println!("\nWhere BARRY shines:");
+            for w in &report.parsimony.barry_wins {
+                println!("  + {w}");
+            }
+            println!("Where AMADEUS shines:");
+            for w in &report.parsimony.amadeus_wins {
+                println!("  + {w}");
             }
         }
     }

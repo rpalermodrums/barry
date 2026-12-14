@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Two Theories, One Piece · amadeus vs. barry Dual-Lens Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b12'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18'%3E%E2%9A%96%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0c0b12;
+      --bg-soft: #13111c;
+      --card: #181524;
+      --card-hi: #211d31;
+      --border: #2c2740;
+      --text: #f3f0ea;
+      --muted: #9e97b3;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.14);
+      --sky: #38bdf8;
+      --sky-soft: rgba(56, 189, 248, 0.14);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.14);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.14);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.15);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 80% 45% at 18% 0%, rgba(56, 189, 248, 0.10), transparent 60%),
+        radial-gradient(ellipse 80% 45% at 84% 0%, rgba(245, 158, 11, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(12, 11, 18, 0.88);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand .ama { color: var(--sky); }
+    .brand .vs { color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+    .brand .bar { color: var(--gold); }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .nav-link {
+      color: var(--muted); text-decoration: none; font-size: 0.82rem; font-weight: 600;
+      padding: 5px 11px; border-radius: 999px; border: 1px solid transparent; transition: 0.15s;
+    }
+    .nav-link:hover { color: var(--text); border-color: var(--border); background: var(--card); }
+    .nav-link.active { color: var(--text); border-color: var(--violet); background: var(--violet-soft); }
+
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 20px 20px 64px; display: flex; flex-direction: column; gap: 16px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(167, 139, 250, 0.08), rgba(245, 158, 11, 0.08));
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 22px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .hero p { margin: 0; color: var(--muted); font-size: 0.92rem; max-width: 820px; }
+
+    button {
+      font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card-hi); color: var(--text); padding: 8px 14px; font-weight: 650; font-size: 0.84rem;
+      transition: 0.14s;
+    }
+    button:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c); color: #120d06; border-color: transparent; font-weight: 800;
+    }
+    .btn-primary.playing { background: linear-gradient(135deg, #fb7185, #e11d48); color: #fff; }
+    .btn-sky { background: var(--sky-soft); border-color: var(--sky); color: #bae6fd; }
+
+    /* Benchmark Grid */
+    .bench-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 980px) { .bench-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .bench-grid { grid-template-columns: 1fr; } }
+    .bench-card {
+      text-align: left; padding: 12px 14px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px;
+    }
+    .bench-card.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.13), rgba(245, 158, 11, 0.13));
+      border-color: var(--gold);
+    }
+    .bench-card .bt { font-weight: 800; font-size: 0.9rem; color: var(--text); }
+    .bench-card .bm { font-size: 0.74rem; color: var(--sky); font-weight: 650; }
+    .bench-card .bd { font-size: 0.76rem; color: var(--muted); line-height: 1.38; }
+
+    /* Dropzone + Input Bar */
+    .input-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+    @media (max-width: 900px) { .input-grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 15px 17px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 0.96rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+    textarea {
+      width: 100%; min-height: 92px; resize: vertical;
+      background: #0d0c13; color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; line-height: 1.45;
+    }
+    textarea:focus { outline: none; border-color: var(--sky); }
+    .dropzone {
+      border: 2px dashed rgba(167, 139, 250, 0.45); border-radius: 12px;
+      background: rgba(167, 139, 250, 0.06); padding: 18px 14px; text-align: center;
+      cursor: pointer; transition: 0.16s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      min-height: 112px;
+    }
+    .dropzone.drag { border-color: var(--gold); background: var(--gold-soft); }
+    .dropzone strong { color: var(--violet); font-size: 0.9rem; }
+    .dropzone span { color: var(--muted); font-size: 0.78rem; }
+
+    /* Transport & Progress */
+    .transport {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 15px;
+    }
+    .prog-track { width: 100%; height: 6px; background: var(--bg-soft); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+    .prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--sky), var(--violet), var(--gold)); transition: width 0.06s linear; }
+    .verdict-box {
+      padding: 11px 14px; border-radius: 11px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.10), rgba(245, 158, 11, 0.10));
+      border: 1px solid var(--border); font-size: 0.86rem; color: var(--text);
+    }
+
+    /* Twin Visual Stage: Neo-Riemannian Tonnetz vs. Barry 3-Parent Diminished Clock */
+    .twin-viz { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 900px) { .twin-viz { grid-template-columns: 1fr; } }
+    .viz-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .viz-card.ama-side { border-top: 3px solid var(--sky); }
+    .viz-card.bar-side { border-top: 3px solid var(--gold); }
+    .viz-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-soft);
+    }
+    .pill.sky { color: #bae6fd; background: var(--sky-soft); border-color: rgba(56,189,248,0.4); }
+    .pill.gold { color: #fde68a; background: var(--gold-soft); border-color: rgba(245,158,11,0.4); }
+    .pill.mint { color: #a7f3d0; background: var(--mint-soft); border-color: rgba(52,211,153,0.4); }
+    .pill.violet { color: #ddd6fe; background: var(--violet-soft); border-color: rgba(167,139,250,0.4); }
+    .pill.rose { color: #fecdd3; background: var(--rose-soft); border-color: rgba(251,113,133,0.4); }
+    .svg-box {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px; display: flex; justify-content: center; align-items: center; min-height: 215px;
+    }
+
+    /* Parsimony Scorecard */
+    .parsimony-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 820px) { .parsimony-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .stat-box {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    }
+    .stat-box .sv { font-size: 1.35rem; font-weight: 850; letter-spacing: -0.02em; }
+    .stat-box .sl { font-size: 0.74rem; color: var(--muted); }
+    .wins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 820px) { .wins-grid { grid-template-columns: 1fr; } }
+    .wins-box {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px;
+      font-size: 0.8rem;
+    }
+    .wins-box h3 { margin: 0 0 6px; font-size: 0.84rem; }
+    .wins-box ul { margin: 0; padding-left: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+
+    /* Bar-by-Bar Comparison Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th {
+      text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border);
+      color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    td { padding: 8px 10px; border-bottom: 1px solid rgba(44, 39, 64, 0.55); vertical-align: top; }
+    tr.bar-row { cursor: pointer; transition: background 0.12s; }
+    tr.bar-row:hover { background: rgba(167, 139, 250, 0.08); }
+    tr.bar-row.active { background: linear-gradient(90deg, rgba(56,189,248,0.16), rgba(245,158,11,0.16)); }
+    .rel-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 750; white-space: nowrap;
+    }
+    .rel-barry { background: var(--gold-soft); color: var(--gold); border: 1px solid rgba(245,158,11,0.45); }
+    .rel-ama { background: var(--sky-soft); color: var(--sky); border: 1px solid rgba(56,189,248,0.45); }
+    .rel-conv { background: var(--mint-soft); color: var(--mint); border: 1px solid rgba(52,211,153,0.45); }
+    .sub-line { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="ama">amadeus</span>
+      <span class="vs">vs.</span>
+      <span class="bar">barry</span>
+      <span class="pill violet">⚖️ Two Theories, One Piece</span>
+    </div>
+    <nav class="nav-links">
+      <a class="nav-link" href="./radio.html">📻 Endless Radio &amp; Sampler</a>
+      <a class="nav-link active" href="./dual-lens.html">⚖️ Dual Lens (amadeus vs barry)</a>
+      <a class="nav-link" href="./rosetta.html">🌌 Theory of Theories</a>
+      <a class="nav-link" href="./story.html">✨ Guided Tour</a>
+      <a class="nav-link" href="./index.html">🎛️ Pro Studio</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Two Theories, One Piece · <span style="color:var(--sky)">amadeus</span> vs. <span style="color:var(--gold)">barry</span></h1>
+        <p>
+          Run <strong>conventional functional + Neo-Riemannian Tonnetz theory</strong> (<code>amadeus</code>) and <strong>Barry Harris's 6th-Diminished &amp; 3-Parent Genesis</strong> (<code>barry</code>) head-to-head on the <em>exact same music</em> — 6 cross-genre benchmarks, your own chord charts, or any dropped <strong>.mid</strong> / <strong>.musicxml</strong> file!
+        </p>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span class="pill mint" id="wasmStatus">Loading Rust/WASM…</span>
+      </div>
+    </section>
+
+    <!-- 6 Curated Cross-Genre Benchmarks -->
+    <section class="bench-grid" id="benchGrid"></section>
+
+    <!-- Custom Chart + Drag-and-Drop MIDI / MusicXML Score Ingestion -->
+    <section class="input-grid">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h2>📝 Chord Chart Input (Real Book / iReal Pro)</h2>
+          <button id="analyzeChartBtn" class="btn-sky">⚖️ Compare Chart</button>
+        </div>
+        <textarea id="chartInput" spellcheck="false"></textarea>
+      </div>
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h2>📂 Score X-Ray (Drop .mid or .musicxml)</h2>
+          <label style="font-size:0.75rem; color:var(--muted);">
+            Window:
+            <select id="winBeatsSel" style="background:var(--bg-soft); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 6px;">
+              <option value="2" selected>2 beats (½ bar)</option>
+              <option value="4">4 beats (1 bar)</option>
+              <option value="1">1 beat (dense)</option>
+            </select>
+          </label>
+        </div>
+        <div class="dropzone" id="dropzone">
+          <strong>Drop any Standard MIDI (.mid) or MusicXML (.musicxml / .xml) file here</strong>
+          <span>Click to browse · Runs Krumhansl-Schmuckler key-finding, chord segmentation, NCT taxonomy, Tonnetz &amp; Barry Parity Audit!</span>
+          <input type="file" id="fileInput" accept=".mid,.midi,.xml,.musicxml" style="display:none" />
+        </div>
+        <div style="font-size:0.74rem; color:var(--muted)" id="fileStatus">Zero server uploads — 100% local Rust/WASM decoding &amp; synthesis.</div>
+      </div>
+    </section>
+
+    <!-- Playback Transport & Active Divergence Callout -->
+    <section class="transport">
+      <button id="playBtn" class="btn-primary">▶ Hear Piece (Synced)</button>
+      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; color:var(--muted);">
+        Timbre:
+        <select id="timbreSel" style="background:var(--bg-soft); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:5px 8px;">
+          <option value="piano" selected>🎹 Warm Piano</option>
+          <option value="rhodes">⚡ Fender Rhodes</option>
+        </select>
+      </label>
+      <span class="pill sky" id="activeKeyPill">Key: —</span>
+      <span class="pill gold" id="activeBarPill">Bar —</span>
+      <span class="pill violet" id="activeExtraPill" style="margin-left:auto">Source: —</span>
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    </section>
+
+    <div class="verdict-box" id="verdictBox">Select a benchmark, edit a chart, or drop a MIDI/MusicXML file to compare both lenses!</div>
+
+    <!-- Twin Live Interactive Geometry SVGs -->
+    <section class="twin-viz">
+      <div class="viz-card ama-side">
+        <div class="viz-head">
+          <strong style="color:var(--sky)">◆ amadeus Lens · Neo-Riemannian Tonnetz &amp; Functional Space</strong>
+          <span class="pill sky" id="tonnetzPill">Triad: — · PLR: —</span>
+        </div>
+        <div class="svg-box" id="tonnetzBox"></div>
+        <div style="font-size:0.78rem; color:var(--muted)" id="amaLiveCaption">Click any bar below or press Play to watch triads glide across the Tonnetz!</div>
+      </div>
+
+      <div class="viz-card bar-side">
+        <div class="viz-head">
+          <strong style="color:var(--gold)">✦ barry Lens · 3 Diminished Parents (D0 / D1 / D2) &amp; 6th-Dim</strong>
+          <span class="pill gold" id="dimClockPill">Parent: —</span>
+        </div>
+        <div class="svg-box" id="dimClockBox"></div>
+        <div style="font-size:0.78rem; color:var(--muted)" id="barLiveCaption">All 12 chromatic tones partition cleanly into 3 Diminished 7th Parents — watch parent hops vs. Four Brothers!</div>
+      </div>
+    </section>
+
+    <!-- Parsimony & Honest Divergence Scorecard -->
+    <section class="card">
+      <h2>📊 Explanatory Parsimony &amp; Divergence Scorecard</h2>
+      <div class="parsimony-grid">
+        <div class="stat-box">
+          <div class="sv" style="color:var(--sky)" id="stAmaScales">—</div>
+          <div class="sl">amadeus Berklee Chord-Scales Needed</div>
+        </div>
+        <div class="stat-box">
+          <div class="sv" style="color:var(--rose)" id="stAmaChrom">—</div>
+          <div class="sl">amadeus Chromatic Exceptions Flagged</div>
+        </div>
+        <div class="stat-box">
+          <div class="sv" style="color:var(--gold)" id="stBarParents">—</div>
+          <div class="sl">barry Diminished Parents Used (max 3)</div>
+        </div>
+        <div class="stat-box">
+          <div class="sv" style="color:var(--mint)" id="stBarCollapses">—</div>
+          <div class="sl">barry Collapsed Moves (ii→V / 4-Bros / m6)</div>
+        </div>
+      </div>
+      <div class="wins-grid">
+        <div class="wins-box" style="border-left:3px solid var(--gold)">
+          <h3 style="color:var(--gold)">✦ Where <code>barry</code> Collapses Complexity</h3>
+          <ul id="barryWinsList"></ul>
+        </div>
+        <div class="wins-box" style="border-left:3px solid var(--sky)">
+          <h3 style="color:var(--sky)">◆ Where <code>amadeus</code> Reveals Deeper Structure</h3>
+          <ul id="amadeusWinsList"></ul>
+        </div>
+      </div>
+      <div id="scoreAuditBar" style="display:none; font-size:0.78rem; padding:8px 11px; border-radius:8px; background:var(--bg-soft); border:1px solid var(--border); color:#ddd6fe;"></div>
+    </section>
+
+    <!-- Side-by-Side Bar-by-Bar Table -->
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h2>⚖️ Bar-by-Bar Head-to-Head Comparison</h2>
+        <span style="font-size:0.75rem; color:var(--muted)">Click any row to inspect its Tonnetz triangle, Diminished Parent &amp; divergence note</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bar &amp; Chord</th>
+              <th style="color:var(--sky)">amadeus (Functional · Chord-Scale · Tonnetz · L1)</th>
+              <th style="color:var(--gold)">barry (6th-Dim · Parent Dim · Move)</th>
+              <th>Synthesis</th>
+            </tr>
+          </thead>
+          <tbody id="compTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import init, {
+      compareChartDualLens,
+      compareMidiDualLens,
+      compareMusicXmlDualLens,
+      dualLensBenchmarks,
+      renderDualLensChartAudio,
+    } from "../pkg/barry_wasm.js";
+
+    await init();
+    const wasmStatus = document.getElementById("wasmStatus");
+    wasmStatus.textContent = "✓ Rust/WASM Ready";
+
+    const PC_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    const benchGrid = document.getElementById("benchGrid");
+    const chartInput = document.getElementById("chartInput");
+    const analyzeChartBtn = document.getElementById("analyzeChartBtn");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const winBeatsSel = document.getElementById("winBeatsSel");
+    const fileStatus = document.getElementById("fileStatus");
+    const playBtn = document.getElementById("playBtn");
+    const timbreSel = document.getElementById("timbreSel");
+    const activeKeyPill = document.getElementById("activeKeyPill");
+    const activeBarPill = document.getElementById("activeBarPill");
+    const activeExtraPill = document.getElementById("activeExtraPill");
+    const progFill = document.getElementById("progFill");
+    const verdictBox = document.getElementById("verdictBox");
+    const tonnetzPill = document.getElementById("tonnetzPill");
+    const tonnetzBox = document.getElementById("tonnetzBox");
+    const amaLiveCaption = document.getElementById("amaLiveCaption");
+    const dimClockPill = document.getElementById("dimClockPill");
+    const dimClockBox = document.getElementById("dimClockBox");
+    const barLiveCaption = document.getElementById("barLiveCaption");
+    const stAmaScales = document.getElementById("stAmaScales");
+    const stAmaChrom = document.getElementById("stAmaChrom");
+    const stBarParents = document.getElementById("stBarParents");
+    const stBarCollapses = document.getElementById("stBarCollapses");
+    const barryWinsList = document.getElementById("barryWinsList");
+    const amadeusWinsList = document.getElementById("amadeusWinsList");
+    const scoreAuditBar = document.getElementById("scoreAuditBar");
+    const compTbody = document.getElementById("compTbody");
+
+    let currentReport = null;
+    let currentAudioPayload = null; // { pcm, sampleRate, bpm, durationSec }
+    let currentMode = "chart"; // "chart" | "file"
+    let audioCtx = null;
+    let activeSrc = null;
+    let playStartCtxTime = 0;
+    let rafId = null;
+
+    // -------------------------------------------------------------------------
+    // SVG 1: Neo-Riemannian Tonnetz Lattice (amadeus lens)
+    // -------------------------------------------------------------------------
+    function renderTonnetzSvg(rootPc, isMajor, prevOps) {
+      // Standard 3x4 Tonnetz grid: horizontal = +7 (P5), diagonal down-right = +4 (M3), down-left = +3 (m3)
+      const W = 440, H = 205;
+      const rows = [
+        [8, 3, 10, 5, 0, 7],   // Ab Eb Bb F  C  G
+        [0, 7, 2, 9, 4, 11],   // C  G  D  A  E  B
+        [4, 11, 6, 1, 8, 3],   // E  B  Gb Db Ab Eb
+      ];
+      const triadPcs = rootPc == null
+        ? []
+        : (isMajor ? [rootPc, (rootPc + 4) % 12, (rootPc + 7) % 12] : [rootPc, (rootPc + 3) % 12, (rootPc + 7) % 12]);
+      const triadSet = new Set(triadPcs);
+
+      const coords = [];
+      for (let r = 0; r < 3; r++) {
+        const rowPts = [];
+        for (let c = 0; c < 6; c++) {
+          const x = 44 + c * 68 + r * 24;
+          const y = 36 + r * 66;
+          rowPts.push({ x, y, pc: rows[r][c] });
+        }
+        coords.push(rowPts);
+      }
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block; max-width:${W}px">`;
+      // Draw Tonnetz triangles & highlight matching triad triangles!
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 5; c++) {
+          const a = coords[r][c], b = coords[r][c + 1], d = coords[r + 1][c], e = coords[r + 1][c + 1];
+          // Downward triangle (a, b, d) -> Major triad (root = a, 5th = b, M3 = d)!
+          const majMatch = triadSet.size === 3 && triadSet.has(a.pc) && triadSet.has(b.pc) && triadSet.has(d.pc);
+          svg += `<polygon points="${a.x},${a.y} ${b.x},${b.y} ${d.x},${d.y}" fill="${majMatch ? "rgba(56,189,248,0.34)" : "transparent"}" stroke="${majMatch ? "#38bdf8" : "#2b2640"}" stroke-width="${majMatch ? 2.2 : 1}"/>`;
+          // Upward triangle (b, d, e) -> Minor triad!
+          const minMatch = triadSet.size === 3 && triadSet.has(b.pc) && triadSet.has(d.pc) && triadSet.has(e.pc);
+          svg += `<polygon points="${b.x},${b.y} ${d.x},${d.y} ${e.x},${e.y}" fill="${minMatch ? "rgba(167,139,250,0.36)" : "transparent"}" stroke="${minMatch ? "#a78bfa" : "#2b2640"}" stroke-width="${minMatch ? 2.2 : 1}"/>`;
+        }
+      }
+
+      // Draw pitch-class nodes
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 6; c++) {
+          const pt = coords[r][c];
+          const isRoot = rootPc != null && pt.pc === rootPc;
+          const inTriad = triadSet.has(pt.pc);
+          const fill = isRoot ? "#38bdf8" : (inTriad ? "#1e293b" : "#151221");
+          const stroke = isRoot ? "#bae6fd" : (inTriad ? "#38bdf8" : "#3a3454");
+          const textFill = isRoot ? "#08101a" : (inTriad ? "#f3f0ea" : "#8b82a8");
+          svg += `<circle cx="${pt.x}" cy="${pt.y}" r="${isRoot ? 15 : 13}" fill="${fill}" stroke="${stroke}" stroke-width="${inTriad ? 2 : 1}"/>`;
+          svg += `<text x="${pt.x}" y="${pt.y + 4}" text-anchor="middle" font-size="10.5" font-weight="750" fill="${textFill}">${PC_NAMES[pt.pc]}</text>`;
+        }
+      }
+      if (prevOps && prevOps !== "I") {
+        svg += `<rect x="${W - 96}" y="8" width="88" height="22" rx="11" fill="rgba(167,139,250,0.22)" stroke="#a78bfa"/>`;
+        svg += `<text x="${W - 52}" y="22.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ddd6fe">PLR: ${prevOps}</text>`;
+      }
+      svg += `</svg>`;
+      tonnetzBox.innerHTML = svg;
+    }
+
+    // -------------------------------------------------------------------------
+    // SVG 2: Barry Harris 3-Parent Diminished Clock (D0 / D1 / D2)
+    // -------------------------------------------------------------------------
+    function renderDimClockSvg(activeParentIdx, chordSymbol) {
+      const W = 440, H = 205;
+      const cx = 135, cy = 103, rad = 76;
+      const pColors = ["#f59e0b", "#34d399", "#fb7185"];
+      const pNames = ["D0 · C°7 (C–Eb–Gb–A)", "D1 · Db°7 (Db–E–G–Bb)", "D2 · D°7 (D–F–Ab–B)"];
+
+      const ptFor = (pc) => {
+        const ang = (pc / 12) * Math.PI * 2 - Math.PI / 2;
+        return { x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad };
+      };
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block; max-width:${W}px">`;
+      svg += `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="#2c2740" stroke-width="1.2"/>`;
+
+      // Draw all 3 Diminished Squares (D0, D1, D2)
+      for (let p = 0; p < 3; p++) {
+        const isAct = p === activeParentIdx;
+        const pts = [p, p + 3, p + 6, p + 9].map(ptFor);
+        const poly = pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(" ");
+        svg += `<polygon points="${poly}" fill="${isAct ? pColors[p] + "28" : "transparent"}" stroke="${pColors[p]}" stroke-opacity="${isAct ? 0.95 : 0.25}" stroke-width="${isAct ? 2.6 : 1.1}"/>`;
+      }
+
+      // Draw 12 chromatic pitch-class nodes
+      for (let pc = 0; pc < 12; pc++) {
+        const p = pc % 3;
+        const isAct = p === activeParentIdx;
+        const pt = ptFor(pc);
+        svg += `<circle cx="${pt.x}" cy="${pt.y}" r="${isAct ? 13 : 10.5}" fill="${isAct ? pColors[p] : "#161322"}" stroke="${pColors[p]}" stroke-opacity="${isAct ? 1 : 0.45}" stroke-width="1.5"/>`;
+        svg += `<text x="${pt.x}" y="${pt.y + 3.5}" text-anchor="middle" font-size="${isAct ? 10 : 9}" font-weight="800" fill="${isAct ? "#100c08" : "#a39cb8"}">${PC_NAMES[pc]}</text>`;
+      }
+
+      svg += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="13" font-weight="850" fill="#f3f0ea">${chordSymbol || "—"}</text>`;
+
+      // Legend on right side
+      for (let p = 0; p < 3; p++) {
+        const y = 52 + p * 46;
+        const isAct = p === activeParentIdx;
+        svg += `<rect x="242" y="${y - 16}" width="186" height="34" rx="9" fill="${isAct ? pColors[p] + "22" : "#151221"}" stroke="${isAct ? pColors[p] : "#2b2640"}" stroke-width="${isAct ? 1.8 : 1}"/>`;
+        svg += `<circle cx="258" cy="${y + 1}" r="5.5" fill="${pColors[p]}"/>`;
+        svg += `<text x="271" y="${y + 4.5}" font-size="10.8" font-weight="${isAct ? 800 : 600}" fill="${isAct ? "#f3f0ea" : "#9e97b3"}">${pNames[p]}</text>`;
+      }
+      svg += `</svg>`;
+      dimClockBox.innerHTML = svg;
+    }
+
+    // -------------------------------------------------------------------------
+    // Render Full Report + Highlight Individual Bar
+    // -------------------------------------------------------------------------
+    function selectBar(idx) {
+      if (!currentReport || !currentReport.bars[idx]) return;
+      const b = currentReport.bars[idx];
+      activeBarPill.textContent = `Bar ${b.bar_index + 1} · ${b.chord_symbol}`;
+      tonnetzPill.textContent = `Roman: ${b.amadeus_roman} · PLR: ${b.amadeus_tonnetz_ops || "—"} · L1: ${b.amadeus_vl_l1}st`;
+      dimClockPill.textContent = `${b.barry_parent_dim.split(" ")[0]} · ${b.barry_parent_hop}`;
+
+      renderTonnetzSvg(b.amadeus_triad_root_pc, b.amadeus_triad_major, b.amadeus_tonnetz_ops);
+      renderDimClockSvg(b.barry_parent_index, b.chord_symbol);
+
+      amaLiveCaption.innerHTML = `<strong>${b.amadeus_roman}</strong> (${b.amadeus_function}) · Berklee: <strong>${b.amadeus_chord_scale}</strong>${b.amadeus_tonnetz_name ? ` · Tonnetz: <strong>${b.amadeus_tonnetz_name}</strong>` : ""}${b.amadeus_cadence ? ` · Cadence: <strong>${b.amadeus_cadence}</strong>` : ""}`;
+      barLiveCaption.innerHTML = `<strong>${b.barry_scale_name}</strong> · ${b.barry_move_summary}<br><span style="color:#fde68a">${b.barry_rosetta_formula}</span>`;
+      verdictBox.innerHTML = `<strong>Bar ${b.bar_index + 1} (${b.chord_symbol}):</strong> ${b.divergence_note}`;
+
+      compTbody.querySelectorAll("tr.bar-row").forEach((tr, i) => {
+        tr.classList.toggle("active", i === idx);
+      });
+    }
+
+    function renderReport(report) {
+      currentReport = report;
+      const p = report.parsimony;
+      activeKeyPill.textContent = `Key: ${report.key_label} (r=${report.key_correlation.toFixed(2)})`;
+      activeExtraPill.textContent = `${report.source_kind} · ${report.total_bars} bars`;
+      verdictBox.innerHTML = `<strong>Head-to-Head Verdict (${report.title}):</strong> ${p.overall_verdict}`;
+
+      stAmaScales.textContent = String(p.amadeus_distinct_scales);
+      stAmaChrom.textContent = `${p.amadeus_chromatic_exceptions} / ${p.total_chords}`;
+      stBarParents.textContent = `${p.barry_distinct_parents} / 3`;
+      stBarCollapses.textContent = String(p.barry_collapsed_moves);
+
+      barryWinsList.innerHTML = p.barry_wins.map(w => `<li>${w}</li>`).join("");
+      amadeusWinsList.innerHTML = p.amadeus_wins.map(w => `<li>${w}</li>`).join("");
+
+      if (report.amadeus_report && report.amadeus_report.nct_summary) {
+        const n = report.amadeus_report.nct_summary;
+        const aud = report.barry_melody_audit;
+        scoreAuditBar.style.display = "block";
+        scoreAuditBar.innerHTML =
+          `<strong>Symbolic Score Deep Audit:</strong> ` +
+          `amadeus Non-Chord Tones → Chord Tones: <strong>${n.chord_tones}</strong>, Passing: <strong>${n.passing_tones}</strong>, Neighbor: <strong>${n.neighbor_tones}</strong>, Suspensions: <strong>${n.suspensions}</strong>, Appoggiaturas: <strong>${n.appoggiaturas}</strong>` +
+          (aud ? ` &nbsp;|&nbsp; barry Rhythmic Parity → Downbeat Chord-Tone Alignment: <strong>${Math.round(aud.downbeat_chord_tone_ratio * 100)}%</strong> (${aud.chord_tone_downbeats}/${aud.total_downbeats}), Half-Step Runs: <strong>${aud.detected_half_step_runs}</strong>` : "");
+      } else {
+        scoreAuditBar.style.display = "none";
+      }
+
+      compTbody.innerHTML = "";
+      report.bars.forEach((b, idx) => {
+        const tr = document.createElement("tr");
+        tr.className = "bar-row";
+        const relClass = b.relation === "BarryCollapse" ? "rel-barry" : (b.relation === "AmadeusInsight" ? "rel-ama" : "rel-conv");
+        const relTxt = b.relation === "BarryCollapse" ? "★ Barry Collapse" : (b.relation === "AmadeusInsight" ? "◆ Amadeus Insight" : "• Convergent");
+        tr.innerHTML = `
+          <td>
+            <strong>Bar ${b.bar_index + 1} · ${b.chord_symbol}</strong>
+            <div class="sub-line">${b.duration_beats.toFixed(0)} beat${b.duration_beats === 1 ? "" : "s"}</div>
+          </td>
+          <td>
+            <strong style="color:var(--sky)">${b.amadeus_roman}</strong> <span style="color:var(--muted)">(${b.amadeus_function})</span> · ${b.amadeus_chord_scale}
+            <div class="sub-line">PLR: <strong>${b.amadeus_tonnetz_ops || "—"}</strong>${b.amadeus_tonnetz_name ? ` (${b.amadeus_tonnetz_name})` : ""} · L1: ${b.amadeus_vl_l1}st${b.amadeus_cadence ? ` · <strong>${b.amadeus_cadence}</strong>` : ""}</div>
+          </td>
+          <td>
+            <strong style="color:var(--gold)">${b.barry_scale_name}</strong> · <span style="color:#ddd6fe">${b.barry_parent_dim.split(" ")[0]}</span>
+            <div class="sub-line">${b.barry_move_summary} · ${b.barry_parent_hop}</div>
+          </td>
+          <td>
+            <span class="rel-badge ${relClass}">${relTxt}</span>
+          </td>
+        `;
+        tr.onclick = () => selectBar(idx);
+        compTbody.appendChild(tr);
+      });
+
+      if (report.bars.length > 0) selectBar(0);
+    }
+
+    // -------------------------------------------------------------------------
+    // Audio Playback Synced to Both Lenses
+    // -------------------------------------------------------------------------
+    function stopPlayback() {
+      if (activeSrc) {
+        try { activeSrc.stop(); } catch {}
+        activeSrc = null;
+      }
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      playBtn.textContent = "▶ Hear Piece (Synced)";
+      playBtn.classList.remove("playing");
+      progFill.style.width = "0%";
+    }
+
+    function startPlayback() {
+      if (!currentReport) return;
+      stopPlayback();
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const usePiano = timbreSel.value === "piano";
+      if (currentMode === "chart" || !currentAudioPayload) {
+        currentAudioPayload = renderDualLensChartAudio(chartInput.value, undefined, usePiano);
+        renderReport(currentAudioPayload.report);
+      }
+
+      const pcm = currentAudioPayload.pcm;
+      const sr = currentAudioPayload.sampleRate || 32000;
+      const frames = Math.floor(pcm.length / 2);
+      const buf = audioCtx.createBuffer(2, frames, sr);
+      const l = buf.getChannelData(0);
+      const r = buf.getChannelData(1);
+      for (let i = 0; i < frames; i++) {
+        l[i] = pcm[i * 2];
+        r[i] = pcm[i * 2 + 1];
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      src.onended = () => {
+        if (activeSrc === src) stopPlayback();
+      };
+      activeSrc = src;
+      playStartCtxTime = audioCtx.currentTime;
+      src.start();
+      playBtn.textContent = "■ Stop Playback";
+      playBtn.classList.add("playing");
+
+      const spb = 60.0 / (currentAudioPayload.bpm || 120);
+      const durSec = Math.max(0.1, currentAudioPayload.durationSec || buf.duration);
+      let lastIdx = -1;
+
+      const tick = () => {
+        if (!activeSrc) return;
+        const elapsed = audioCtx.currentTime - playStartCtxTime;
+        const pct = Math.min(100, (elapsed / durSec) * 100);
+        progFill.style.width = `${pct.toFixed(1)}%`;
+        const curBeat = elapsed / spb;
+        const bars = currentReport.bars;
+        let idx = 0;
+        for (let i = 0; i < bars.length; i++) {
+          if (curBeat >= bars[i].start_beat - 0.02) idx = i;
+        }
+        if (idx !== lastIdx) {
+          lastIdx = idx;
+          selectBar(idx);
+        }
+        if (elapsed < durSec + 0.5) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          stopPlayback();
+        }
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    playBtn.onclick = () => (activeSrc ? stopPlayback() : startPlayback());
+
+    // -------------------------------------------------------------------------
+    // Benchmark Cards, Chart Analysis & Drag-and-Drop File Ingestion
+    // -------------------------------------------------------------------------
+    const benchmarks = dualLensBenchmarks();
+    function loadBenchmark(idx) {
+      stopPlayback();
+      currentMode = "chart";
+      currentAudioPayload = null;
+      const bm = benchmarks[idx];
+      benchGrid.querySelectorAll(".bench-card").forEach((c, i) => c.classList.toggle("active", i === idx));
+      chartInput.value = bm.chart_text;
+      const rep = compareChartDualLens(bm.chart_text);
+      renderReport(rep);
+    }
+
+    benchmarks.forEach((bm, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "bench-card";
+      btn.innerHTML = `
+        <span class="bt">${bm.title}</span>
+        <span class="bm">${bm.composer} · ${bm.genre}</span>
+        <span class="bd">${bm.summary}</span>
+      `;
+      btn.onclick = () => loadBenchmark(idx);
+      benchGrid.appendChild(btn);
+    });
+
+    analyzeChartBtn.onclick = () => {
+      stopPlayback();
+      currentMode = "chart";
+      currentAudioPayload = null;
+      benchGrid.querySelectorAll(".bench-card").forEach(c => c.classList.remove("active"));
+      try {
+        const rep = compareChartDualLens(chartInput.value);
+        renderReport(rep);
+      } catch (err) {
+        verdictBox.innerHTML = `<strong style="color:var(--rose)">Chart Parse Error:</strong> ${err}`;
+      }
+    };
+
+    async function handleFile(file) {
+      if (!file) return;
+      stopPlayback();
+      const win = Number(winBeatsSel.value || 2);
+      const usePiano = timbreSel.value === "piano";
+      const name = file.name.toLowerCase();
+      fileStatus.textContent = `Decoding ${file.name} in Rust/WASM…`;
+      try {
+        let payload;
+        if (name.endsWith(".xml") || name.endsWith(".musicxml")) {
+          const text = await file.text();
+          payload = compareMusicXmlDualLens(text, win, usePiano);
+        } else {
+          const ab = await file.arrayBuffer();
+          payload = compareMidiDualLens(new Uint8Array(ab), file.name, win, usePiano);
+        }
+        currentMode = "file";
+        currentAudioPayload = payload;
+        benchGrid.querySelectorAll(".bench-card").forEach(c => c.classList.remove("active"));
+        fileStatus.textContent = `✓ Decoded ${file.name}: ${payload.noteCount} notes · ${Math.round(payload.bpm)} BPM · ${payload.report.bars.length} segmented chord spans!`;
+        renderReport(payload.report);
+      } catch (err) {
+        fileStatus.textContent = `⚠ Failed to decode ${file.name}: ${err}`;
+      }
+    }
+
+    dropzone.onclick = () => fileInput.click();
+    fileInput.onchange = () => handleFile(fileInput.files[0]);
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("drag"); };
+    dropzone.ondragleave = () => dropzone.classList.remove("drag");
+    dropzone.ondrop = (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("drag");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    };
+
+    // Boot directly into Giant Steps — the ultimate showcase of BOTH lenses!
+    loadBenchmark(0);
+  </script>
+</body>
+</html>

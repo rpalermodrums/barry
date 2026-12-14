@@ -479,11 +479,12 @@ pub fn parse_custom_chart(input: &str) -> Result<CustomChart, BarryError> {
     let mut bar_chunks: Vec<(String, String)> = Vec::new();
 
     for raw_line in input.lines() {
-        let line = raw_line
+        let trimmed_raw = raw_line.trim();
+        if trimmed_raw.starts_with('#') {
+            continue;
+        }
+        let line = trimmed_raw
             .split("//")
-            .next()
-            .unwrap_or("")
-            .split('#')
             .next()
             .unwrap_or("")
             .trim();

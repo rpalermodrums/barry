@@ -5,18 +5,19 @@ use amadeus_audio::{play_buffer, render_timeline, AuditionConfig, DrumGroove, Sy
 use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
-use amadeus_io::{encode_midi_bytes, MidiOptions, NoteEvent};
+use amadeus_io::{decode_midi_pitched, decode_musicxml, encode_midi_bytes, MidiOptions, NoteEvent};
 use barry_core::{
     all_borrows, arrange_solo_piano, barry_chromatic_scale, build_trio_arrangement,
-    builtin_chart_templates, builtin_standards, classical_rosetta_catalog, contrary_motion_cycle,
-    descend_with_half_steps, dominant_eight_triads, dominant_four_minors, explain_any_voicing,
-    explain_as_borrow, explain_chord_via_rosetta, four_brothers as core_four_brothers,
-    four_resolutions_to_tonic, generate_bebop_line, generate_jam_chorus,
-    generate_phrased_bebop_line, guitar_drop_cycle, lookup_solo_piece, lookup_standard,
-    map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
-    parse_custom_chart, reharmonize_progression, BebopScaleFamily, ChromaticSkipStyle,
-    CompingStyle, FrontlineMode, JamRequest, SixthDimKind, SixthDimScale, SoloMode, SoloStretch,
-    SoloStyle, SpreadKind, TasteProfile,
+    builtin_chart_templates, builtin_dual_lens_benchmarks, builtin_standards,
+    classical_rosetta_catalog, compare_chart_dual_lens, compare_notes_dual_lens,
+    contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads, dominant_four_minors,
+    explain_any_voicing, explain_as_borrow, explain_chord_via_rosetta,
+    four_brothers as core_four_brothers, four_resolutions_to_tonic, generate_bebop_line,
+    generate_jam_chorus, generate_phrased_bebop_line, guitar_drop_cycle, lookup_solo_piece,
+    lookup_standard, map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus,
+    move_under_melody, parse_custom_chart, reharmonize_progression, BebopScaleFamily,
+    ChromaticSkipStyle, CompingStyle, FrontlineMode, JamRequest, SixthDimKind, SixthDimScale,
+    SoloMode, SoloStretch, SoloStyle, SpreadKind, TasteProfile,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -619,6 +620,35 @@ fn rosetta_classical_json(tonic: &str) -> PyResult<String> {
     serde_json::to_string(&classical_rosetta_catalog(spc)).map_err(to_py_err)
 }
 
+#[pyfunction]
+fn dual_lens_benchmarks_json() -> PyResult<String> {
+    serde_json::to_string(&builtin_dual_lens_benchmarks()).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn compare_chart_json(chart_text: &str) -> PyResult<String> {
+    let rep = compare_chart_dual_lens(chart_text).map_err(to_py_err)?;
+    serde_json::to_string(&rep).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (midi_bytes, title="MIDI Score", window_beats=2))]
+fn compare_midi_json(midi_bytes: &[u8], title: &str, window_beats: i64) -> PyResult<String> {
+    let (_, tl) = decode_midi_pitched(midi_bytes).map_err(to_py_err)?;
+    let win = Rational::from_int(window_beats.clamp(1, 8));
+    let rep = compare_notes_dual_lens(title, "MIDI File", &tl.map_values(|n| n.pitch), win, None);
+    serde_json::to_string(&rep).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (xml_text, window_beats=2))]
+fn compare_musicxml_json(xml_text: &str, window_beats: i64) -> PyResult<String> {
+    let dec = decode_musicxml(xml_text).map_err(to_py_err)?;
+    let win = Rational::from_int(window_beats.clamp(1, 8));
+    let rep = compare_notes_dual_lens(&dec.title, "MusicXML", &dec.timeline.map_values(|n| n.pitch), win, None);
+    serde_json::to_string(&rep).map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -653,5 +683,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(rosetta_explain_chord, m)?)?;
     m.add_function(wrap_pyfunction!(rosetta_modes_json, m)?)?;
     m.add_function(wrap_pyfunction!(rosetta_classical_json, m)?)?;
+    m.add_function(wrap_pyfunction!(dual_lens_benchmarks_json, m)?)?;
+    m.add_function(wrap_pyfunction!(compare_chart_json, m)?)?;
+    m.add_function(wrap_pyfunction!(compare_midi_json, m)?)?;
+    m.add_function(wrap_pyfunction!(compare_musicxml_json, m)?)?;
     Ok(())
 }
