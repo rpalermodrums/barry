@@ -236,16 +236,23 @@
     .cue-badge.mint { background: rgba(52,211,153,0.18); color: var(--mint); border-color: rgba(52,211,153,0.45); }
     #stageTitle { font-weight: 800; font-size: 0.95rem; color: var(--text); }
     #stageCaption { font-size: 0.86rem; color: #dcd4e8; min-height: 1.35em; }
-    .stage-controls { display: flex; align-items: center; gap: 10px; }
-    .time-lbl { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--muted); }
+    .stage-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .time-lbl { font-family: ui-monospace, monospace; font-size: 0.76rem; color: var(--muted); }
     .stop-btn {
       background: #282336; color: var(--text); border: 1px solid var(--border);
-      border-radius: 7px; padding: 5px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+      border-radius: 7px; padding: 5px 10px; font-size: 0.77rem; font-weight: 700; cursor: pointer;
     }
-    .stop-btn:hover { border-color: var(--coral); color: var(--coral); }
+    .stop-btn:hover, .stop-btn.on { border-color: var(--gold); color: var(--gold); }
     .progress-track { height: 5px; background: #241f33; border-radius: 4px; overflow: hidden; }
     .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold), var(--coral)); transition: width 0.08s linear; }
     .piano-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    #liveStaff {
+      background: #14111e; border: 1px solid var(--border); border-radius: 8px;
+      padding: 2px 6px; min-width: 170px; height: 74px; display: flex; align-items: center; justify-content: center;
+    }
+    .play-live-keys { cursor: pointer; }
+    .play-live-keys:hover { filter: brightness(1.16); }
+    .kbd-hint { display: inline-block; padding: 2px 6px; border-radius: 5px; background: #231f33; border: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 0.76rem; color: var(--gold); }
     .legend { display: flex; gap: 12px; font-size: 0.74rem; color: var(--muted); flex-wrap: wrap; }
     .dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: middle; }
   </style>
@@ -279,12 +286,14 @@
     <div class="toc">
       <a href="#ch1">1. Spooky Square</a>
       <a href="#ch2">2. Breathing Choir</a>
-      <a href="#ch3">3. Six Essential Textures</a>
+      <a href="#ch3">3. Six Textures</a>
       <a href="#ch4">4. Law of Swing</a>
-      <a href="#ch5">5. Live Workshop</a>
-      <a href="#ch6">6. Two Lenses</a>
-      <a href="#ch7">7. Concert Showcase</a>
-      <a href="#ch8">8. Ear Quiz</a>
+      <a href="#ch4b">5. Turnarounds &amp; Blues</a>
+      <a href="#ch5">6. Live Workshop</a>
+      <a href="#ch6">7. Two Lenses</a>
+      <a href="#ch7">8. Concert Showcase</a>
+      <a href="#ch8">9. Ear Quiz</a>
+      <a href="#ch9">10. Play Live!</a>
     </div>
 
     <!-- =================================================================== -->
@@ -494,10 +503,42 @@
     </article>
 
     <!-- =================================================================== -->
-    <!-- CHAPTER 5: INSIDE BARRY'S LIVE WORKSHOPS                            -->
+    <!-- CHAPTER 5: TURNAROUNDS & THE 12-BAR JAZZ BLUES                      -->
+    <!-- =================================================================== -->
+    <article class="chapter" id="ch4b">
+      <div class="chap-num">Chapter 5 · The Engines That Keep Jazz Moving</div>
+      <h2>The Art of the Turnaround &amp; The 12-Bar Jazz Blues</h2>
+      <p>
+        Every jazz song has a tiny 2-bar "looping engine" at the end called a <strong>turnaround</strong> that carries you smoothly back to the top of the tune—and the single most foundational form in jazz history is the <strong>12-Bar Jazz Blues</strong>.
+      </p>
+      <p>
+        Using Barry Harris's diminished parents, Four Brothers, and chromatic passing bridges, hear how the <em>exact same</em> 2-bar loop can sound polite, cinematic, silky, or cascading—then hear all of it come alive in a full 12-bar swinging Jazz Blues trio concert!
+      </p>
+      <div class="play-grid">
+        <button class="play-card highlight" data-story="turn-all">
+          <div class="top"><span class="cta">▶ Compare All 4 Legendary Turnarounds</span><span class="dur">~23 sec · Trio</span></div>
+          <div class="desc">Hear Classic Diatonic → Four-Brothers Leap → Chromatic Diminished Glide → Tritone-Sub Waterfall back-to-back!</div>
+        </button>
+        <button class="play-card sky-card" data-story="turn-ladybird">
+          <div class="top"><span class="cta">▶ Four-Brothers Turnaround</span><span class="dur">~6 sec · Trio</span></div>
+          <div class="desc">C6 → Eb9 → Abmaj9 → Db13 → C6/9: cinema-grade harmony derived directly from Barry's Four Brothers!</div>
+        </button>
+        <button class="play-card" data-story="turn-waterfall">
+          <div class="top"><span class="cta">▶ Chromatic Bass Waterfall</span><span class="dur">~6 sec · Trio</span></div>
+          <div class="desc">Every single bass note cascades downward by half-step (A → Ab → G → Gb → C) via tritone brothers!</div>
+        </button>
+        <button class="play-card monk-card" data-story="blues-concert">
+          <div class="top"><span class="cta">▶ Full 12-Bar Jazz Blues Trio Concert!</span><span class="dur">~22 sec · Full Trio</span></div>
+          <div class="desc">Upright bass + feathered kick + brushed ride + blues grace-note crushes + F#°7 diminished lift + breathing bebop solo!</div>
+        </button>
+      </div>
+    </article>
+
+    <!-- =================================================================== -->
+    <!-- CHAPTER 6: INSIDE BARRY'S LIVE WORKSHOPS                            -->
     <!-- =================================================================== -->
     <article class="chapter" id="ch5">
-      <div class="chap-num">Chapter 5 · Inside Barry Harris's Tuesday-Night Workshops</div>
+      <div class="chap-num">Chapter 6 · Inside Barry Harris's Tuesday-Night Workshops</div>
       <h2>Chromatic "Skips," Four Ways Home, Choir Wedges &amp; Human Breathing</h2>
       <p>
         For over forty years in New York and The Hague, Barry Harris drilled four deeper live-workshop secrets that separate mechanical exercises from living, breathing jazz:
@@ -532,10 +573,10 @@
     </article>
 
     <!-- =================================================================== -->
-    <!-- CHAPTER 6: ONE SONG, TWO LENSES (AMADEUS vs. BARRY)                 -->
+    <!-- CHAPTER 7: ONE SONG, TWO LENSES (AMADEUS vs. BARRY)                 -->
     <!-- =================================================================== -->
     <article class="chapter" id="ch6">
-      <div class="chap-num">Chapter 6 · Two Ways of Seeing the Exact Same Music</div>
+      <div class="chap-num">Chapter 7 · Two Ways of Seeing the Exact Same Music</div>
       <h2>Traditional Music School (<code>amadeus</code>) vs. Barry Harris (<code>barry</code>)</h2>
       <p>
         This project actually powers <strong>two completely separate engines</strong>: <strong><code>amadeus</code></strong> (general Western music theory—Roman numerals, chord-scales, classical counterpoint) and <strong><code>barry</code></strong> (Barry Harris's horizontal diminished universe). Hear how differently they treat the exact same classic jazz progression (<code>Dm7 → G7 → Cmaj7</code>):
@@ -571,10 +612,10 @@
     </article>
 
     <!-- =================================================================== -->
-    <!-- CHAPTER 7: CONCERT SHOWCASE                                         -->
+    <!-- CHAPTER 8: CONCERT SHOWCASE                                         -->
     <!-- =================================================================== -->
     <article class="chapter" id="ch7">
-      <div class="chap-num">Chapter 7 · Concert Showcase</div>
+      <div class="chap-num">Chapter 8 · Concert Showcase</div>
       <h2>Sit Back &amp; Hear Complete Performances Across Every Jazz Texture</h2>
       <p>
         Every piece below is a full, unedited performance synthesized live from pure math on your CPU—spanning floating rootless trio ballads, strumming 4-to-the-bar rhythm, nocturnal open-10th solo piano, and roaring swinging jazz trios.
@@ -604,10 +645,10 @@
     </article>
 
     <!-- =================================================================== -->
-    <!-- CHAPTER 8: TEST YOUR NEW EARS! (BALANCED 4-ROUND QUIZ)              -->
+    <!-- CHAPTER 9: TEST YOUR NEW EARS! (BALANCED 4-ROUND QUIZ)              -->
     <!-- =================================================================== -->
     <article class="chapter" id="ch8">
-      <div class="chap-num">Chapter 8 · Interactive Ear Check</div>
+      <div class="chap-num">Chapter 9 · Interactive Ear Check</div>
       <h2>Test Your New Ears! (4 Quick Mystery Challenges)</h2>
       <p>
         Listen to Mystery A and Mystery B in each round below and trust your gut.
@@ -658,14 +699,45 @@
         <div class="q-feedback"></div>
       </div>
 
+      <p style="margin-top:16px; font-size:0.9rem; color:var(--muted); text-align:center">
+        Scroll one last step to put your own hands on the piano—using your laptop keys, mouse, or any MIDI keyboard!
+      </p>
+    </article>
+
+    <!-- =================================================================== -->
+    <!-- CHAPTER 10: YOUR TURN AT THE PIANO (COMPUTER KEYS + WEB MIDI!)      -->
+    <!-- =================================================================== -->
+    <article class="chapter" id="ch9">
+      <div class="chap-num">Chapter 10 · Your Turn at the Piano</div>
+      <h2>Play Any Chord Yourself — Live Harmony Decoder &amp; MIDI Keyboard Support</h2>
+      <p>
+        Now test the "Theory of Theories" with your own fingers! Click keys on the interactive keyboard below, press notes on your <strong>computer keyboard</strong> (<span class="kbd-hint">A W S E D F T G Y H U J K</span> = C4 to C5), or plug in any USB/Bluetooth <strong>MIDI keyboard</strong>. Watch the Grand Staff light up and see how Barry Harris's system decodes whatever you play in real time!
+      </p>
+      <div class="interactive-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px">
+          <div style="display:flex; gap:8px; flex-wrap:wrap">
+            <button id="midiConnectBtn" class="mini-btn">🎹 Connect MIDI Keyboard</button>
+            <button id="playMyChordBtn" class="mini-btn active">▶ Hear My Chord</button>
+            <button id="clearMyChordBtn" class="mini-btn">Clear Keys</button>
+            <button id="presetC6Btn" class="mini-btn">Try: Warm C6</button>
+            <button id="presetRootlessBtn" class="mini-btn">Try: Rootless G13</button>
+            <button id="presetCrunchBtn" class="mini-btn">Try: Open-10th Halo</button>
+          </div>
+          <span id="midiStatus" style="font-size:0.76rem; color:var(--muted)">Mouse / Laptop keys active</span>
+        </div>
+        <div id="userPiano"></div>
+        <div id="userReadout" style="margin-top:10px; font-size:0.88rem; color:#fde68a; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.28); border-radius:9px; padding:10px 12px">
+          Click any 3–6 keys above (or tap keys on your laptop / MIDI controller) to hear them and see the live Barry Harris harmony readout!
+        </div>
+      </div>
       <p style="margin-top:20px; font-size:0.92rem; color:var(--muted); text-align:center">
-        Ready to explore every chord, keyboard X-Ray, guitar fretboard, and workshop rule yourself?
+        Want the full technical workbench (guitar fretboards, bipolar morph matrix, 4 minors &amp; 8 triads wheel, LilyPond/MusicXML export)?
         <a href="/barry/packages/barry-ts/demo/" style="color:var(--gold); font-weight:700">Launch the Full Pro Studio →</a>
       </p>
     </article>
   </main>
 
-  <!-- STICKY LIVE ANIMATED STAGE DOCK -->
+  <!-- STICKY LIVE ANIMATED STAGE DOCK (GRAND STAFF + 4-OCTAVE PIANO + TEMPO/DRUMS/LOOP/MIDI) -->
   <div class="stage-dock">
     <div class="stage-inner">
       <div class="stage-top">
@@ -674,18 +746,27 @@
           <span id="stageTitle">Press Play on any chapter above to watch &amp; hear the music live</span>
         </div>
         <div class="stage-controls">
+          <select id="tempoScaleSel" title="Concert-pitch study speed" style="padding:4px 7px; font-size:0.76rem">
+            <option value="0.75">0.75× Slow Study</option>
+            <option value="1.0" selected>1.0× Original</option>
+            <option value="1.15">1.15× Brisk</option>
+          </select>
+          <button id="drumsBtn" class="stop-btn on" title="Toggle brushed jazz ride & kick">🥁 Drums: On</button>
+          <button id="loopBtn" class="stop-btn" title="Loop current passage">↻ Loop</button>
+          <button id="midiDlBtn" class="stop-btn" title="Download current passage as Standard MIDI">↓ MIDI</button>
           <span id="stageTime" class="time-lbl">0:00 / 0:00</span>
           <button id="stopBtn" class="stop-btn">■ Stop</button>
         </div>
       </div>
-      <div id="stageCaption">The 4-octave piano below lights up in real time as each chord, upright bassline, and Monk crunch plays.</div>
+      <div id="stageCaption">The live Grand Staff and 4-octave piano below animate in real time—slow down to 0.75× or click ↓ MIDI anytime!</div>
       <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
       <div class="piano-row">
-        <div id="livePiano" style="flex:1; min-width:300px"></div>
+        <div id="liveStaff" title="Live Treble + Bass Grand Staff"></div>
+        <div id="livePiano" style="flex:1; min-width:260px"></div>
         <div class="legend">
-          <span><span class="dot" style="background:#60a5fa"></span>Left Hand / Bass</span>
-          <span><span class="dot" style="background:#f59e0b"></span>Right Hand</span>
-          <span><span class="dot" style="background:#fb7185"></span>Spotlight / Crunch</span>
+          <span><span class="dot" style="background:#60a5fa"></span>LH / Bass</span>
+          <span><span class="dot" style="background:#f59e0b"></span>RH</span>
+          <span><span class="dot" style="background:#fb7185"></span>Spotlight</span>
         </div>
       </div>
     </div>
@@ -694,18 +775,22 @@
   <script type="module">
     import init, {
       bipolarMorph,
+      explainAnyVoicing,
       renderVoicingPairPcm,
       renderVoicingStyledPcm,
+      setStoryPlaybackOptions,
       storyChapter1Genesis,
       storyChapter2Breathing,
       storyChapter3MonkZoom,
       storyChapter4SwingParity,
+      storyFullBluesConcert,
       storyMonkDial,
       storyPhrasedBebop,
       storyRootlessBallad,
       storySoloConcert,
       storyStandardConcert,
       storyTextureShowcase,
+      storyTurnarounds,
       storyTwoLenses,
       storyWorkshopChromatic,
       storyWorkshopCounterpoint,
@@ -757,6 +842,68 @@
         else if (rhSet.has(m)) el.setAttribute("fill", "#f59e0b");
         else el.setAttribute("fill", black ? "#181622" : "#e5e1db");
       }
+      renderLiveGrandStaff(lh || [], rh || [], accent || []);
+    }
+
+    // -------------------------------------------------------------------------
+    // Live Real-Time Treble + Bass Grand Staff SVG (Zero Dependencies!)
+    // -------------------------------------------------------------------------
+    const DIAT_POS = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+    function parseStaffNote(p) {
+      const m = /^([A-G])([#b]*)(-?\d+)$/.exec(p);
+      if (!m) return { step: 28, acc: "", midi: 60 };
+      const oct = Number(m[3]);
+      return { step: oct * 7 + DIAT_POS[m[1]], acc: m[2], midi: pitchToMidi(p) };
+    }
+    function renderLiveGrandStaff(lh, rh, accent) {
+      const W = 166, H = 70;
+      const tTop = 10, bTop = 44, gap = 4.6; // 5 lines per staff
+      const acSet = new Set(accent.map(pitchToMidi));
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block">`;
+      // Staff lines: Treble (E4..F5) & Bass (G2..A3)
+      for (let i = 0; i < 5; i++) {
+        const yt = tTop + i * gap;
+        const yb = bTop + i * gap;
+        svg += `<line x1="18" y1="${yt}" x2="${W - 6}" y2="${yt}" stroke="#393352" stroke-width="0.9"/>`;
+        svg += `<line x1="18" y1="${yb}" x2="${W - 6}" y2="${yb}" stroke="#393352" stroke-width="0.9"/>`;
+      }
+      svg += `<line x1="18" y1="${tTop}" x2="18" y2="${bTop + 4 * gap}" stroke="#595078" stroke-width="1.3"/>`;
+      svg += `<text x="5" y="${tTop + 15}" font-size="18" fill="#8b82a8">𝄞</text>`;
+      svg += `<text x="5" y="${bTop + 14}" font-size="14" fill="#8b82a8">𝄢</text>`;
+
+      const drawGroup = (pitches, defaultCol, forceBass) => {
+        const parsed = pitches.map(parseStaffNote).sort((a, b) => a.midi - b.midi);
+        const seen = new Set();
+        let prevStep = -999;
+        let xShift = 0;
+        for (const n of parsed) {
+          if (seen.has(n.midi)) continue;
+          seen.add(n.midi);
+          const onBass = forceBass || n.midi < 57;
+          // Treble bottom line E4 = step 30; Bass bottom line G2 = step 18
+          const y = onBass
+            ? (bTop + 4 * gap) - (n.step - 18) * (gap / 2)
+            : (tTop + 4 * gap) - (n.step - 30) * (gap / 2);
+          const cy = Math.max(4, Math.min(H - 4, y));
+          xShift = Math.abs(n.step - prevStep) <= 1 ? (xShift === 0 ? 7.5 : 0) : 0;
+          prevStep = n.step;
+          const cx = (onBass ? 62 : 112) + xShift;
+          const col = acSet.has(n.midi) ? "#fb7185" : defaultCol;
+          // Middle-C ledger line if step == 28
+          if (n.step === 28) {
+            svg += `<line x1="${cx - 6}" y1="${cy}" x2="${cx + 6}" y2="${cy}" stroke="#6c638a" stroke-width="0.9"/>`;
+          }
+          if (n.acc) {
+            const sym = n.acc.replace("#", "♯").replace("b", "♭");
+            svg += `<text x="${cx - 9}" y="${cy + 2.5}" font-size="8.5" font-weight="700" fill="${col}">${sym}</text>`;
+          }
+          svg += `<ellipse cx="${cx}" cy="${cy}" rx="3.7" ry="2.5" transform="rotate(-18 ${cx} ${cy})" fill="${col}"/>`;
+        }
+      };
+      drawGroup(lh, "#60a5fa", true);
+      drawGroup(rh, "#f59e0b", false);
+      svg += `</svg>`;
+      liveStaff.innerHTML = svg;
     }
 
     // -------------------------------------------------------------------------
@@ -859,6 +1006,10 @@
     let activeSrc = null;
     let rafId = null;
     let activeBtn = null;
+    let lastMidiBytes = null;
+    let lastStoryId = "";
+    let loopEnabled = false;
+    let drumsEnabled = true;
 
     function stopPlayback() {
       if (activeSrc) { try { activeSrc.stop(); } catch {} activeSrc = null; }
@@ -874,6 +1025,8 @@
       stopPlayback();
       if (!audioCtx) audioCtx = new AudioContext({ sampleRate: 44100 });
       if (audioCtx.state === "suspended") audioCtx.resume();
+      if (res.midiBytes && res.midiBytes.length) lastMidiBytes = res.midiBytes;
+      if (storyId) lastStoryId = storyId;
 
       const pcm = res.pcm;
       const cues = res.cues || [];
@@ -936,9 +1089,12 @@
         }
 
         if (elapsed < dur + 0.15) rafId = requestAnimationFrame(tick);
-        else {
+        else if (loopEnabled && storyId && !["toy", "dial", "quiz"].includes(storyId)) {
+          const nextRes = runStoryId(storyId);
+          playStory(nextRes, btn, storyId);
+        } else {
           stopPlayback();
-          stageTitle.textContent = "Finished! Try another chapter or comparison button.";
+          stageTitle.textContent = "Finished! Try another chapter, slow down to 0.75×, or click ↓ MIDI.";
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -959,6 +1115,40 @@
     wasmStatus.textContent = "● Ready to Listen";
     stopBtn.onclick = stopPlayback;
     const usePiano = () => patchSel.value === "piano";
+
+    function syncPlaybackOpts() {
+      setStoryPlaybackOptions(Number(tempoScaleSel.value), drumsEnabled);
+    }
+    tempoScaleSel.addEventListener("change", () => {
+      syncPlaybackOpts();
+      if (activeSrc && lastStoryId && !["toy", "dial", "quiz"].includes(lastStoryId)) {
+        playStory(runStoryId(lastStoryId), activeBtn, lastStoryId);
+      }
+    });
+    drumsBtn.onclick = () => {
+      drumsEnabled = !drumsEnabled;
+      drumsBtn.textContent = drumsEnabled ? "🥁 Drums: On" : "🥁 Drums: Off";
+      drumsBtn.classList.toggle("on", drumsEnabled);
+      syncPlaybackOpts();
+    };
+    loopBtn.onclick = () => {
+      loopEnabled = !loopEnabled;
+      loopBtn.classList.toggle("on", loopEnabled);
+      loopBtn.textContent = loopEnabled ? "↻ Loop: On" : "↻ Loop";
+    };
+    midiDlBtn.onclick = () => {
+      if (!lastMidiBytes) {
+        stageCaption.textContent = "Press Play on any passage first, then click ↓ MIDI to download its Standard MIDI file!";
+        return;
+      }
+      const blob = new Blob([lastMidiBytes], { type: "audio/midi" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `barry-${lastStoryId || "passage"}.mid`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    syncPlaybackOpts();
+    renderLiveGrandStaff([], [], []);
 
     // -------------------------------------------------------------------------
     // Chapter 1 Interactive Clock Corner Nudger
@@ -1037,6 +1227,12 @@
         case "ch4-barry": return storyChapter4SwingParity("barry", p);
         case "autumn-trio": return storyStandardConcert("autumn-leaves", false, 152, 1, p);
         case "autumn-locked": return storyStandardConcert("autumn-leaves", true, 152, 1, p);
+        case "turn-all": return storyTurnarounds("all", p);
+        case "turn-classic": return storyTurnarounds("classic", p);
+        case "turn-ladybird": return storyTurnarounds("ladybird", p);
+        case "turn-dim": return storyTurnarounds("diminished", p);
+        case "turn-waterfall": return storyTurnarounds("waterfall", p);
+        case "blues-concert": return storyFullBluesConcert(p);
         case "ws-chrom": return storyWorkshopChromatic("C", "major", true, true, p);
         case "ws-4res": return storyWorkshopFourResolutions("C", p);
         case "ws-wedge": return storyWorkshopCounterpoint("C", "two_up_two_down", p);
@@ -1106,6 +1302,117 @@
         };
       });
     });
+
+    // -------------------------------------------------------------------------
+    // Chapter 10: Interactive User Piano (Mouse + Laptop Keyboard + Web MIDI!)
+    // -------------------------------------------------------------------------
+    let userMidis = new Set([48, 55, 60, 64, 67, 69]); // Start on warm C6
+    function midiToName(m) {
+      return `${PC_NAMES[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1}`;
+    }
+    function renderUserPiano(playNow = false) {
+      const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
+      const whites = [], blacks = [];
+      let wx = 0;
+      const wW = 28, wH = 88, bW = 18, bH = 54;
+      for (let m = 48; m < 84; m++) {
+        const pc = m % 12;
+        const hit = userMidis.has(m);
+        if (!isBlack(pc)) {
+          whites.push(`<rect class="play-live-keys" data-m="${m}" x="${wx}" y="0" width="${wW - 1}" height="${wH}" rx="2.5" fill="${hit ? "#f59e0b" : "#e5e1db"}" stroke="#0c0b10" stroke-width="1"/>`);
+          wx += wW;
+        } else {
+          blacks.push(`<rect class="play-live-keys" data-m="${m}" x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="2" fill="${hit ? "#fb7185" : "#181622"}" stroke="#0c0b10" stroke-width="1"/>`);
+        }
+      }
+      userPiano.innerHTML = `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block; max-width:${wx}px">${whites.join("")}${blacks.join("")}</svg>`;
+      userPiano.querySelectorAll(".play-live-keys").forEach(el => {
+        el.onclick = () => {
+          const m = Number(el.dataset.m);
+          if (userMidis.has(m)) userMidis.delete(m); else userMidis.add(m);
+          renderUserPiano(true);
+        };
+      });
+
+      const sorted = [...userMidis].sort((a, b) => a - b);
+      const names = sorted.map(midiToName);
+      if (names.length >= 2) {
+        try {
+          const proof = explainAnyVoicing(names);
+          const rubNote = proof.retained_borrows.length
+            ? ` · <strong>Next-door crunch detected!</strong> (${proof.retained_borrows[0].explanation})`
+            : "";
+          userReadout.innerHTML = `<strong>${proof.detected_chord || "Color Voicing"}</strong> — ${proof.style_signature} · Best 6th-Dim World: <code>${proof.best_scale_name}</code> (${proof.scale_coverage_pct}% match)${rubNote}`;
+          paintPiano(proof.lh_pitches, proof.rh_pitches, proof.retained_borrows.length ? [proof.retained_borrows[0].dim_note] : []);
+          if (playNow) {
+            const pcm = renderVoicingStyledPcm(names, 92, usePiano());
+            playStory({ pcm, durationSec: pcm.length / 2 / 44100, cues: [{ start_sec: 0, end_sec: 3, title: `Your Voicing: ${proof.detected_chord || "Custom"}`, caption: proof.summary, lh_pitches: proof.lh_pitches, rh_pitches: proof.rh_pitches, accent_pitches: [], badge: "Live Play" }] }, null, "toy");
+          }
+        } catch {}
+      } else if (names.length === 1) {
+        userReadout.textContent = `Single note ${names[0]} — add 2 or more keys to see the live harmony readout!`;
+        paintPiano([], names, []);
+        if (playNow) {
+          const pcm = renderVoicingStyledPcm(names, 110, usePiano());
+          playStory({ pcm, durationSec: pcm.length / 2 / 44100, cues: [] }, null, "toy");
+        }
+      } else {
+        userReadout.textContent = "Keyboard cleared — click keys, type on your laptop (A–K), or play your MIDI keyboard!";
+        paintPiano([], [], []);
+      }
+    }
+    renderUserPiano(false);
+
+    playMyChordBtn.onclick = () => renderUserPiano(true);
+    clearMyChordBtn.onclick = () => { userMidis.clear(); renderUserPiano(false); };
+    presetC6Btn.onclick = () => { userMidis = new Set([48, 55, 60, 64, 67, 69]); renderUserPiano(true); };
+    presetRootlessBtn.onclick = () => { userMidis = new Set([53, 57, 59, 64]); renderUserPiano(true); };
+    presetCrunchBtn.onclick = () => { userMidis = new Set([41, 48, 57, 62, 64, 65]); renderUserPiano(true); };
+
+    // Laptop keyboard play-along (A W S E D F T G Y H U J K -> C4..C5)
+    const KEY_TO_MIDI = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72 };
+    window.addEventListener("keydown", e => {
+      if (e.repeat || e.metaKey || e.ctrlKey || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+      const m = KEY_TO_MIDI[e.key.toLowerCase()];
+      if (m !== undefined) {
+        if (userMidis.has(m)) userMidis.delete(m); else userMidis.add(m);
+        renderUserPiano(true);
+      }
+    });
+
+    // Optional live Web MIDI Controller support!
+    midiConnectBtn.onclick = async () => {
+      if (!navigator.requestMIDIAccess) {
+        midiStatus.textContent = "Web MIDI not supported in this browser (laptop keys & mouse work!).";
+        return;
+      }
+      try {
+        const access = await navigator.requestMIDIAccess();
+        const inputs = [...access.inputs.values()];
+        if (!inputs.length) {
+          midiStatus.textContent = "No MIDI keyboards detected — plug one in and click Connect again!";
+          return;
+        }
+        const held = new Set();
+        inputs.forEach(inp => {
+          inp.onmidimessage = msg => {
+            const [st, note, vel] = msg.data;
+            const cmd = st & 0xf0;
+            if (cmd === 0x90 && vel > 0) {
+              held.add(note);
+              userMidis = new Set(held);
+              renderUserPiano(true);
+            } else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) {
+              held.delete(note);
+            }
+          };
+        });
+        midiStatus.textContent = `● Connected: ${inputs.map(i => i.name).join(", ")}`;
+        midiConnectBtn.classList.add("active");
+      } catch (err) {
+        midiStatus.textContent = `MIDI access declined: ${err}`;
+      }
+    };
   </script>
 </body>
 </html>

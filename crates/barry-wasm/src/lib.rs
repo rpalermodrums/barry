@@ -1,10 +1,12 @@
 //! WebAssembly bindings (`wasm-bindgen`) for `barry` (Barry Harris superset).
 
+use std::cell::Cell;
+
 use amadeus_audio::{render_timeline, AuditionConfig, SynthPatch};
 use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
-use amadeus_io::NoteEvent;
+use amadeus_io::{encode_midi_bytes, MidiOptions, NoteEvent};
 use barry_core::{
     all_5432_phrases, all_borrows, analyze_progression, arrange_solo_piano, barry_chromatic_scale,
     bipolar_morph, build_trio_arrangement, builtin_solo_pieces, builtin_standards,
@@ -837,10 +839,21 @@ fn build_story_response(
     build_story_response_ex(evs, cues, bpm, swing, strum_ms, piano, false, false)
 }
 
+thread_local! {
+    static STORY_TEMPO_SCALE: Cell<f64> = const { Cell::new(1.0) };
+    static STORY_DRUMS_ON: Cell<bool> = const { Cell::new(true) };
+}
+
+#[wasm_bindgen(js_name = "setStoryPlaybackOptions")]
+pub fn set_story_playback_options(tempo_scale: f64, drums_enabled: bool) {
+    STORY_TEMPO_SCALE.with(|s| s.set(tempo_scale.clamp(0.55, 1.50)));
+    STORY_DRUMS_ON.with(|d| d.set(drums_enabled));
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_story_response_ex(
     evs: Vec<TimedEvent<NoteEvent>>,
-    cues: Vec<StoryCue>,
+    mut cues: Vec<StoryCue>,
     bpm: f64,
     swing: f64,
     strum_ms: f64,
@@ -848,21 +861,44 @@ fn build_story_response_ex(
     swing_drums: bool,
     upright_bass: bool,
 ) -> Result<JsValue, JsValue> {
+    let scale = STORY_TEMPO_SCALE.with(|s| s.get());
+    let drums_ok = STORY_DRUMS_ON.with(|d| d.get());
+    let eff_bpm = (bpm * scale).clamp(40.0, 280.0);
+    if (scale - 1.0).abs() > 1e-6 {
+        for c in &mut cues {
+            c.start_sec /= scale;
+            c.end_sec /= scale;
+        }
+    }
+    let tl = Timeline::from_events(evs);
     let cfg = AuditionConfig {
-        bpm,
+        bpm: eff_bpm,
         swing_ratio: swing,
         strum_ms,
         patch: if piano { SynthPatch::WarmPiano } else { SynthPatch::ElectricPiano },
-        swing_drums,
+        swing_drums: swing_drums && drums_ok,
         upright_bass_voice0: upright_bass,
         room_ambience: true,
         ..Default::default()
     };
-    let buf = render_timeline(&Timeline::from_events(evs), &cfg, &EqualTemperament::default());
+    let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+    let midi_raw = encode_midi_bytes(
+        &tl,
+        &MidiOptions {
+            bpm: eff_bpm,
+            swing_ratio: swing,
+            track_name: "barry-guided-tour".into(),
+            ..Default::default()
+        },
+    )
+    .unwrap_or_default();
+
     let obj = js_sys::Object::new();
     let pcm = js_sys::Float32Array::from(buf.samples.as_slice());
+    let midi_js = js_sys::Uint8Array::from(midi_raw.as_slice());
     let cues_js = serde_wasm_bindgen::to_value(&cues).map_err(to_js_err)?;
     js_sys::Reflect::set(&obj, &JsValue::from_str("pcm"), &pcm)?;
+    js_sys::Reflect::set(&obj, &JsValue::from_str("midiBytes"), &midi_js)?;
     js_sys::Reflect::set(&obj, &JsValue::from_str("cues"), &cues_js)?;
     js_sys::Reflect::set(&obj, &JsValue::from_str("durationSec"), &JsValue::from_f64(buf.duration_seconds()))?;
     Ok(obj.into())
@@ -2324,4 +2360,182 @@ pub fn story_rootless_ballad(piano: bool) -> Result<JsValue, JsValue> {
         beat += 4;
     }
     build_story_response_ex(evs, cues, bpm, 0.56, 12.0, piano, true, true)
+}
+
+/// Chapter 5A (~10–25s): Four Legendary Jazz Turnarounds ("The Art of Looping Home")!
+/// Compare `"classic"`, `"ladybird"` (Four-Brothers), `"diminished"`, `"waterfall"` (Tritone-Sub), or `"all"` (~24s back-to-back)!
+#[wasm_bindgen(js_name = "storyTurnarounds")]
+pub fn story_turnarounds(kind: &str, piano: bool) -> Result<JsValue, JsValue> {
+    let bpm = 104.0;
+    let spb = 60.0 / bpm;
+    let mut evs = Vec::new();
+    let mut cues = Vec::new();
+    let mut beat = 0i64;
+
+    let mut push_turn = |name: &str, badge: &str, steps: &[(&str, &str, &str, &[&str], &[&str], i64)]| {
+        for &(ch, cap, bass, rh, acc, db) in steps {
+            let on = Rational::from_int(beat);
+            let dur = Rational::from_int(db);
+            evs.push(TimedEvent::new(on, dur, NoteEvent::new(bass.parse().unwrap(), 86).with_voice(0)));
+            for (vi, s) in rh.iter().enumerate() {
+                evs.push(TimedEvent::new(on, dur, NoteEvent::new(s.parse().unwrap(), 94).with_voice(1 + vi)));
+            }
+            cues.push(StoryCue {
+                start_sec: beat as f64 * spb,
+                end_sec: (beat + db) as f64 * spb,
+                title: format!("{name} · {ch}"),
+                caption: cap.into(),
+                lh_pitches: vec![bass.into()],
+                rh_pitches: rh.iter().map(|s| (*s).into()).collect(),
+                accent_pitches: acc.iter().map(|s| (*s).into()).collect(),
+                badge: badge.into(),
+            });
+            beat += db;
+        }
+    };
+
+    let classic: [(&str, &str, &str, &[&str], &[&str], i64); 5] = [
+        ("C6 (I)", "Start at warm C6 home...", "C2", &["E3", "G3", "A3", "C4"], &[], 2),
+        ("Am7 (vi)", "...step gracefully to the relative minor...", "A2", &["G3", "B3", "C4", "E4"], &[], 2),
+        ("Dm9 (ii)", "...lift to D minor 9...", "D2", &["F3", "A3", "C4", "E4"], &[], 2),
+        ("G13 (V)", "...one finger drops C→B for classic V7 pull...", "G2", &["F3", "A3", "B3", "E4"], &["B3"], 2),
+        ("C6/9 (Home!)", "...and land warmly back at home!", "C2", &["E3", "A3", "D4", "G4"], &[], 2),
+    ];
+    let ladybird: [(&str, &str, &str, &[&str], &[&str], i64); 5] = [
+        ("C6 (I)", "Start on C6...", "C2", &["E3", "G3", "A3", "D4"], &[], 2),
+        ("Eb9 (bIII7 — Brother Leap!)", "Surprise cinema lift to Eb9—a Barry Harris Four-Brothers jump!", "Eb2", &["G3", "Bb3", "Db4", "F4"], &["Db4"], 2),
+        ("Abmaj9 (bVI)", "Warm dreamy landing a major third below home...", "Ab2", &["G3", "Bb3", "C4", "Eb4"], &["Eb4"], 2),
+        ("Db13 (bII7 — Tritone Brother!)", "G7's tritone brother slides down by just ONE half-step...", "Db2", &["F3", "Ab3", "B3", "Eb4"], &["B3"], 2),
+        ("C6/9 (Home!)", "...melting effortlessly back into C6/9!", "C2", &["E3", "A3", "D4", "G4"], &[], 2),
+    ];
+    let dim_glide: [(&str, &str, &str, &[&str], &[&str], i64); 6] = [
+        ("C6", "Begin climbing on C6...", "C2", &["E3", "G3", "A3", "C4"], &[], 2),
+        ("C#°7", "...Barry's chromatic diminished bridge steps up...", "C#2", &["E3", "G3", "Bb3", "C#4"], &["C#4"], 1),
+        ("Dm7", "...arriving smoothly at Dm7...", "D2", &["F3", "A3", "C4", "E4"], &[], 2),
+        ("D#°7 → Em7", "...second diminished bridge lifts to Em7...", "D#2", &["F#3", "A3", "C4", "D#4"], &["D#4"], 1),
+        ("Eb°7 → Dm7 → G7b9", "...gliding down chromatically right into G7b9...", "Eb2", &["Gb3", "A3", "C4", "Eb4"], &["Eb4"], 2),
+        ("C6 (Home!)", "...back to C6—every single bass note moved by half-step!", "C2", &["E3", "G3", "A3", "C4"], &[], 2),
+    ];
+    let waterfall: [(&str, &str, &str, &[&str], &[&str], i64); 5] = [
+        ("C6/9", "Start on sparkling C6/9...", "C2", &["E3", "A3", "D4", "G4"], &[], 2),
+        ("A7alt (VI7)", "Begin a smooth descending chromatic bass waterfall...", "A2", &["G3", "Bb3", "C#4", "F4"], &["C#4"], 2),
+        ("Ab13 (bVI7)", "...replace Dm7 with its tritone dominant Ab13...", "Ab2", &["Gb3", "Bb3", "C4", "F4"], &["Gb3"], 2),
+        ("G7alt → Gb7#11", "...cascading down G → Gb by pure half-steps...", "Gb2", &["E3", "Ab3", "Bb3", "C4"], &["C4"], 2),
+        ("C6/9 (Home!)", "...landing on glowing C6/9 with silky chromatic gravity!", "C2", &["E3", "A3", "D4", "G4"], &[], 2),
+    ];
+
+    match kind {
+        "classic" => push_turn("1. Classic Diatonic", "Diatonic", &classic),
+        "ladybird" => push_turn("2. Four-Brothers Descent", "Four Brothers", &ladybird),
+        "diminished" => push_turn("3. Chromatic Diminished Glide", "Dim Bridges", &dim_glide),
+        "waterfall" => push_turn("4. Tritone-Sub Waterfall", "Waterfall", &waterfall),
+        _ => {
+            push_turn("1. Classic Diatonic", "Diatonic", &classic);
+            push_turn("2. Four-Brothers Descent", "Four Brothers", &ladybird);
+            push_turn("3. Chromatic Diminished Glide", "Dim Bridges", &dim_glide);
+            push_turn("4. Tritone-Sub Waterfall", "Waterfall", &waterfall);
+        }
+    }
+    build_story_response_ex(evs, cues, bpm, 0.60, 10.0, piano, true, true)
+}
+
+/// Chapter 5B (~26s): Complete 12-Bar Swinging Jazz Blues Trio Concert!
+/// Walking upright bass + feathered kick & brushed ride + blues grace-note comping + human-phrased bebop solo!
+#[wasm_bindgen(js_name = "storyFullBluesConcert")]
+pub fn story_full_blues_concert(piano: bool) -> Result<JsValue, JsValue> {
+    let bpm = 134.0;
+    let spb = 60.0 / bpm;
+    let prog = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "C7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "F7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "C7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(12), Rational::from_int(2), "Gm7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(14), Rational::from_int(2), "C7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(16), Rational::from_int(4), "F7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(20), Rational::from_int(4), "F#dim7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(24), Rational::from_int(2), "C6".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(26), Rational::from_int(2), "A7alt".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(28), Rational::from_int(4), "Dm7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(32), Rational::from_int(4), "G7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(36), Rational::from_int(2), "C6".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(38), Rational::from_int(2), "A7alt".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(40), Rational::from_int(2), "Dm7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(42), Rational::from_int(2), "G7".parse().unwrap()),
+        TimedEvent::new(Rational::from_int(44), Rational::from_int(4), "C6".parse().unwrap()),
+    ]);
+
+    let line = generate_phrased_bebop_line(&prog, Meter::COMMON, "G4".parse().unwrap(), 19)
+        .map_err(to_js_err)?;
+    let trio = build_trio_arrangement(&prog, &line, SpreadKind::Drop2);
+
+    let mut evs = Vec::new();
+    for ev in trio.bass.events() {
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value, 88).with_voice(0)));
+    }
+    for ev in trio.comp.events() {
+        for (vi, &p) in ev.value.pitches().iter().enumerate() {
+            evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(p, 64).with_voice(1 + vi)));
+        }
+    }
+    // Add crisp blues grace-note slides on bars 1, 5, and final tag!
+    for &(b, g) in &[(0i64, "Eb4"), (16, "Ab4"), (44, "Eb4")] {
+        evs.push(TimedEvent::new(Rational::from_int(b), Rational::new(1, 6).unwrap(), NoteEvent::new(g.parse().unwrap(), 90).with_voice(7)));
+    }
+
+    let bar_notes: [(i64, &str, &str, &str); 12] = [
+        (0, "Bar 1 · C7 (Blues Opening)", "Upright bass walks in with feathered kick & brushed ride as a crisp blues grace-note kicks off the 12-bar chorus!", "Blues I7"),
+        (4, "Bar 2 · F7 (Quick IV Lift)", "Smooth one-bar step to F7—classic jazz-blues motion instead of sitting still on C.", "Quick IV"),
+        (8, "Bar 3 · C7 (Home Groove)", "Back to C7 with upbeat comping punches and breathing bebop phrasing.", "Swing Pocket"),
+        (12, "Bar 4 · Gm7 → C7 (Put a Minor in Front!)", "Barry's rule in action: insert Gm7 right before C7 to pull magnetically into bar 5!", "ii–V Pull"),
+        (16, "Bar 5 · F7 (Subdominant Peak)", "Arriving on F7 with a bright blues crush and swinging triplets!", "Bar 5 Peak"),
+        (20, "Bar 6 · F#°7 (Chromatic Diminished Lift!)", "One half-step up from F7 into F#°7—the signature jazz-blues diminished surge into bar 7!", "Dim7 Lift!"),
+        (24, "Bar 7 · C6/G → A7alt", "Warm C6 home sliding through dark altered A7 toward the turnaround...", "Home → VI7"),
+        (28, "Bar 8 · Dm9 (Pre-Cadence)", "Relaxing into D minor 9 as the solo breathes and prepares the climax.", "ii9 Glide"),
+        (32, "Bar 9 · G13 (Important Minor Tension)", "G13 / Dm6 singing brightly over walking bass and ride shimmer...", "V13 Tension"),
+        (36, "Bar 10 · C6 → A7alt (Turnaround Loop)", "Classic I–VI–ii–V jazz turnaround keeping the momentum rolling!", "Turnaround"),
+        (40, "Bar 11 · Dm7 → G7 (Final Approach)", "Crisp syncopated turnaround locking cleanly into the final bar...", "Final ii–V"),
+        (44, "Bar 12 · C6/9 Tag Ending!", "Warm, resolved jazz-blues home—everything working together as one living trio!", "Home!"),
+    ];
+
+    for ev in trio.melody.events() {
+        evs.push(TimedEvent::new(ev.onset, ev.duration, NoteEvent::new(ev.value.pitch, 108).with_voice(6)));
+    }
+
+    let mut cues = Vec::new();
+    for (idx, &(b, title, cap, badge)) in bar_notes.iter().enumerate() {
+        let end_b = if idx + 1 < bar_notes.len() { bar_notes[idx + 1].0 } else { 48 };
+        let bass_p = trio
+            .bass
+            .events()
+            .iter()
+            .find(|e| e.onset >= Rational::from_int(b))
+            .map(|e| vec![e.value.to_string()])
+            .unwrap_or_default();
+        let comp_p = trio
+            .comp
+            .events()
+            .iter()
+            .find(|e| e.onset >= Rational::from_int(b))
+            .map(|e| e.value.pitches().iter().map(|p| p.to_string()).collect::<Vec<_>>())
+            .unwrap_or_default();
+        let mel_p = trio
+            .melody
+            .events()
+            .iter()
+            .find(|e| e.onset >= Rational::from_int(b))
+            .map(|e| vec![e.value.pitch.to_string()])
+            .unwrap_or_default();
+        cues.push(StoryCue {
+            start_sec: b as f64 * spb,
+            end_sec: end_b as f64 * spb,
+            title: title.into(),
+            caption: cap.into(),
+            lh_pitches: bass_p,
+            rh_pitches: comp_p,
+            accent_pitches: mel_p,
+            badge: badge.into(),
+        });
+    }
+
+    build_story_response_ex(evs, cues, bpm, 0.62, 0.0, piano, true, true)
 }
