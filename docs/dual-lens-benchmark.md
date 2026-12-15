@@ -29,7 +29,7 @@ To test Barry Harris's *"Theory of Theories"* parsimony hypothesis reproducibly 
 
 ## 2. Measured Results (`barry benchmark-corpus`)
 
-All figures below were measured directly from `cargo run -p barry-cli -- benchmark-corpus` (`v0.2.0`):
+All figures below were measured directly from `cargo run -p barry-cli -- benchmark-corpus` (`v1.0.0`):
 
 | Idiom | Bars | Chords | Func Chg (`amadeus`) | Parent Chg (`barry`) | Parsimony | Parents/Bar | L1 Rootless | L1 Barry Drop-2 | Spiral Tensile Strain | Spiral Cloud Diam | Spiral Momentum | Weimar Entropy (bits) | Weimar Syncopation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -65,7 +65,7 @@ All figures below were measured directly from `cargo run -p barry-cli -- benchma
 cargo run -p barry-cli -- benchmark-corpus
 
 # Machine-readable JSON output
-cargo run -p barry-cli -- benchmark-corpus --json
+cargo run -p barry-cli -- benchmark-corpus --format json
 ```
 
 ### TypeScript / WebAssembly

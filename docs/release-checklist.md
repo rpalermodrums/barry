@@ -119,7 +119,7 @@ Rebuild fresh release WASM bundles (including the 49.8 KB 6-bus zero-alloc `amad
 cd /path/to/amadeus
 cargo build --manifest-path crates/amadeus-worklet/Cargo.toml --target wasm32-unknown-unknown --release
 cp crates/amadeus-worklet/target/wasm32-unknown-unknown/release/amadeus_worklet.wasm packages/amadeus-ts/pkg/amadeus_worklet.wasm
-wasm-pack build crates/amadeus-wasm --target web --out-dir packages/amadeus-ts/pkg
+wasm-pack build crates/amadeus-wasm --target web --out-dir ../../packages/amadeus-ts/pkg
 cd packages/amadeus-ts
 npm run build:ts
 npm pack --dry-run
@@ -127,7 +127,7 @@ npm publish --access public
 
 # 2. @rpalermodrums/barry
 cd /path/to/barry
-wasm-pack build crates/barry-wasm --target web --out-dir packages/barry-ts/pkg
+wasm-pack build crates/barry-wasm --target web --out-dir ../../packages/barry-ts/pkg
 cd packages/barry-ts
 npm run build:ts
 npm pack --dry-run

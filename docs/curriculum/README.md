@@ -1,6 +1,6 @@
-# Open Educator Curriculum Kits (`amadeus` + `barry` `v0.3.0`)
+# Open Educator Curriculum Kits (`amadeus` + `barry` `v1.0.0`)
 
-Six ready-to-teach, clean-room (**`MIT OR Apache-2.0`**) course modules designed for university music theory seminars, jazz improvisation labs, guitar workshops, and computational musicology classes. Every kit pairs **zero-install browser studios** (all 11 interactive web pages — installable as an offline PWA on iPad/desktop) with **reproducible CLI / MusicXML 4.0 / MIDI 2.0 worksheet generators** and **structured grading rubrics**.
+Six ready-to-teach, clean-room (**`MIT OR Apache-2.0`**) course modules designed for university music theory seminars, jazz improvisation labs, guitar workshops, and computational musicology classes. Every kit pairs **zero-install browser studios** (all 12 interactive web pages — installable as an offline PWA on iPad/desktop) with **reproducible CLI / MusicXML 4.0 / MIDI 2.0 worksheet generators** and **structured grading rubrics**.
 
 ---
 

@@ -1,6 +1,6 @@
-# Agentic MCP Servers & Constrained Neural Sidecars (`v0.7.0`)
+# Agentic MCP Servers & Constrained Neural Sidecars (`v1.0.0`)
 
-> **Plain-Language Summary:** Large language models routinely hallucinate enharmonic pitch spellings, parallel fifths, unplayable guitar stretches, and Barry Harris diminished parents. Starting in lockstep **`v0.7.0`** (Horizon 5 Waves 5A & 5B), `amadeus` and `barry` expose **20 deterministic Model Context Protocol (MCP) tools** across **`amadeus-mcp`** and **`barry-mcp`**, plus two optional out-of-core ML crates — **`amadeus-ml`** (polyphonic `.wav`/PCM audio-to-score transcription) and **`barry-ml`** (hard-masked bebop groove/motif co-pilot + local HTTP sidecar) — while keeping `amadeus-core` and `barry-core` **100% deterministic, `#![forbid(unsafe_code)]`, and weight-free ([ADR-010](./decisions.md))**.
+> **Plain-Language Summary:** Large language models routinely hallucinate enharmonic pitch spellings, parallel fifths, unplayable guitar stretches, and Barry Harris diminished parents. Shipped in Horizon 5 Waves 5A & 5B and locked into **`v1.0.0` GA**, `amadeus` and `barry` expose **20 deterministic Model Context Protocol (MCP) tools** across **`amadeus-mcp`** and **`barry-mcp`**, plus two optional out-of-core ML crates — **`amadeus-ml`** (polyphonic `.wav`/PCM audio-to-score transcription) and **`barry-ml`** (hard-masked bebop groove/motif co-pilot + local HTTP sidecar) — while keeping `amadeus-core` and `barry-core` **100% deterministic, `#![forbid(unsafe_code)]`, and weight-free ([ADR-010](./decisions.md))**.
 
 ---
 
@@ -125,7 +125,7 @@ printf '%s\n%s\n' \
   | cargo run --quiet --offline --bin barry-mcp
 ```
 
-Both servers are also callable directly from the CLI (`amadeus-cli mcp-call`, `barry-cli mcp-call`) and in-browser with zero backend via WASM (`callAmadeusMcpJson` / `callBarryMcpJson`).
+Both servers are also callable directly from the CLI (`cargo run -p amadeus-cli -- mcp-call --tool ...`, `cargo run -p barry-cli -- mcp-call ...`) and in-browser with zero backend via WASM (`callAmadeusMcpJson` / `callBarryMcpJson`).
 
 ---
 
@@ -190,8 +190,8 @@ Both servers are also callable directly from the CLI (`amadeus-cli mcp-call`, `b
 - **In `amadeus` Theory Lab (`lab.html` — LAB 9):** Run the built-in **MCP JSON-RPC 2.0 Explorer + Polyphonic `.wav` Transcriber** directly in WASM (`callAmadeusMcpJson`, `transcribeWavToScoreJson`, `transcribePcmToScoreJson`, `synthesizeProgressionWav`).
 - **From the CLI:**
   ```bash
-  amadeus-cli transcribe-wav ./recording.wav
-  barry-cli transcribe-wav ./recording.wav
+  cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- transcribe-wav ./recording.wav
+  cargo run -p barry-cli -- transcribe-wav ./recording.wav
   ```
 
 ---
@@ -236,6 +236,6 @@ Open [`packages/barry-ts/demo/index.html`](../packages/barry-ts/demo/index.html)
 
 ## Related Documentation
 - **[Architecture Guide](./architecture.md)** — Full dual-engine crate boundaries, DSP pipelines, and WASM contracts.
-- **[Horizons 4 & 5 Roadmap](./roadmap-horizons-4-5.md)** — Wave 5A–5B completion status and remaining Horizon 5 milestones (Waves 5C–5E).
+- **[Horizons 4 & 5 Roadmap](./roadmap-horizons-4-5.md)** — Full Waves 4A–4D & 5A–5E (`v1.0.0` GA) completion ledger.
 - **[Architecture Decision Records (`decisions.md`)](./decisions.md)** — Full rationale behind `ADR-010` (deterministic core + symbolic-guard sidecar) and `ADR-014` (clean-room decoupling).
 - **[Release Checklist](./release-checklist.md)** — Lockstep publishing steps for `amadeus-mcp`, `barry-mcp`, `amadeus-ml`, and `barry-ml`.

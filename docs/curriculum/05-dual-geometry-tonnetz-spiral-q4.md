@@ -40,10 +40,10 @@ cargo run -p barry-cli -- compare --benchmark chopin-em-prelude
 
 # 3. Reproduce the full 5-idiom Empirical Dual-Lens Corpus Benchmark (Markdown & JSON)
 cargo run -p barry-cli -- benchmark-corpus
-cargo run -p barry-cli -- benchmark-corpus --json > dual-lens-data.json
+cargo run -p barry-cli -- benchmark-corpus --format json > dual-lens-data.json
 
 # 4. Compute Chew 3D Spiral Array tension curves directly from amadeus-cli
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- spiral-tension "Cmaj7 Eb7 Abmaj7 B7 Emaj7"
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- spiral-tension --key "C major" Cmaj7 Eb7 Abmaj7 B7 Emaj7
 ```
 
 ---

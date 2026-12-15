@@ -20,7 +20,7 @@ By the end of this module, students will be able to:
 ## 2. Guided Studio Walkthrough
 
 1. **Microtonal Ear & Well-Temperaments (`amadeus/lab.html` → Tuning Lab)**:
-   - Audition a `C` major triad and `F#` major triad via the live 30 KB Rust/WASM `AudioWorklet` (`note_on_hz`) across `12-TET`, `5-Limit JI` (`E4 = -13.69¢`), `Quarter-Comma Meantone`, `Werckmeister III`, `Vallotti`, and `31-EDO` (hearing the exact `C#4 != Db4` enharmonic diesis!).
+   - Audition a `C` major triad and `F#` major triad via the live 49.8 KB 6-bus Rust/WASM `AudioWorklet` v2 (`note_on_hz`) across `12-TET`, `5-Limit JI` (`E4 = -13.69¢`), `Quarter-Comma Meantone`, `Werckmeister III`, `Vallotti`, and `31-EDO` (hearing the exact `C#4 != Db4` enharmonic diesis!).
    - Click **↓ `.syx`** on any temperament row to download a spec-compliant 408-byte MTS Bulk Tuning Dump ready for hardware synths and DAWs.
 2. **Xenharmonic MOS & Wilson CPS Explorer (`amadeus/lab.html`)**:
    - Generate a `31-EDO` Meantone MOS (`5L 2s` diatonic, `7L 3s` decatonic) or a `22-EDO` Porcupine MOS (`7L 1s`) and audition every mode live via `note_on_hz`.
@@ -33,16 +33,16 @@ By the end of this module, students will be able to:
 
 ```bash
 # 1. Explore Erv Wilson MOS scales, Wilson CPS Hexany/Eikosany, and Regular Temperaments
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- xenharmonic mos --edo 31 --gen 18 --size 7
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- xenharmonic cps --factors 1,3,5,7 --choose 2
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- xenharmonic temperament meantone
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- xenharmonic --edo 31 --gen 18 --size 7
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- xenharmonic --cps 1,3,5,7 --choose 2
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- xenharmonic --temperaments
 
 # 2. Export a 408-byte MIDI Tuning Standard (.syx) Bulk Tuning Dump for 31-EDO or 5-Limit JI
 cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- export-mts --tuning ji5 --out ji5.syx
 cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- export-mts --tuning edo31 --out edo31.syx
 
 # 3. Export a native MIDI 2.0 UMP Clip File (.midi2) with Pitch 7.25 microtonal precision
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- export-midi2 --tuning edo31 --out study.midi2
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- export-midi2 Cmaj7 Dm7 G7 --tuning edo31 --out study.midi2
 cargo run -p barry-cli -- export-midi2 autumn-leaves --out autumn-leaves.midi2
 ```
 

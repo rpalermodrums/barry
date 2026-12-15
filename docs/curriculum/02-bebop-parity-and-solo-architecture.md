@@ -31,22 +31,22 @@ By the end of this module, students will be able to:
 
 ```bash
 # 1. Verify descending half-step rules across Major, Dominant & Minor
-cargo run -p barry-cli -- descend G --family dominant
-cargo run -p barry-cli -- descend C --family major
+cargo run -p barry-cli -- descend G --start G5 --family dominant
+cargo run -p barry-cli -- descend C --start C5 --family major
 
 # 2. Generate, audit, and export a 3-part jazz trio over a ii-V-I-VI turnaround
-cargo run -p barry-cli -- line "Dm7 G7 Cmaj7 A7alt" --play
+cargo run -p barry-cli -- line Dm7 G7 Cmaj7 A7alt --play
 
 # 3. Inspect empirical Weimar MLU fingerprint on a built-in standard
 cargo run -p barry-cli -- weimar autumn-leaves
 
 # 4. Browse all 12 canonical Bebop Cells and realize one over G7
 cargo run -p barry-cli -- cells
-cargo run -p barry-cli -- cells barry-5432 --chord G7
+cargo run -p barry-cli -- cells --id barry-5432 --chord G7
 
 # 5. Generate a declarative PCFG solo in Bird / Barry / Miles / Coltrane styles
 cargo run -p barry-cli -- grammar --list
-cargo run -p barry-cli -- grammar BarryBebop Dm7 G7 Cmaj7 A7alt
+cargo run -p barry-cli -- grammar --name BarryBebop Dm7 G7 Cmaj7 A7alt
 
 # 6. Export a full 6-section Concert Arc arrangement
 cargo run -p barry-cli -- concert autumn-leaves
