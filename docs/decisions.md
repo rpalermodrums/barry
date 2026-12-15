@@ -1,7 +1,7 @@
 # Architecture Decision Records (`amadeus` + `barry`)
 
 > **Status:** **14 / 14 Strategic Decisions Locked** by the maintainer.  
-> **Companion Docs:** [`docs/future-vision.md`](./future-vision.md) · [`docs/direction-and-open-questions.md`](./direction-and-open-questions.md) · Interactive Workbench: [`packages/barry-ts/demo/questions.html`](../packages/barry-ts/demo/questions.html)
+> **Companion Docs:** [`docs/README.md`](./README.md) · [`docs/architecture.md`](./architecture.md) · [`docs/future-vision.md`](./future-vision.md) · [`docs/direction-and-open-questions.md`](./direction-and-open-questions.md) · Interactive Workbench: [`packages/barry-ts/demo/questions.html`](../packages/barry-ts/demo/questions.html)
 
 ## Summary Table
 

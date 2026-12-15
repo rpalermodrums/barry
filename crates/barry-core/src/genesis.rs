@@ -126,9 +126,9 @@ impl DiminishedParent {
     pub fn transform(self, raise_mask: u8, lower_mask: u8) -> PCSet {
         let p = self.pcs();
         let mut out = PCSet::EMPTY;
-        for i in 0..4 {
+        for (i, &p_pc) in p.iter().enumerate() {
             let bit = 1u8 << i;
-            let mut pc = p[i];
+            let mut pc = p_pc;
             if (raise_mask & bit) != 0 {
                 pc = (pc + 1) % 12;
             } else if (lower_mask & bit) != 0 {
@@ -214,11 +214,11 @@ impl DiminishedHypercube {
         let hi = self.high_dim().pcs();
         // Pair each gap i: lo[i] (bit=0) vs hi[i] (bit=1) where hi[i] = (lo[i] + 1) % 12
         let mut pcs = PCSet::EMPTY;
-        for i in 0..4 {
+        for (i, &lo_pc) in lo.iter().enumerate() {
             let pc = if (bits & (1 << i)) == 0 {
-                lo[i]
+                lo_pc
             } else {
-                (lo[i] + 1) % 12
+                (lo_pc + 1) % 12
             };
             let _ = hi; // hi is guaranteed to be { (lo[i]+1)%12 }
             pcs = pcs.with_pc(pc);
@@ -233,8 +233,7 @@ impl DiminishedHypercube {
         }
         let lo = self.low_dim().pcs();
         let mut bits = 0u8;
-        for i in 0..4 {
-            let p0 = lo[i];
+        for (i, &p0) in lo.iter().enumerate() {
             let p1 = (p0 + 1) % 12;
             match (pcs.contains(p0), pcs.contains(p1)) {
                 (true, false) => {}

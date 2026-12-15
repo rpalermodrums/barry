@@ -460,7 +460,7 @@ pub fn modal_rosetta_catalog(root: SpelledPitchClass) -> Vec<ModalRosettaEntry> 
                     format!("Double-Diminished ({p1} ∪ {p2})")
                 }
                 None => {
-                    let wt = if root.chroma() % 2 == 0 { "WT0" } else { "WT1" };
+                    let wt = if root.chroma().is_multiple_of(2) { "WT0" } else { "WT1" };
                     format!("Whole-Tone Parent ({wt})")
                 }
             };
@@ -683,7 +683,8 @@ pub fn essential_scale_arpeggios(root: SpelledPitchClass, family: &str) -> Vec<E
     let base = 60 + r;
 
     // 7-note scale intervals for Dominant (Mixolydian), Major (Ionian), or Minor (Dorian)
-    let (scale_ivs, deg_specs): ([i32; 7], [(u8, &str, &str, &str); 4]) = match fam.as_str() {
+    type EssentialDegSpec = (u8, &'static str, &'static str, &'static str);
+    let (scale_ivs, deg_specs): ([i32; 7], [EssentialDegSpec; 4]) = match fam.as_str() {
         "major" | "maj" | "maj7" | "ionian" => (
             [0, 2, 4, 5, 7, 9, 11],
             [

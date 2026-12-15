@@ -276,94 +276,193 @@ fn is_minor_chord(q: ChordQuality) -> bool {
     )
 }
 
-fn chord_at_beat(progression: &Timeline<Chord>, beat: f64) -> &Chord {
-    let spans = progression.events();
-    let total = progression.total_duration().to_f64().max(1.0);
-    let wrapped = beat.rem_euclid(total);
-    for ev in spans {
-        if wrapped >= ev.onset.to_f64() - 1e-4 && wrapped < ev.end().to_f64() - 1e-4 {
-            return &ev.value;
-        }
-    }
-    &spans[0].value
+struct SpanCache<'a> {
+    onset: f64,
+    end: f64,
+    chord: &'a Chord,
+    scale_mask: u16,
+    chord_mask: u16,
+    third_pc: Option<u8>,
+    seventh_pc: Option<u8>,
 }
 
-fn upcoming_chord_within(
-    progression: &Timeline<Chord>,
-    beat: f64,
-    lookahead_beats: f64,
-) -> Option<&Chord> {
-    let spans = progression.events();
-    for (idx, ev) in spans.iter().enumerate() {
-        let s = ev.onset.to_f64();
-        let e = ev.end().to_f64();
-        if beat >= s - 1e-4 && beat < e - 1e-4 {
-            if e - beat <= lookahead_beats + 1e-4 && e - beat > 0.05 {
-                let nxt = &spans[(idx + 1) % spans.len()].value;
-                if nxt.root != ev.value.root || nxt.quality != ev.value.quality {
+struct ProgCache<'a> {
+    total_beats: f64,
+    spans: Vec<SpanCache<'a>>,
+}
+
+impl<'a> ProgCache<'a> {
+    fn new(progression: &'a Timeline<Chord>) -> Self {
+        let total_beats = progression.total_duration().to_f64().max(1.0);
+        let spans = progression
+            .events()
+            .iter()
+            .map(|ev| {
+                let chord = &ev.value;
+                let family = BebopScaleFamily::from_chord(chord);
+                let base_scale = family.base_scale(chord.root);
+                let mut scale_mask: u16 = 0;
+                for p in base_scale.pitch_classes() {
+                    scale_mask |= 1u16 << p.chroma();
+                }
+                if scale_mask == 0 {
+                    scale_mask = 0x0555;
+                }
+                let mut chord_mask: u16 = 0;
+                for p in chord.pitch_classes() {
+                    chord_mask |= 1u16 << p.chroma();
+                }
+                let sixth_pc = (chord.root.chroma() + 9) % 12;
+                if !is_dominant(chord.quality) {
+                    chord_mask |= 1u16 << sixth_pc;
+                }
+                if chord_mask == 0 {
+                    chord_mask = scale_mask;
+                }
+                let guides = chord.guide_tones();
+                let third_pc = guides.first().map(|g| g.chroma());
+                let seventh_pc = guides.get(1).map(|g| g.chroma());
+                SpanCache {
+                    onset: ev.onset.to_f64(),
+                    end: ev.end().to_f64(),
+                    chord,
+                    scale_mask,
+                    chord_mask,
+                    third_pc,
+                    seventh_pc,
+                }
+            })
+            .collect();
+        Self { total_beats, spans }
+    }
+
+    fn at_beat(&self, beat: f64) -> Option<&SpanCache<'a>> {
+        if self.spans.is_empty() {
+            return None;
+        }
+        let wrapped = if beat.is_finite() {
+            beat.rem_euclid(self.total_beats)
+        } else {
+            0.0
+        };
+        let idx = self.spans.partition_point(|s| s.onset <= wrapped + 1e-4);
+        if idx > 0 {
+            let cand = &self.spans[idx - 1];
+            if wrapped < cand.end - 1e-4 {
+                return Some(cand);
+            }
+        }
+        Some(&self.spans[0])
+    }
+
+    fn upcoming_within(&self, beat: f64, lookahead_beats: f64) -> Option<&SpanCache<'a>> {
+        if self.spans.is_empty() || !beat.is_finite() {
+            return None;
+        }
+        let idx = self.spans.partition_point(|s| s.onset <= beat + 1e-4);
+        if idx > 0 {
+            let cur_i = idx - 1;
+            let ev = &self.spans[cur_i];
+            if beat >= ev.onset - 1e-4
+                && beat < ev.end - 1e-4
+                && ev.end - beat <= lookahead_beats + 1e-4
+                && ev.end - beat > 0.05
+            {
+                let nxt = &self.spans[(cur_i + 1) % self.spans.len()];
+                if nxt.chord.root != ev.chord.root || nxt.chord.quality != ev.chord.quality {
                     return Some(nxt);
                 }
             }
+        }
+        None
+    }
+}
+
+#[inline]
+fn mask_has_midi(mask: u16, midi: i32) -> bool {
+    ((mask >> (midi.rem_euclid(12) as u32)) & 1) != 0
+}
+
+#[inline]
+fn step_in_mask(mask: u16, lo: i32, hi: i32, cur_midi: i32, delta: i32) -> i32 {
+    if lo > hi || (mask & 0x0FFF) == 0 {
+        return cur_midi.clamp(lo, hi);
+    }
+    let clamped = cur_midi.clamp(lo, hi);
+    let mut best = clamped;
+    let mut found = false;
+    for d in 0..=12 {
+        let down = clamped - d;
+        if down >= lo && mask_has_midi(mask, down) {
+            best = down;
+            found = true;
             break;
         }
+        if d > 0 {
+            let up = clamped + d;
+            if up <= hi && mask_has_midi(mask, up) {
+                best = up;
+                found = true;
+                break;
+            }
+        }
     }
-    None
+    if !found {
+        return clamped;
+    }
+    if delta == 0 {
+        return best;
+    }
+    let mut cur = best;
+    if delta > 0 {
+        let mut rem = delta;
+        let mut m = cur + 1;
+        while m <= hi && rem > 0 {
+            if mask_has_midi(mask, m) {
+                cur = m;
+                rem -= 1;
+            }
+            m += 1;
+        }
+    } else {
+        let mut rem = -delta;
+        let mut m = cur - 1;
+        while m >= lo && rem > 0 {
+            if mask_has_midi(mask, m) {
+                cur = m;
+                rem -= 1;
+            }
+            m -= 1;
+        }
+    }
+    cur
 }
 
-fn barry_pools(chord: &Chord, lo: i32, hi: i32) -> (Vec<i32>, Vec<i32>) {
-    let family = BebopScaleFamily::from_chord(chord);
-    let base_scale = family.base_scale(chord.root);
-    let scale_pcs: Vec<u8> = base_scale
-        .pitch_classes()
-        .into_iter()
-        .map(|p| p.chroma())
-        .collect();
-    let mut scale_midis: Vec<i32> = (lo..=hi)
-        .filter(|m| scale_pcs.contains(&((m.rem_euclid(12)) as u8)))
-        .collect();
-
-    let mut chord_pcs: Vec<u8> = chord.pitch_classes().into_iter().map(|p| p.chroma()).collect();
-    let sixth_pc = (chord.root.chroma() + 9) % 12;
-    if !is_dominant(chord.quality) && !chord_pcs.contains(&sixth_pc) {
-        chord_pcs.push(sixth_pc);
-    }
-    let mut chord_midis: Vec<i32> = (lo..=hi)
-        .filter(|m| chord_pcs.contains(&((m.rem_euclid(12)) as u8)))
-        .collect();
-
-    if scale_midis.is_empty() {
-        scale_midis = (lo..=hi).step_by(2).collect();
-    }
-    if chord_midis.is_empty() {
-        chord_midis = scale_midis.clone();
-    }
-    (scale_midis, chord_midis)
-}
-
-fn pick_guide_target(chord: &Chord, ref_midi: i32, lo: i32, hi: i32) -> i32 {
-    let pcset = chord.pcset();
-    let guides: Vec<u8> = chord.guide_tones().into_iter().map(|g| g.chroma()).collect();
-    let third_pc = guides.first().copied();
-    let seventh_pc = guides.get(1).copied();
-    let sixth_pc = (chord.root.chroma() + 9) % 12;
+fn pick_guide_target_span(span: &SpanCache<'_>, ref_midi: i32, lo: i32, hi: i32) -> i32 {
+    let chord = span.chord;
+    let root_pc = chord.root.chroma();
+    let sixth_pc = (root_pc + 9) % 12;
+    let is_dom = is_dominant(chord.quality);
 
     let mut best_m = ref_midi.clamp(lo, hi);
     let mut best_score = 10_000_i32;
 
     for m in lo..=hi {
         let pc = (m.rem_euclid(12)) as u8;
-        let role_bonus = if Some(pc) == third_pc {
-            0
-        } else if Some(pc) == seventh_pc {
-            1
-        } else if pcset.contains(pc) && pc != chord.root.chroma() {
-            3
-        } else if !is_dominant(chord.quality) && pc == sixth_pc {
-            4
-        } else if pc == chord.root.chroma() {
-            6
-        } else {
+        let in_chord_mask = ((span.chord_mask >> pc) & 1) != 0;
+        if !in_chord_mask {
             continue;
+        }
+        let role_bonus = if Some(pc) == span.third_pc {
+            0
+        } else if Some(pc) == span.seventh_pc {
+            1
+        } else if pc != root_pc && (is_dom || pc != sixth_pc) {
+            3
+        } else if !is_dom && pc == sixth_pc {
+            4
+        } else {
+            6
         };
         let dist = (m - ref_midi).abs();
         let score = dist * 2 + role_bonus;
@@ -375,29 +474,33 @@ fn pick_guide_target(chord: &Chord, ref_midi: i32, lo: i32, hi: i32) -> i32 {
     best_m
 }
 
-fn build_guide_throughline(progression: &Timeline<Chord>, start_midi: i32) -> Vec<(f64, f64, i32)> {
-    let mut out = Vec::with_capacity(progression.len());
+fn build_guide_throughline(cache: &ProgCache<'_>, start_midi: i32) -> Vec<(f64, f64, i32)> {
+    let mut out = Vec::with_capacity(cache.spans.len());
     let mut cur = start_midi.clamp(67, 76);
-    for ev in progression.events() {
-        let g = pick_guide_target(&ev.value, cur, 64, 79);
+    for span in &cache.spans {
+        let g = pick_guide_target_span(span, cur, 64, 79);
         let adjusted = if g < 66 {
-            pick_guide_target(&ev.value, g + 5, 67, 78)
+            pick_guide_target_span(span, g + 5, 67, 78)
         } else {
             g
         };
-        out.push((ev.onset.to_f64(), ev.end().to_f64(), adjusted));
+        out.push((span.onset, span.end, adjusted));
         cur = adjusted;
     }
     out
 }
 
 fn throughline_at(throughline: &[(f64, f64, i32)], beat: f64, reg_lo: i32, reg_hi: i32) -> i32 {
-    let base = throughline
-        .iter()
-        .find(|&&(s, e, _)| beat >= s - 1e-4 && beat < e - 1e-4)
-        .or_else(|| throughline.first())
-        .map(|&(_, _, m)| m)
-        .unwrap_or((reg_lo + reg_hi) / 2);
+    let base = if throughline.is_empty() {
+        (reg_lo + reg_hi) / 2
+    } else {
+        let idx = throughline.partition_point(|&(s, _, _)| s <= beat + 1e-4);
+        if idx > 0 && beat < throughline[idx - 1].1 - 1e-4 {
+            throughline[idx - 1].2
+        } else {
+            throughline[0].2
+        }
+    };
     let mut m = base;
     while m < reg_lo {
         m += 12;
@@ -406,20 +509,6 @@ fn throughline_at(throughline: &[(f64, f64, i32)], beat: f64, reg_lo: i32, reg_h
         m -= 12;
     }
     m.clamp(reg_lo, reg_hi)
-}
-
-fn step_in_pool(pool: &[i32], cur_midi: i32, delta: i32) -> i32 {
-    if pool.is_empty() {
-        return cur_midi;
-    }
-    let idx = pool
-        .iter()
-        .enumerate()
-        .min_by_key(|(_, &m)| (m - cur_midi).abs())
-        .map(|(i, _)| i as i32)
-        .unwrap_or(0);
-    let next = (idx + delta).clamp(0, pool.len() as i32 - 1) as usize;
-    pool[next]
 }
 
 fn nearest_pc_midi(pc: i32, ref_midi: i32, lo: i32, hi: i32) -> i32 {
@@ -547,25 +636,29 @@ fn build_idiomatic_cell(
     }
 }
 
-fn extension_pool(chord: &Chord, ext: ExtensionMode, lo: i32, hi: i32) -> Option<Vec<i32>> {
+#[inline]
+fn pcs_to_mask(pcs: &[i32]) -> u16 {
+    let mut m: u16 = 0;
+    for &p in pcs {
+        m |= 1u16 << (p.rem_euclid(12) as u32);
+    }
+    m
+}
+
+#[inline]
+fn extension_mask(span: &SpanCache<'_>, ext: ExtensionMode) -> Option<u16> {
+    let chord = span.chord;
     let r = chord.root.chroma() as i32;
     match ext {
-        ExtensionMode::FourBrothersChain => {
-            let pcs = [
-                (r + 1) % 12,
-                (r + 3) % 12,
-                (r + 4) % 12,
-                (r + 6) % 12,
-                (r + 7) % 12,
-                (r + 9) % 12,
-                (r + 10) % 12,
-            ];
-            Some(
-                (lo..=hi)
-                    .filter(|m| pcs.contains(&m.rem_euclid(12)))
-                    .collect(),
-            )
-        }
+        ExtensionMode::FourBrothersChain => Some(pcs_to_mask(&[
+            r + 1,
+            r + 3,
+            r + 4,
+            r + 6,
+            r + 7,
+            r + 9,
+            r + 10,
+        ])),
         ExtensionMode::UpperStructureTriads => {
             let (t1, t2) = if is_dominant(chord.quality) {
                 ((r + 1) % 12, (r + 8) % 12)
@@ -574,61 +667,29 @@ fn extension_pool(chord: &Chord, ext: ExtensionMode, lo: i32, hi: i32) -> Option
             } else {
                 ((r + 7) % 12, (r + 2) % 12)
             };
-            let pcs = [
-                t1,
-                (t1 + 4) % 12,
-                (t1 + 7) % 12,
-                t2,
-                (t2 + 4) % 12,
-                (t2 + 7) % 12,
-            ];
-            Some(
-                (lo..=hi)
-                    .filter(|m| pcs.contains(&m.rem_euclid(12)))
-                    .collect(),
-            )
+            Some(pcs_to_mask(&[t1, t1 + 4, t1 + 7, t2, t2 + 4, t2 + 7]))
         }
         ExtensionMode::ChromaticSideslip => {
-            let (base_scale, _) = barry_pools(chord, lo - 1, hi - 1);
-            Some(
-                base_scale
-                    .into_iter()
-                    .map(|m| (m + 1).clamp(lo, hi))
-                    .collect(),
-            )
+            // Shift every scale tone up by +1 semitone mod 12
+            let m = span.scale_mask & 0x0FFF;
+            Some(((m << 1) | (m >> 11)) & 0x0FFF)
         }
         ExtensionMode::ColtraneAxis | ExtensionMode::SheetsOfSound => {
             // Symmetric Augmented Hexatonic (3 Major Triads a Major 3rd apart: R, R+4, R+8 -> D0, D1, D2!)
-            let pcs = [
-                r % 12,
-                (r + 3) % 12,
-                (r + 4) % 12,
-                (r + 7) % 12,
-                (r + 8) % 12,
-                (r + 11) % 12,
-            ];
-            Some(
-                (lo..=hi)
-                    .filter(|m| pcs.contains(&m.rem_euclid(12)))
-                    .collect(),
-            )
+            Some(pcs_to_mask(&[r, r + 3, r + 4, r + 7, r + 8, r + 11]))
         }
         ExtensionMode::QuartalOutside => {
             // Half-step-outside pentatonic (`r+1` minor/major pentatonic for Woody Shaw / McCoy fourths!)
-            let o = (r + 1) % 12;
-            let pcs = [o, (o + 2) % 12, (o + 5) % 12, (o + 7) % 12, (o + 10) % 12];
-            Some(
-                (lo..=hi)
-                    .filter(|m| pcs.contains(&m.rem_euclid(12)))
-                    .collect(),
-            )
+            let o = r + 1;
+            Some(pcs_to_mask(&[o, o + 2, o + 5, o + 7, o + 10]))
         }
         _ => None,
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn next_barry_step(
-    chord: &Chord,
+    span: &SpanCache<'_>,
     cur_midi: i32,
     target_midi: i32,
     prefer_tritone: bool,
@@ -637,7 +698,9 @@ fn next_barry_step(
     lo: i32,
     hi: i32,
 ) -> i32 {
-    let (scale_pool, chord_pool) = barry_pools(chord, lo, hi);
+    let chord = span.chord;
+    let scale_mask = span.scale_mask;
+    let chord_mask = span.chord_mask;
     let diff = target_midi - cur_midi;
 
     if matches!(
@@ -649,8 +712,8 @@ fn next_barry_step(
             | ExtensionMode::SheetsOfSound
     ) || (ext == ExtensionMode::ChromaticSideslip && in_outside_window)
     {
-        if let Some(pool) = extension_pool(chord, ext, lo, hi) {
-            if !pool.is_empty() {
+        if let Some(mask) = extension_mask(span, ext) {
+            if mask != 0 {
                 let dir = if diff >= 0 { 1 } else { -1 };
                 let step = if matches!(ext, ExtensionMode::QuartalOutside | ExtensionMode::ColtraneAxis)
                     || (ext == ExtensionMode::UpperStructureTriads && diff.abs() > 3)
@@ -659,46 +722,39 @@ fn next_barry_step(
                 } else {
                     dir
                 };
-                return step_in_pool(&pool, cur_midi, step);
+                return step_in_mask(mask, lo, hi, cur_midi, step);
             }
         }
     }
 
     if prefer_tritone && is_dominant(chord.quality) {
         let r = chord.root.chroma() as i32;
-        let b2_pcs = [
-            (r + 1) % 12,
-            (r + 3) % 12,
-            (r + 4) % 12,
-            (r + 8) % 12,
-            (r + 10) % 12,
-        ];
-        let color_pool: Vec<i32> = (lo..=hi)
-            .filter(|m| b2_pcs.contains(&m.rem_euclid(12)))
-            .collect();
-        if !color_pool.is_empty() {
-            return step_in_pool(&color_pool, cur_midi, if diff >= 0 { 1 } else { -1 });
+        let color_mask = pcs_to_mask(&[r + 1, r + 3, r + 4, r + 8, r + 10]);
+        if color_mask != 0 {
+            return step_in_mask(color_mask, lo, hi, cur_midi, if diff >= 0 { 1 } else { -1 });
         }
     }
 
     if diff.abs() <= 1 {
-        step_in_pool(
-            &scale_pool,
+        step_in_mask(
+            scale_mask,
+            lo,
+            hi,
             cur_midi,
             if cur_midi < (lo + hi) / 2 { 1 } else { -1 },
         )
     } else if diff > 4 {
-        step_in_pool(&chord_pool, cur_midi, 1)
+        step_in_mask(chord_mask, lo, hi, cur_midi, 1)
     } else if diff > 0 {
         let fifth_pc = (chord.root.chroma() as i32 + 7) % 12;
-        let next_diat = step_in_pool(&scale_pool, cur_midi, 1);
+        let next_diat = step_in_mask(scale_mask, lo, hi, cur_midi, 1);
         if cur_midi.rem_euclid(12) == fifth_pc && next_diat - cur_midi == 2 {
             cur_midi + 1
         } else {
             next_diat
         }
     } else if diff < -4 {
-        step_in_pool(&scale_pool, cur_midi, -1)
+        step_in_mask(scale_mask, lo, hi, cur_midi, -1)
     } else {
         let root_pc = chord.root.chroma() as i32;
         let hs_pc = if is_dominant(chord.quality) {
@@ -706,7 +762,7 @@ fn next_barry_step(
         } else {
             (root_pc + 9) % 12
         };
-        let next_diat = step_in_pool(&scale_pool, cur_midi, -1);
+        let next_diat = step_in_mask(scale_mask, lo, hi, cur_midi, -1);
         if cur_midi.rem_euclid(12) == hs_pc && cur_midi - next_diat == 2 {
             cur_midi - 1
         } else {
@@ -752,7 +808,7 @@ struct DraftNote {
 /// shape while fitting the underlying harmony — or holds exact pitch-classes on `exact_recontext`!
 fn build_motif_pitches(
     contour_st: &[i32],
-    chord: &Chord,
+    span: &SpanCache<'_>,
     anchor_midi: i32,
     exact_recontext: bool,
     ext: ExtensionMode,
@@ -770,23 +826,22 @@ fn build_motif_pitches(
             .map(|&iv| (anchor_midi + iv).clamp(lo, hi))
             .collect();
     }
-    let (scale_pool, _) = barry_pools(chord, lo, hi);
-    let pool = extension_pool(chord, ext, lo, hi)
-        .filter(|p| !p.is_empty())
-        .unwrap_or(scale_pool);
-    let base = step_in_pool(&pool, anchor_midi.clamp(lo, hi), 0);
+    let mask = extension_mask(span, ext)
+        .filter(|&m| m != 0)
+        .unwrap_or(span.scale_mask);
+    let base = step_in_mask(mask, lo, hi, anchor_midi.clamp(lo, hi), 0);
     let mut out = Vec::with_capacity(contour_st.len());
     let mut prev_m = base;
     for (idx, &iv) in contour_st.iter().enumerate() {
         let raw = (base + iv).clamp(lo, hi);
-        let mut snapped = step_in_pool(&pool, raw, 0);
+        let mut snapped = step_in_mask(mask, lo, hi, raw, 0);
         // Preserve the EXACT signed interval direction from the previous motif note so the ear
         // immediately recognizes the motif (even when snapped to a new chord quality)!
         if idx > 0 {
             let want_dir = (iv - contour_st[idx - 1]).signum();
             let got_dir = (snapped - prev_m).signum();
             if want_dir != 0 && got_dir != want_dir {
-                snapped = step_in_pool(&pool, prev_m, want_dir);
+                snapped = step_in_mask(mask, lo, hi, prev_m, want_dir);
             }
         }
         out.push(snapped.clamp(lo, hi));
@@ -801,7 +856,7 @@ fn build_motif_pitches(
 /// 3. **Authentic Bebop Articulation ("Doo-DAT" upbeat accents, ghosted passing notes, staccato pops & macro `vel_delta`)**!
 #[allow(clippy::too_many_arguments)]
 fn realize_phrase(
-    progression: &Timeline<Chord>,
+    prog: &ProgCache<'_>,
     throughline: &[(f64, f64, i32)],
     start_q8: i64,
     max_end_q8: i64,
@@ -834,7 +889,7 @@ fn realize_phrase(
 
     let mut pos_8 = start_q8;
     let n_steps = durs_8.len();
-    if n_steps == 0 || pos_8 >= max_end_q8 {
+    if n_steps == 0 || pos_8 >= max_end_q8 || prog.spans.is_empty() {
         return pos_8;
     }
 
@@ -842,12 +897,15 @@ fn realize_phrase(
     //    Whenever the phrase crosses into a NEW chord mid-phrase, we dynamically refresh
     //    `active_cell` for that chord (injecting `DimOnDom` / `CryMeARiver` on dominants!).
     let start_beat = pos_8 as f64 * 0.5;
-    let start_chord = if ext == ExtensionMode::HarmonicAnticipation {
-        upcoming_chord_within(progression, start_beat, 1.5)
-            .unwrap_or_else(|| chord_at_beat(progression, start_beat))
+    let Some(start_span) = (if ext == ExtensionMode::HarmonicAnticipation {
+        prog.upcoming_within(start_beat, 1.5)
+            .or_else(|| prog.at_beat(start_beat))
     } else {
-        chord_at_beat(progression, start_beat)
+        prog.at_beat(start_beat)
+    }) else {
+        return pos_8;
     };
+    let start_chord = start_span.chord;
     let tl_start = throughline_at(throughline, start_beat, reg_lo, reg_hi);
     let anchor_start = motif_anchor_override
         .unwrap_or(((*cur_midi * 2 + tl_start) / 3).clamp(reg_lo, reg_hi))
@@ -862,7 +920,7 @@ fn realize_phrase(
         .map(|c| {
             build_motif_pitches(
                 c,
-                start_chord,
+                start_span,
                 anchor_start,
                 motif_exact_recontext,
                 ext,
@@ -890,9 +948,9 @@ fn realize_phrase(
     let last_dur_abs = durs_8.iter().rev().find(|&&d| d > 0).copied().unwrap_or(2);
     let planned_end_8 = (start_q8 + total_phrase_8 - last_dur_abs).min(max_end_q8 - 1);
     let planned_end_beat = planned_end_8 as f64 * 0.5;
-    let landing_chord = chord_at_beat(progression, planned_end_beat);
+    let landing_span = prog.at_beat(planned_end_beat).unwrap_or(start_span);
     let tl_end = throughline_at(throughline, planned_end_beat, reg_lo, reg_hi);
-    let landing_target = pick_guide_target(landing_chord, tl_end, reg_lo, reg_hi);
+    let landing_target = pick_guide_target_span(landing_span, tl_end, reg_lo, reg_hi);
 
     let peak_idx = n_steps / 2;
     let mut draft: Vec<DraftNote> = Vec::with_capacity(n_steps);
@@ -901,43 +959,44 @@ fn realize_phrase(
         if (first_m - *cur_midi).abs() <= 11 {
             first_m
         } else {
-            pick_guide_target(start_chord, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
+            pick_guide_target_span(start_span, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
         }
     } else if let Some(&first_c) = active_cell_pitches.first() {
         if (first_c - *cur_midi).abs() <= 9 {
             first_c
         } else {
-            pick_guide_target(start_chord, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
+            pick_guide_target_span(start_span, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
         }
     } else {
-        pick_guide_target(start_chord, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
+        pick_guide_target_span(start_span, (*cur_midi).clamp(reg_lo, reg_hi), reg_lo, reg_hi)
     };
 
     let mut emitted_dt = false;
 
-    for i in 0..n_steps {
+    for (i, &dur_val) in durs_8.iter().enumerate() {
         if pos_8 >= max_end_q8 {
             break;
         }
         // Negative duration = authentic internal speech-like "comma" micro-rest inside the phrase!
-        if durs_8[i] < 0 {
-            pos_8 += -durs_8[i];
+        if dur_val < 0 {
+            pos_8 += -dur_val;
             continue;
         }
-        let d8 = durs_8[i].min(max_end_q8 - pos_8).max(1);
+        let d8 = dur_val.min(max_end_q8 - pos_8).max(1);
         let beat = pos_8 as f64 * 0.5;
-        let actual_chord = chord_at_beat(progression, beat);
+        let actual_span = prog.at_beat(beat).unwrap_or(start_span);
         // Classic jazz "and of 4" tied anticipation: if landing a held note on `pos_8 % 8 == 7`,
         // aim straight at the NEXT bar's chord & let it ring across Beat 1!
         let is_last = i + 1 == n_steps || pos_8 + d8 >= max_end_q8;
         let is_and4_anticipation = is_last && pos_8 % 8 == 7 && d8 >= 2;
-        let harm_chord = if is_and4_anticipation {
-            chord_at_beat(progression, beat + 0.5)
+        let harm_span = if is_and4_anticipation {
+            prog.at_beat(beat + 0.5).unwrap_or(actual_span)
         } else if ext == ExtensionMode::HarmonicAnticipation && pos_8 % 8 != 0 {
-            upcoming_chord_within(progression, beat, 1.0).unwrap_or(actual_chord)
+            prog.upcoming_within(beat, 1.0).unwrap_or(actual_span)
         } else {
-            actual_chord
+            actual_span
         };
+        let harm_chord = harm_span.chord;
 
         // Per-chord idiomatic cell refresh! Whenever a multi-bar sentence enters a new chord
         // (especially a V7 dominant inside a ii-V-I!), switch into authentic chord-specific language!
@@ -961,7 +1020,6 @@ fn realize_phrase(
             cell_step_idx = 0;
         }
 
-        let (scale_pool, _) = barry_pools(harm_chord, reg_lo, reg_hi);
         let is_bar_downbeat = pos_8 % 8 == 0;
         let in_outside_window = ext == ExtensionMode::ChromaticSideslip
             && !is_bar_downbeat
@@ -981,19 +1039,19 @@ fn realize_phrase(
                 motif_step_idx += 1;
             }
             let guide_anchor = if i == 0 { *cur_midi } else { (local_m + tl_here) / 2 };
-            let cand = pick_guide_target(actual_chord, guide_anchor.clamp(reg_lo, reg_hi), reg_lo, reg_hi);
+            let cand = pick_guide_target_span(actual_span, guide_anchor.clamp(reg_lo, reg_hi), reg_lo, reg_hi);
             if (cand - local_m).abs() > 11 {
-                pick_guide_target(actual_chord, local_m.clamp(reg_lo, reg_hi), reg_lo, reg_hi)
+                pick_guide_target_span(actual_span, local_m.clamp(reg_lo, reg_hi), reg_lo, reg_hi)
             } else {
                 cand
             }
         } else if draft.is_empty() {
             local_m
         } else if is_last {
-            let target_ch = if is_and4_anticipation { harm_chord } else { actual_chord };
-            let cand = pick_guide_target(target_ch, tl_here, reg_lo, reg_hi);
+            let target_sp = if is_and4_anticipation { harm_span } else { actual_span };
+            let cand = pick_guide_target_span(target_sp, tl_here, reg_lo, reg_hi);
             if (cand - local_m).abs() > 11 {
-                pick_guide_target(target_ch, local_m.clamp(reg_lo, reg_hi), reg_lo, reg_hi)
+                pick_guide_target_span(target_sp, local_m.clamp(reg_lo, reg_hi), reg_lo, reg_hi)
             } else {
                 cand
             }
@@ -1005,7 +1063,7 @@ fn realize_phrase(
                 mp
             } else {
                 next_barry_step(
-                    harm_chord,
+                    harm_span,
                     local_m,
                     mp,
                     use_tritone_color,
@@ -1028,7 +1086,7 @@ fn realize_phrase(
                 cell_target
             } else {
                 next_barry_step(
-                    harm_chord,
+                    harm_span,
                     local_m,
                     cell_target,
                     use_tritone_color,
@@ -1045,7 +1103,7 @@ fn realize_phrase(
                 landing_target
             };
             next_barry_step(
-                harm_chord,
+                harm_span,
                 local_m,
                 target_dir,
                 use_tritone_color,
@@ -1067,13 +1125,10 @@ fn realize_phrase(
         };
         if !is_bar_downbeat && !is_last && (next_m - local_m).abs() > max_leap {
             let dir = (next_m - local_m).signum();
-            next_m = step_in_pool(&scale_pool, (local_m + dir * 5).clamp(reg_lo, reg_hi), 0);
+            next_m = step_in_mask(harm_span.scale_mask, reg_lo, reg_hi, (local_m + dir * 5).clamp(reg_lo, reg_hi), 0);
         }
 
-        let pc = next_m.rem_euclid(12) as u8;
-        let sixth = (actual_chord.root.chroma() + 9) % 12;
-        let is_ct = actual_chord.pcset().contains(pc)
-            || (!is_dominant(actual_chord.quality) && pc == sixth);
+        let is_ct = mask_has_midi(actual_span.chord_mask, next_m);
 
         let is_dt = matches!(ext, ExtensionMode::DoubleTimeFlurry | ExtensionMode::SheetsOfSound)
             && (!emitted_dt || ext == ExtensionMode::SheetsOfSound)
@@ -1126,9 +1181,10 @@ fn realize_phrase(
 
         if can_enclose_2 {
             let prev_m = if idx >= 3 { draft[idx - 3].midi } else { draft[idx - 2].midi };
-            let c_prev = chord_at_beat(progression, draft[idx - 2].pos_8 as f64 * 0.5);
-            let (s_pool, _) = barry_pools(c_prev, reg_lo, reg_hi);
-            let above_diat = step_in_pool(&s_pool, target_m + 1, 0).max(target_m + 1).min(reg_hi);
+            let c_prev = prog.at_beat(draft[idx - 2].pos_8 as f64 * 0.5).unwrap_or(start_span);
+            let above_diat = step_in_mask(c_prev.scale_mask, reg_lo, reg_hi, target_m + 1, 0)
+                .max(target_m + 1)
+                .min(reg_hi);
             let below_chrom = (target_m - 1).max(reg_lo);
 
             // Only apply enclosure if it connects smoothly (<= 8 semitones) from the prior note!
@@ -1184,10 +1240,8 @@ fn realize_phrase(
     for (i, dn) in draft.iter().enumerate() {
         if dn.is_bar_downbeat {
             *barline_checks += 1;
-            let c = chord_at_beat(progression, dn.pos_8 as f64 * 0.5);
-            let pc = dn.midi.rem_euclid(12) as u8;
-            let sixth = (c.root.chroma() + 9) % 12;
-            if c.pcset().contains(pc) || (!is_dominant(c.quality) && pc == sixth) {
+            let c_sp = prog.at_beat(dn.pos_8 as f64 * 0.5).unwrap_or(start_span);
+            if mask_has_midi(c_sp.chord_mask, dn.midi) {
                 *barline_hits += 1;
             }
         }
@@ -1260,19 +1314,18 @@ fn realize_phrase(
             let next_target = if i + 1 < draft_len { draft[i + 1].midi } else { landing_target };
             for k in 0..n_16ths {
                 let sub_on = base_on + Rational::from_int(k as i64) * r1_4;
-                let sub_chord = chord_at_beat(progression, sub_on.to_f64());
-                let (s_pool, c_pool) = barry_pools(sub_chord, reg_lo, reg_hi);
+                let sub_span = prog.at_beat(sub_on.to_f64()).unwrap_or(start_span);
                 if k > 0 {
                     dt_m = if ext == ExtensionMode::SheetsOfSound && k <= dt_peak {
                         // Blazing Coltrane Augmented / Diminished Symmetry climb!
-                        let sym_pool = extension_pool(sub_chord, ExtensionMode::ColtraneAxis, reg_lo, reg_hi)
-                            .unwrap_or_else(|| c_pool.clone());
-                        step_in_pool(&sym_pool, dt_m, 1).min(reg_hi)
+                        let sym_mask = extension_mask(sub_span, ExtensionMode::ColtraneAxis)
+                            .unwrap_or(sub_span.chord_mask);
+                        step_in_mask(sym_mask, reg_lo, reg_hi, dt_m, 1).min(reg_hi)
                     } else if k <= dt_peak {
-                        step_in_pool(&c_pool, dt_m, 1).min(reg_hi)
+                        step_in_mask(sub_span.chord_mask, reg_lo, reg_hi, dt_m, 1).min(reg_hi)
                     } else {
                         next_barry_step(
-                            sub_chord,
+                            sub_span,
                             dt_m,
                             next_target,
                             use_tritone_color,
@@ -1287,7 +1340,13 @@ fn realize_phrase(
                         )
                     };
                     if (dt_m - *cur_midi).abs() > 8 {
-                        dt_m = step_in_pool(&s_pool, *cur_midi, (dt_m - *cur_midi).signum());
+                        dt_m = step_in_mask(
+                            sub_span.scale_mask,
+                            reg_lo,
+                            reg_hi,
+                            *cur_midi,
+                            (dt_m - *cur_midi).signum(),
+                        );
                     }
                 }
                 // Subtle off-16th bebop lift + peak bloom!
@@ -1319,9 +1378,8 @@ fn realize_phrase(
         // Authentic un-swung 1-beat Barry Triplet Ornament!
         if dn.is_triplet {
             let on = Rational::new(dn.pos_8, 2).unwrap();
-            let c = chord_at_beat(progression, dn.pos_8 as f64 * 0.5);
-            let (s_pool, _) = barry_pools(c, reg_lo, reg_hi);
-            let upper = step_in_pool(&s_pool, dn.midi, 1).clamp(reg_lo, reg_hi);
+            let c_sp = prog.at_beat(dn.pos_8 as f64 * 0.5).unwrap_or(start_span);
+            let upper = step_in_mask(c_sp.scale_mask, reg_lo, reg_hi, dn.midi, 1).clamp(reg_lo, reg_hi);
             for (tk, tm) in [dn.midi, upper, dn.midi].into_iter().enumerate() {
                 out_notes.push(SoloistNote {
                     onset: on + Rational::from_int(tk as i64) * r1_3,
@@ -1442,16 +1500,25 @@ pub fn improvise_barry_solo_with_taste(
     let n_lib = library.len().max(1);
     let base_idx = ((seed.wrapping_add(chorus_index as u64 * 17)) as usize) % n_lib;
 
+    let prog_cache = ProgCache::new(progression);
+    let start_midi = (start_pitch.semitones() as i32 + 12).clamp(69, 77);
+    let throughline = build_guide_throughline(&prog_cache, start_midi);
+    let throughline_pitches: Vec<(f64, Pitch)> = throughline
+        .iter()
+        .map(|&(s, _, m)| (s, midi_to_pitch(m)))
+        .collect();
+
     let mut best_chorus: Option<SoloistChorus> = None;
     let mut best_score = f64::NEG_INFINITY;
 
-    // Generate-and-Audition: audition 6 diverse (MotifKernel, BlueprintVariant) takes (< 1.5 ms total!)
+    // Generate-and-Audition: audition 6 diverse (MotifKernel, BlueprintVariant) takes
     for cand_i in 0..6_usize {
         let kernel = &library[(base_idx + cand_i) % n_lib];
         let cand_seed = seed.wrapping_add((cand_i as u64).wrapping_mul(104_729));
         let mut cand = improvise_single_candidate(
-            progression,
-            start_pitch,
+            &prog_cache,
+            &throughline,
+            &throughline_pitches,
             style,
             stretch,
             taste,
@@ -1471,8 +1538,9 @@ pub fn improvise_barry_solo_with_taste(
 
     best_chorus.unwrap_or_else(|| {
         improvise_single_candidate(
-            progression,
-            start_pitch,
+            &prog_cache,
+            &throughline,
+            &throughline_pitches,
             style,
             stretch,
             taste,
@@ -1486,8 +1554,9 @@ pub fn improvise_barry_solo_with_taste(
 
 #[allow(clippy::too_many_arguments)]
 fn improvise_single_candidate(
-    progression: &Timeline<Chord>,
-    start_pitch: Pitch,
+    prog: &ProgCache<'_>,
+    throughline: &[(f64, f64, i32)],
+    throughline_pitches: &[(f64, Pitch)],
     style: SoloistStyle,
     stretch: SoloStretch,
     taste: TasteProfile,
@@ -1497,8 +1566,7 @@ fn improvise_single_candidate(
     blueprint_variant: usize,
 ) -> SoloistChorus {
     let (eff_stretch, chorus_arc_label) = stretch.resolve_for_chorus(chorus_index);
-    let spans = progression.events();
-    if spans.is_empty() {
+    if prog.spans.is_empty() {
         return SoloistChorus {
             style,
             effective_stretch: eff_stretch,
@@ -1518,7 +1586,7 @@ fn improvise_single_candidate(
         };
     }
 
-    let total_beats = progression.total_duration().to_f64();
+    let total_beats = prog.total_beats;
     let total_bars = (total_beats / 4.0).round() as usize;
     let total_q8 = (total_beats * 2.0).round() as i64;
 
@@ -1527,15 +1595,8 @@ fn improvise_single_candidate(
         .wrapping_add((chorus_index as u64).wrapping_mul(0x94D0_49BB_1331_11EB))
         .wrapping_add(0xBF58_476D_1CE4_E5B9);
 
-    let start_midi = (start_pitch.semitones() as i32 + 12).clamp(69, 77);
-    let throughline = build_guide_throughline(progression, start_midi);
-    let throughline_pitches: Vec<(f64, Pitch)> = throughline
-        .iter()
-        .map(|&(s, _, m)| (s, midi_to_pitch(m)))
-        .collect();
-
     let motif_cell = choose_opening_cell(style, &mut rng);
-    let mut cur_midi = throughline_at(&throughline, 0.0, 67, 78);
+    let mut cur_midi = throughline_at(throughline, 0.0, 67, 78);
     let mut a1_motif_anchor = cur_midi;
 
     let mut notes: Vec<SoloistNote> = Vec::new();
@@ -1555,7 +1616,7 @@ fn improvise_single_candidate(
 
     let mut cursor_q8: i64 = 0;
     let period_bars: usize = if total_bars == 12 { 4 } else { 8 };
-    let num_periods = (total_bars + period_bars - 1) / period_bars;
+    let num_periods = total_bars.div_ceil(period_bars);
 
     let style_breath_8: i64 = match style {
         SoloistStyle::Lyrical => 6,
@@ -1628,7 +1689,7 @@ fn improvise_single_candidate(
             break;
         }
         if p_idx == 0 {
-            a1_motif_anchor = throughline_at(&throughline, ph1_start as f64 * 0.5, reg_lo, reg_hi);
+            a1_motif_anchor = throughline_at(throughline, ph1_start as f64 * 0.5, reg_lo, reg_hi);
         }
 
         let (base_durs1, cell1, ext1, dev1_raw, det1, trip1, trit1, enc1): (
@@ -1752,7 +1813,7 @@ fn improvise_single_candidate(
                 true,
             ),
             (SoloStretch::Stretch, _) => {
-                let use_slip = (lcg(&mut rng) % 2) == 0;
+                let use_slip = lcg(&mut rng).is_multiple_of(2);
                 if use_slip {
                     (
                         m_durs.clone(),
@@ -1823,8 +1884,8 @@ fn improvise_single_candidate(
         record_ext(ext1);
         let ph1_cap = (p_end_8 + 2).min(total_q8);
         let end1 = realize_phrase(
-            progression,
-            &throughline,
+            prog,
+            throughline,
             ph1_start,
             ph1_cap,
             &durs1,
@@ -1949,8 +2010,8 @@ fn improvise_single_candidate(
                 devices_used.push(dev_mid.into());
                 record_ext(ext_mid);
                 let end_mid = realize_phrase(
-                    progression,
-                    &throughline,
+                    prog,
+                    throughline,
                     ph2_start,
                     ph2_cap,
                     &d_mid,
@@ -2130,8 +2191,8 @@ fn improvise_single_candidate(
             devices_used.push(dev_br.into());
             record_ext(ext_br);
             let end_br = realize_phrase(
-                progression,
-                &throughline,
+                prog,
+                throughline,
                 ph_br_start,
                 ph_br_cap,
                 &d_br,
@@ -2179,12 +2240,11 @@ fn improvise_single_candidate(
     for n in &notes {
         let b = n.onset.to_f64();
         if b.fract().abs() < 0.02 {
-            let chord = chord_at_beat(progression, b);
-            downbeats += 1;
-            let pc = n.pitch.chroma();
-            let sixth = (chord.root.chroma() + 9) % 12;
-            if chord.pcset().contains(pc) || (!is_dominant(chord.quality) && pc == sixth) {
-                chord_hits += 1;
+            if let Some(sp) = prog.at_beat(b) {
+                downbeats += 1;
+                if mask_has_midi(sp.chord_mask, n.pitch.chroma() as i32) {
+                    chord_hits += 1;
+                }
             }
         }
     }
@@ -2210,7 +2270,7 @@ fn improvise_single_candidate(
         chorus_arc_label,
         notes,
         phrase_windows,
-        throughline_pitches,
+        throughline_pitches: throughline_pitches.to_vec(),
         over_barline_phrase_count,
         double_time_note_count,
         devices_used,

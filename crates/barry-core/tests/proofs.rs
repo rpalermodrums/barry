@@ -552,7 +552,9 @@ fn exhaustive_upbeat_and_triplet_parity_theorem() {
                 let up = descend_with_metric_start(tonic, family, start, MetricStart::UpbeatAnd, 11, None).unwrap();
                 assert_eq!(up.timeline.events()[0].onset, Rational::EIGHTH, "Upbeat must start on beat 1&");
                 // Non-chord-tone upbeat starts (2, 4, 6) immediately land beat 2 on a chord tone -> 100% downbeat lock!
-                if !family.chord_tone_degrees().contains(&deg) && !(family == BebopScaleFamily::Major && deg == 7) {
+                if !family.chord_tone_degrees().contains(&deg)
+                    && (family != BebopScaleFamily::Major || deg != 7)
+                {
                     assert!(
                         up.downbeat_chord_tone_ratio >= 0.80,
                         "upbeat non-CT start deg={deg} in {tonic} {family:?} should lock downbeats, got {}",
@@ -1987,4 +1989,176 @@ fn ireal_custom_chart_trading_fours_and_weimar_proof() {
     assert!(resp.answer_notes.len() >= 8);
     assert_eq!(resp.weimar_profile.note_count, take.len());
     assert!(!resp.weimar_profile.closest_archetypes.is_empty());
+}
+
+#[test]
+fn adversarial_utf8_malformed_interop_and_dsl_never_panic() {
+    use barry_core::{
+        eval_movement_pattern, parse_custom_chart, parse_improvisor_ls,
+        parse_improvisor_ls_with_melody, parse_ireal_url, SixthDimKind, SpreadKind,
+    };
+
+    // 1. Non-ASCII leading tokens (smart quotes, bullets, dashes, delta, half-dim) must NEVER panic on char boundaries!
+    for weird in [
+        "“Cmaj7” | • Dm7 | – G7 | ΔC | ø7 | ♭B7",
+        "   ",
+        "| | | |",
+        "🔥🔥🔥 | ©®™",
+    ] {
+        let _ = parse_custom_chart(weird);
+    }
+
+    // 2. Malformed / truncated iReal URLs must return clean Err without panicking
+    for bad_ireal in [
+        "",
+        "irealb://",
+        "irealb://OnlyTitle",
+        "irealb://A=B=C=D=E=1r34LbKcu7",
+        "irealb://%ZZ%GG=bad=url=C=n=1r34LbKcu7=0=0",
+    ] {
+        let _ = parse_ireal_url(bad_ireal);
+    }
+
+    // 3. Adversarial deeply nested Impro-Visor .ls s-expressions & runaway octave +++ / --- tokens
+    let deep_ls = format!("{}section Cmaj7{}", "(".repeat(400), ")".repeat(400));
+    let _ = parse_improvisor_ls(&deep_ls);
+
+    let extreme_oct_ls = format!(
+        "(title Test)\n(section (style swing)) Cmaj7 | G7 |\n(part (type melody) c{}4 d{}8 r999999)",
+        "+".repeat(500),
+        "-".repeat(500)
+    );
+    let _ = parse_improvisor_ls_with_melody(&extreme_oct_ls);
+
+    // 4. Empty / garbage Movement Mini-DSL strings must return Err or clean result without panicking
+    let sc = SixthDimScale::new(SpelledPitchClass::C, SixthDimKind::Major6Dim);
+    let start_v = sc.chord_at(0, SpreadKind::Drop2, 4);
+    for bad_dsl in ["", "   ", "!!! ??? @@@", "[[[[", "]]]]", "step(999999)"] {
+        let _ = eval_movement_pattern(&start_v, &sc, bad_dsl);
+    }
+}
+
+#[test]
+fn adversarial_empty_progressions_1bar_extreme_params_and_trade2_proof() {
+    use amadeus_core::Timeline;
+    use barry_core::{
+        analyze_solo_weimar, apply_frontline_arrangement, builtin_jazz_grammars,
+        critique_solo_taste, generate_jam_chorus, generate_pcfg_solo,
+        harmonize_five_horn_supersax, improvise_barry_solo_with_taste, parse_custom_chart,
+        respond_to_player_fours, FrontlineMode, JamRequest, PlayerNote, SoloMode, SoloStretch,
+        SoloistStyle, TasteProfile,
+    };
+
+    // 1. Empty Timeline<Chord> must NEVER panic in any soloist/taste/ensemble/practice/grammar entrypoint!
+    let empty_tl: Timeline<Chord> = Timeline::from_events(Vec::new());
+    let g4: Pitch = "G4".parse().unwrap();
+    let empty_solo = improvise_barry_solo_with_taste(
+        &empty_tl,
+        g4,
+        SoloistStyle::Bebop,
+        SoloStretch::AutoBuild,
+        TasteProfile::Storyteller,
+        1,
+        7,
+    );
+    assert!(empty_solo.notes.is_empty());
+    let empty_crit = critique_solo_taste(&empty_solo, &empty_tl, TasteProfile::Storyteller, "None");
+    assert_eq!(empty_crit.overall_score, 0.0);
+
+    let empty_trade = respond_to_player_fours(&[], &empty_tl, 0, 4, 7);
+    assert!(empty_trade.answer_notes.is_empty());
+
+    let empty_front = apply_frontline_arrangement(
+        FrontlineMode::FiveHornSupersax,
+        Vec::new(),
+        &[],
+        &empty_tl,
+        g4,
+        SoloistStyle::Bebop,
+        SoloStretch::Inside,
+        TasteProfile::Storyteller,
+        1,
+        7,
+    );
+    assert!(empty_front.notes.is_empty());
+
+    let grammars = builtin_jazz_grammars();
+    assert!(generate_pcfg_solo(&grammars[0], &empty_tl, g4, 1).is_err());
+
+    // 2. 1-bar custom chart + extreme transpose/BPM/NaN/Inf params across FiveHornSupersax & SamplerChop
+    let req = JamRequest {
+        song_slug: "__custom__".into(),
+        custom_chart: Some("| Cmaj7 |".into()),
+        frontline_mode: FrontlineMode::FiveHornSupersax,
+        transpose_semitones: 12,
+        bpm_override: Some(f64::NAN),
+        swing_override: Some(f64::INFINITY),
+        ..JamRequest::default()
+    };
+    let one_bar = generate_jam_chorus(&req).unwrap();
+    assert!(one_bar.bpm.is_finite() && (60.0..=260.0).contains(&one_bar.bpm));
+    assert!(one_bar.swing_ratio.is_finite() && (0.50..=0.72).contains(&one_bar.swing_ratio));
+    assert!(!one_bar.notes.is_empty());
+
+    let mut req_sampler = req.clone();
+    req_sampler.solo_mode = SoloMode::SamplerChop;
+    req_sampler.bpm_override = Some(500.0);
+    req_sampler.transpose_semitones = -12;
+    let chop_one_bar = generate_jam_chorus(&req_sampler).unwrap();
+    assert!((60.0..=260.0).contains(&chop_one_bar.bpm));
+
+    // 3. Trading-4s with trade_bars == 2 must emit cleanly ordered non-colliding notes (Phase A -> B -> Enclosure)
+    let chart = parse_custom_chart("| Dm7 | G7 | Cmaj7 | A7alt |").unwrap();
+    let dirty_take = vec![
+        PlayerNote { onset_beat: f64::NAN, duration_beats: 1.0, midi: 65, velocity: 90 },
+        PlayerNote { onset_beat: 0.0, duration_beats: f64::INFINITY, midi: 65, velocity: 95 },
+        PlayerNote { onset_beat: 1.0, duration_beats: -2.0, midi: 69, velocity: 92 },
+        PlayerNote { onset_beat: 2.0, duration_beats: 0.5, midi: 72, velocity: 98 },
+    ];
+    let trade2 = respond_to_player_fours(&dirty_take, &chart.progression, 0, 2, 19);
+    assert_eq!(trade2.answer_bar_count, 2);
+    assert!(trade2.answer_notes.len() >= 4);
+    for pair in trade2.answer_notes.windows(2) {
+        assert!(
+            pair[1].onset >= pair[0].onset,
+            "trade_bars=2 answer notes must be monotonically ordered: {:?} vs {:?}",
+            pair[0].onset,
+            pair[1].onset
+        );
+    }
+
+    // 4. Weimar fingerprint on empty, 1-note, and NaN/Inf inputs must always be finite
+    let w_empty = analyze_solo_weimar(&[], f64::NAN);
+    assert_eq!(w_empty.note_count, 0);
+    assert!(w_empty.total_beats.is_finite());
+
+    let w_dirty = analyze_solo_weimar(&dirty_take, f64::INFINITY);
+    assert_eq!(w_dirty.note_count, 3); // NaN onset filtered cleanly!
+    assert!(w_dirty.syncopation_index.is_finite());
+    assert!(w_dirty.interval_entropy_bits.is_finite());
+
+    // 5. 5-Horn Supersax boundary registers (very low F3, mid C5, very high F6) across chord qualities
+    for sym in ["Cmaj7", "Dm7", "G7alt", "Bm7b5"] {
+        let ch: Chord = sym.parse().unwrap();
+        for lead_s in ["F3", "C5", "F6"] {
+            let lead: Pitch = lead_s.parse().unwrap();
+            let horns = harmonize_five_horn_supersax(lead, &ch);
+            if lead_s == "F3" {
+                assert!(
+                    (3..=4).contains(&horns.len()),
+                    "extreme low F3 must still emit 3–4 clean non-muddy horns on {sym}"
+                );
+            } else {
+                assert_eq!(
+                    horns.len(),
+                    4,
+                    "5-horn must return 4 harmony horns under {lead_s} on {sym}"
+                );
+            }
+            for h in &horns {
+                let m = h.midi().unwrap();
+                assert!(m <= 127);
+            }
+        }
+    }
 }

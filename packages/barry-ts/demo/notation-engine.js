@@ -170,7 +170,10 @@ async function loadVerovioOptIn() {
         return new VerovioToolkit(wasmMod);
       }
       throw new Error("Verovio WASM module format unavailable");
-    })();
+    })().catch((err) => {
+      verovioToolkitPromise = null;
+      throw err;
+    });
   }
   return verovioToolkitPromise;
 }

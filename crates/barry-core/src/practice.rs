@@ -46,16 +46,25 @@ pub struct ReactiveTradeResponse {
     pub answer_bar_summaries: Vec<String>,
 }
 
-fn chord_at_wrapped_beat<'a>(prog: &'a Timeline<Chord>, beat: f64) -> &'a Chord {
+fn chord_at_wrapped_beat(prog: &Timeline<Chord>, beat: f64) -> Option<&Chord> {
     let evs = prog.events();
+    if evs.is_empty() {
+        return None;
+    }
     let total = prog.total_duration().to_f64().max(4.0);
-    let wrapped = beat.rem_euclid(total);
-    for ev in evs {
-        if wrapped >= ev.onset.to_f64() - 1e-4 && wrapped < ev.end().to_f64() - 1e-4 {
-            return &ev.value;
+    let wrapped = if beat.is_finite() {
+        beat.rem_euclid(total)
+    } else {
+        0.0
+    };
+    let idx = evs.partition_point(|ev| ev.onset.to_f64() <= wrapped + 1e-4);
+    if idx > 0 {
+        let cand = &evs[idx - 1];
+        if wrapped < cand.end().to_f64() - 1e-4 {
+            return Some(&cand.value);
         }
     }
-    &evs[0].value
+    Some(&evs[0].value)
 }
 
 fn scale_pcs_for_chord(chord: &Chord) -> Vec<u8> {
@@ -110,10 +119,45 @@ pub fn respond_to_player_fours(
     let answer_start_bar = user_start_bar + bars;
     let answer_base_beat = (answer_start_bar as f64) * 4.0;
 
+    if progression.events().is_empty() {
+        return ReactiveTradeResponse {
+            audit: PlayerTakeAudit {
+                note_count: 0,
+                downbeat_chord_tone_pct: 0.0,
+                sixth_dim_fit_pct: 0.0,
+                guide_tone_hits: 0,
+                half_step_runs: 0,
+                space_ratio: 1.0,
+                overall_score: 0.0,
+                extracted_motif_intervals: Vec::new(),
+                motif_summary: "Empty chord progression — load a chart to trade 4s.".into(),
+                coaching_tips: vec!["Add at least one chord bar to begin trading 4s.".into()],
+            },
+            weimar_profile: analyze_solo_weimar(&[], trade_beats),
+            answer_start_bar,
+            answer_bar_count: bars,
+            answer_strategy: "Idle (no active chart)".into(),
+            answer_notes: Vec::new(),
+            answer_bar_summaries: Vec::new(),
+        };
+    }
+
     let mut sorted: Vec<PlayerNote> = player_notes
         .iter()
         .copied()
-        .filter(|n| n.onset_beat >= -0.25 && n.onset_beat < trade_beats + 0.25)
+        .filter(|n| {
+            n.onset_beat.is_finite()
+                && n.onset_beat >= -0.25
+                && n.onset_beat < trade_beats + 0.25
+        })
+        .map(|n| PlayerNote {
+            duration_beats: if n.duration_beats.is_finite() {
+                n.duration_beats.clamp(0.1, 8.0)
+            } else {
+                0.5
+            },
+            ..n
+        })
         .collect();
     sorted.sort_by(|a, b| a.onset_beat.total_cmp(&b.onset_beat));
 
@@ -129,7 +173,9 @@ pub fn respond_to_player_fours(
 
     for (idx, n) in sorted.iter().enumerate() {
         let b = n.onset_beat.clamp(0.0, trade_beats - 0.05);
-        let ch = chord_at_wrapped_beat(progression, user_base_beat + b);
+        let Some(ch) = chord_at_wrapped_beat(progression, user_base_beat + b) else {
+            continue;
+        };
         let pc = n.midi % 12;
         let sd_pcs = scale_pcs_for_chord(ch);
         let chord_pcs = ch.pcset().to_vec();
@@ -162,8 +208,8 @@ pub fn respond_to_player_fours(
 
         let s = (b * 4.0).floor() as usize;
         let e = (((b + n.duration_beats.clamp(0.2, 4.0)) * 4.0).ceil() as usize).min(grid_len);
-        for slot in s.min(grid_len)..e {
-            active_grid[slot] = true;
+        for slot in active_grid.iter_mut().take(e).skip(s.min(grid_len)) {
+            *slot = true;
         }
     }
 
@@ -255,11 +301,12 @@ pub fn respond_to_player_fours(
     } else {
         (sorted.iter().map(|n| n.midi as i32).sum::<i32>() / sorted.len() as i32).clamp(62, 76)
     };
-    let first_ans_chord = chord_at_wrapped_beat(progression, answer_base_beat);
+    let first_ans_chord = chord_at_wrapped_beat(progression, answer_base_beat)
+        .expect("non-empty progression guarded above");
     let first_guides: Vec<u8> = first_ans_chord.guide_tones().iter().map(|g| g.chroma()).collect();
     let mut cur_midi = snap_midi_to_pcs(user_center, &first_guides);
 
-    // Phase A (Bars 0..2 of answer): Quote / Invert the user's motif cleanly into the new chords!
+    // Phase A (first half of answer): Quote / Invert the user's motif cleanly into the new chords!
     let quote_ivs: Vec<i8> = if motif_intervals.is_empty() {
         vec![3, 2, 2, -1, -2]
     } else if invert_quote {
@@ -267,6 +314,11 @@ pub fn respond_to_player_fours(
     } else {
         motif_intervals.clone()
     };
+
+    let total_eighths = (bars as i64) * 8;
+    let end_beat_eighths = total_eighths - 4; // Land cleanly on final bar Beat 1 and hold -> breathe!
+    let phase_a_limit = ((total_eighths / 2) - 3).clamp(5, end_beat_eighths - 4);
+    let phase_b_floor = ((total_eighths / 2) + 1).min(end_beat_eighths - 3);
 
     let mut cursor_q: i64 = 1; // Start on the "& of 1" (classic jazz conversational pickup!)
     let mut emit_note = |onset_eighths: i64, dur_eighths: i64, midi: i32, vel: u8| {
@@ -285,11 +337,12 @@ pub fn respond_to_player_fours(
     emit_note(cursor_q, 2, cur_midi, 102);
     cursor_q += 2;
     for (idx, &iv) in quote_ivs.iter().enumerate() {
-        if cursor_q >= 13 {
+        if cursor_q >= phase_a_limit {
             break;
         }
         let beat_f = cursor_q as f64 * 0.5;
-        let ch = chord_at_wrapped_beat(progression, answer_base_beat + beat_f);
+        let ch = chord_at_wrapped_beat(progression, answer_base_beat + beat_f)
+            .expect("non-empty progression");
         let allowed = if cursor_q % 2 == 0 {
             ch.pcset().to_vec()
         } else {
@@ -299,27 +352,27 @@ pub fn respond_to_player_fours(
         let dur_e = motif_durations
             .get(idx + 1)
             .map(|&d| (d * 2.0).round().clamp(1.0, 3.0) as i64)
-            .unwrap_or(1);
+            .unwrap_or(1)
+            .min((phase_a_limit - cursor_q).max(1));
         let vel = if cursor_q % 2 == 1 { 104 } else { 94 };
         emit_note(cursor_q, dur_e, cur_midi, vel);
         cursor_q += dur_e;
     }
 
-    // Brief conversational breath before the Bar 3–4 Barry spin-out!
-    cursor_q = cursor_q.max(15);
-    if cursor_q < 17 {
-        cursor_q = 17; // "& of 1" in Bar 3
-    }
+    // Brief conversational breath before the second-half Barry spin-out!
+    cursor_q = (cursor_q + 2).max(phase_b_floor).min(end_beat_eighths - 2);
 
-    // Phase B (Bars 2..4 of answer): Barry Harris descending 6th-dim bebop spin-out + enclosure into Bar 4 Beat 1!
-    let target_bar4_chord = chord_at_wrapped_beat(progression, answer_base_beat + ((bars - 1) as f64) * 4.0);
+    // Phase B (second half of answer): Barry Harris descending 6th-dim bebop spin-out + enclosure into final bar Beat 1!
+    let target_bar4_chord =
+        chord_at_wrapped_beat(progression, answer_base_beat + ((bars - 1) as f64) * 4.0)
+            .expect("non-empty progression");
     let target_guides: Vec<u8> = target_bar4_chord.guide_tones().iter().map(|g| g.chroma()).collect();
     let target_end_midi = snap_midi_to_pcs(cur_midi - 4, &target_guides);
 
-    let end_beat_eighths = ((bars as i64) * 8) - 4; // Land cleanly on Bar 4 Beat 1 and hold 2 beats -> breathe!
     while cursor_q < end_beat_eighths - 2 {
         let beat_f = cursor_q as f64 * 0.5;
-        let ch = chord_at_wrapped_beat(progression, answer_base_beat + beat_f);
+        let ch = chord_at_wrapped_beat(progression, answer_base_beat + beat_f)
+            .expect("non-empty progression");
         let sd = scale_pcs_for_chord(ch);
         let step_dir = if cur_midi > target_end_midi + 2 { -2 } else if cur_midi < target_end_midi - 3 { 2 } else { -1 };
         let allowed = if cursor_q % 2 == 0 { ch.pcset().to_vec() } else { sd };
@@ -329,7 +382,7 @@ pub fn respond_to_player_fours(
         cursor_q += 1;
     }
 
-    // Authentic 2-note Barry Enclosure (`+1` above, `-1` below -> target guide tone on Bar 4 Beat 1!)
+    // Authentic 2-note Barry Enclosure (`+1` above, `-1` below -> target guide tone on final bar Beat 1!)
     emit_note(end_beat_eighths - 2, 1, target_end_midi + 1, 96);
     emit_note(end_beat_eighths - 1, 1, target_end_midi - 1, 102);
     emit_note(end_beat_eighths, 3, target_end_midi, 108);
@@ -338,7 +391,8 @@ pub fn respond_to_player_fours(
     let _ = r_eighth;
 
     for b in 0..bars {
-        let ch = chord_at_wrapped_beat(progression, answer_base_beat + b as f64 * 4.0);
+        let ch = chord_at_wrapped_beat(progression, answer_base_beat + b as f64 * 4.0)
+            .expect("non-empty progression");
         let role = match b {
             0 => "Echoing your motif DNA",
             1 => "Adapting motif into Barry 6th-Dim",

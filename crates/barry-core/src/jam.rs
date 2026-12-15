@@ -1011,9 +1011,9 @@ fn build_comping_for_span(
     let span_end_b = span.end().to_f64();
     let end_bar_1based = (span_end_b / 4.0).round() as usize;
     let is_period_setup = if total_bars == 12 {
-        end_bar_1based > 0 && end_bar_1based % 4 == 0
+        end_bar_1based > 0 && end_bar_1based.is_multiple_of(4)
     } else {
-        end_bar_1based > 0 && end_bar_1based % 8 == 0
+        end_bar_1based > 0 && end_bar_1based.is_multiple_of(8)
     };
     let momentary_rub = is_period_setup;
     let (first_lh, first_rh) = if go_hard {
@@ -1100,7 +1100,7 @@ fn build_comping_for_span(
                             // Real jazz trio space: lay out completely for 1 bar while Bass + Drums + Soloist soar!
                         } else if skip_beat1 {
                             // Chord already entered on previous bar's "and of 4" — just a light crisp stab on "and of 2"!
-                            if pick % 2 == 0 {
+                            if pick.is_multiple_of(2) {
                                 hits.push((off + 3, 2, bar_shift + 1, v_lo, false, false));
                             }
                         } else if bar_is_active {
@@ -1109,7 +1109,7 @@ fn build_comping_for_span(
                             match pick {
                                 // Classic Charleston: warm Beat 1 + short crisp "and of 2" stab!
                                 0 => {
-                                    hits.push((off + 0, 5, bar_shift, v_hi, false, false));
+                                    hits.push((off, 5, bar_shift, v_hi, false, false));
                                     hits.push((off + 3, 2, bar_shift + 1, v_lo, false, false));
                                 }
                                 // Floating Red Garland cushion on "and of 2" (no Beat 1 hammer!)
@@ -1129,7 +1129,7 @@ fn build_comping_for_span(
                         } else {
                             match pick {
                                 0 => {
-                                    hits.push((off + 0, 5, bar_shift, v_hi, false, false));
+                                    hits.push((off, 5, bar_shift, v_hi, false, false));
                                     hits.push((off + 3, 2, bar_shift + 1, v_lo, false, false));
                                 }
                                 1 => {
@@ -1137,7 +1137,7 @@ fn build_comping_for_span(
                                     hits.push((off + 5, 5, bar_shift + 1, v_lo, false, false));
                                 }
                                 2 => {
-                                    hits.push((off + 0, 7, bar_shift, v_hi, false, false));
+                                    hits.push((off, 7, bar_shift, v_hi, false, false));
                                     hits.push((off + 4, 2, bar_shift + 1, v_lo, false, false));
                                 }
                                 _ => {
@@ -1147,7 +1147,7 @@ fn build_comping_for_span(
                         }
                     }
                     CompingStyle::FourBeatPulse => {
-                        hits.push((off + 0, 3, bar_shift, v_hi, false, false));
+                        hits.push((off, 3, bar_shift, v_hi, false, false));
                         hits.push((off + 2, 3, bar_shift + 1, v_lo, false, false));
                         hits.push((off + 4, 3, bar_shift + 2, v_hi.saturating_sub(2), false, false));
                         hits.push((off + 6, 3, bar_shift + 1, v_lo, false, false));
@@ -1155,21 +1155,21 @@ fn build_comping_for_span(
                     CompingStyle::RootlessFloat => {
                         // Velvety Bill Evans watercolor chords: either held pad or syncopated "and of 1" float
                         if skip_beat1 {
-                            if (bar_idx + pattern_pick) % 2 == 0 {
+                            if (bar_idx + pattern_pick).is_multiple_of(2) {
                                 hits.push((off + 4, 6, bar_shift + 2, v_lo, false, false));
                             }
                         } else if bar_is_active && (bar_idx + pattern_pick) % 4 == 3 && !is_last_bar_of_period {
                             // Airy 1-bar breath for bass + soloist!
-                        } else if pattern_pick % 2 == 0 {
-                            hits.push((off + 0, 12, bar_shift, v_hi.saturating_sub(3), false, false));
+                        } else if pattern_pick.is_multiple_of(2) {
+                            hits.push((off, 12, bar_shift, v_hi.saturating_sub(3), false, false));
                         } else {
                             hits.push((off + 1, 7, bar_shift, v_hi.saturating_sub(3), false, false));
                             hits.push((off + 5, 6, bar_shift + 2, v_lo, false, false));
                         }
                     }
                     CompingStyle::BossaClave => {
-                        if (bar_idx + (b as usize / 4)) % 2 == 0 {
-                            hits.push((off + 0, 5, bar_shift, v_hi, false, false));
+                        if (bar_idx + (b as usize / 4)).is_multiple_of(2) {
+                            hits.push((off, 5, bar_shift, v_hi, false, false));
                             hits.push((off + 3, 5, bar_shift + 1, v_lo, false, false));
                             hits.push((off + 6, 3, bar_shift, v_lo, false, false));
                         } else {
@@ -1178,14 +1178,14 @@ fn build_comping_for_span(
                         }
                     }
                     CompingStyle::BoomBapChops => {
-                        hits.push((off + 0, 7, bar_shift, v_hi.saturating_add(6), false, false));
+                        hits.push((off, 7, bar_shift, v_hi.saturating_add(6), false, false));
                         hits.push((off + 5, 5, bar_shift + 2, v_hi, true, false));
                     }
                     CompingStyle::OpenTenthRub => {
                         if !skip_beat1 {
-                            hits.push((off + 0, 11, bar_shift, v_hi, false, false));
+                            hits.push((off, 11, bar_shift, v_hi, false, false));
                         }
-                        if !bar_is_active && pattern_pick % 2 == 0 {
+                        if !bar_is_active && pattern_pick.is_multiple_of(2) {
                             hits.push((off + 6, 4, bar_shift + 1, v_lo, false, false));
                         }
                     }
@@ -1236,15 +1236,15 @@ fn build_comping_for_span(
             // 2-beat harmonic rhythm (Rhythm Changes, Giant Steps, Turnarounds!)
             match style {
                 CompingStyle::FourBeatPulse => {
-                    hits.push((off + 0, 3, 0, v_hi, false, false));
+                    hits.push((off, 3, 0, v_hi, false, false));
                     hits.push((off + 2, 3, 1, v_lo, false, false));
                 }
                 CompingStyle::BoomBapChops => {
-                    hits.push((off + 0, 7, 0, v_hi.saturating_add(6), bar_idx % 2 == 1, false));
+                    hits.push((off, 7, 0, v_hi.saturating_add(6), bar_idx % 2 == 1, false));
                 }
                 _ => {
                     if !skip_beat1 {
-                        hits.push((off + 0, 5, 0, v_hi, false, false));
+                        hits.push((off, 5, 0, v_hi, false, false));
                     } else {
                         hits.push((off + 1, 4, 0, v_lo, false, false));
                     }
@@ -1555,9 +1555,14 @@ pub fn generate_jam_chorus_for_standard(
     } else {
         base_natural_bpm
     };
-    let bpm = req.bpm_override.unwrap_or(natural_bpm).clamp(60.0, 260.0);
+    let bpm = req
+        .bpm_override
+        .filter(|v| v.is_finite())
+        .unwrap_or(natural_bpm)
+        .clamp(60.0, 260.0);
     let swing_ratio = req
         .swing_override
+        .filter(|v| v.is_finite())
         .map(|s| s.clamp(0.50, 0.72))
         .unwrap_or_else(|| req.comp_style.default_swing());
 
@@ -1568,9 +1573,13 @@ pub fn generate_jam_chorus_for_standard(
         ^ 0xD1B5_4A32_D192_ED03;
 
     // 1. Lead-sheet progression metadata (with authentic form section labels: A1 / A2 / B Bridge / A3 / C)
-    let mut progression_bars = Vec::new();
+    //    Precompute `primary_scales` ONCE per progression span so comping, locked-hands & cues avoid
+    //    redundant `map_chord_to_scales` allocations!
+    let mut primary_scales: Vec<SixthDimScale> = Vec::with_capacity(progression.len());
+    let mut progression_bars = Vec::with_capacity(progression.len());
     for ev in progression.events() {
         let sc = primary_scale(&ev.value);
+        primary_scales.push(sc);
         let b_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
         progression_bars.push(ProgressionBarInfo {
             bar_index: b_idx,
@@ -1586,7 +1595,7 @@ pub fn generate_jam_chorus_for_standard(
     let sampler_pads = build_crate_dig_pads(&progression, &progression_bars, total_beats, &mut rng);
 
     // 3. If `SoloMode::SamplerChop`, sequence those 8 lush pads into an infectious crate-digging flip!
-    if req.solo_mode == SoloMode::SamplerChop {
+    if req.solo_mode == SoloMode::SamplerChop && !sampler_pads.is_empty() {
         let patterns: [[u8; 8]; 5] = [
             [0, 0, 2, 1, 4, 4, 6, 5],
             [0, 1, 0, 3, 4, 5, 2, 7],
@@ -1605,7 +1614,7 @@ pub fn generate_jam_chorus_for_standard(
         for (step_idx, &pad_id) in pat.iter().enumerate() {
             let slot_start_beats = step_idx as f64 * pad_beats_q;
             let slot_start_rat = Rational::new((slot_start_beats * 4.0).round() as i64, 4).unwrap();
-            let pad = &sampler_pads[pad_id as usize];
+            let pad = &sampler_pads[(pad_id as usize) % sampler_pads.len()];
             // Subtle Dilla-style +2 semitone tape flip on the final turnaround chop half the time
             let tape_shift: i8 = if step_idx == 7 && (req.seed % 2 == 1) { 2 } else { 0 };
 
@@ -1684,8 +1693,16 @@ pub fn generate_jam_chorus_for_standard(
             chorus_arc_label: "MPC Crate-Dig Flip · 8-Pad Sequence".into(),
             extension_techniques: vec!["🎛️ 8-Pad 6th-Dim MPC Chop Flip".into()],
             seed: req.seed,
-            bpm: req.bpm_override.unwrap_or(bpm.clamp(84.0, 96.0)),
-            swing_ratio: req.swing_override.map(|s| s.clamp(0.50, 0.72)).unwrap_or(0.60),
+            bpm: req
+                .bpm_override
+                .filter(|v| v.is_finite())
+                .map(|v| v.clamp(60.0, 260.0))
+                .unwrap_or_else(|| bpm.clamp(84.0, 96.0)),
+            swing_ratio: req
+                .swing_override
+                .filter(|v| v.is_finite())
+                .map(|s| s.clamp(0.50, 0.72))
+                .unwrap_or(0.60),
             groove_name: "boombap".into(),
             total_beats: final_total_beats,
             total_bars: (final_total_beats / 4.0).ceil() as usize,
@@ -1733,7 +1750,7 @@ pub fn generate_jam_chorus_for_standard(
                 let mut cur_win: Option<(f64, f64, String)> = None;
                 for (mi, ev) in mel_tl.events().iter().enumerate() {
                     let p = transpose_pitch_clean(ev.value, req.transpose_semitones);
-                    let vel = if mi % 2 == 0 { 106 } else { 96 };
+                    let vel = if mi.is_multiple_of(2) { 106 } else { 96 };
                     let beat = ev.onset.to_f64();
                     let end_b = ev.end().to_f64();
                     let bar_i = (beat / 4.0).floor() as usize;
@@ -1755,7 +1772,7 @@ pub fn generate_jam_chorus_for_standard(
                         cur_win = Some((beat, end_b, p_role.clone()));
                     }
 
-                    if mi > 0 && ev.duration >= Rational::from_int(4) && mi % 3 == 0 {
+                    if mi > 0 && ev.duration >= Rational::from_int(4) && mi.is_multiple_of(3) {
                         all_notes.push(JamNote {
                             onset: ev.onset - Rational::new(1, 8).unwrap(),
                             duration: Rational::new(1, 8).unwrap(),
@@ -1815,13 +1832,14 @@ pub fn generate_jam_chorus_for_standard(
                     phrase_windows = solo.phrase_windows;
                     for n in solo.notes {
                         let beat = n.onset.to_f64();
-                        let chord_ev = progression
-                            .events()
-                            .iter()
-                            .find(|c| n.onset >= c.onset && n.onset < c.end())
-                            .or_else(|| progression.events().first())
-                            .unwrap();
-                        let sc = primary_scale(&chord_ev.value);
+                        let evs = progression.events();
+                        let sp_idx = evs
+                            .partition_point(|c| c.onset <= n.onset)
+                            .saturating_sub(1);
+                        let sc = primary_scales
+                            .get(sp_idx)
+                            .copied()
+                            .unwrap_or_else(|| primary_scale(&evs[0].value));
                         let ps = locked_hands_under_pitch(n.pitch, sc);
                         solo_notes_for_cues.push((
                             beat,
@@ -1847,12 +1865,12 @@ pub fn generate_jam_chorus_for_standard(
                     phrase_windows = solo
                         .phrase_windows
                         .into_iter()
-                        .filter(|w| (((w.start_beat / 4.0).floor() as usize) / 4) % 2 == 0)
+                        .filter(|w| (((w.start_beat / 4.0).floor() as usize) / 4).is_multiple_of(2))
                         .collect();
                     for n in solo.notes {
                         let beat = n.onset.to_f64();
                         let bar = (beat / 4.0).floor() as usize;
-                        if (bar / 4) % 2 == 0 {
+                        if (bar / 4).is_multiple_of(2) {
                             solo_notes_for_cues.push((
                                 beat,
                                 n.pitch,
@@ -1938,7 +1956,7 @@ pub fn generate_jam_chorus_for_standard(
         } else {
             None
         };
-        let sc = primary_scale(&ev.value);
+        let sc = primary_scales[s_idx];
         let bar_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
         let (smooth_step, next_midis, next_center) = choose_smooth_step(
             &ev.value,
@@ -1991,13 +2009,18 @@ pub fn generate_jam_chorus_for_standard(
             solo_throughline.push((ev.onset.to_f64(), pitch_from_midi_flat(60 + g_pc)));
         }
     }
-    let mut cues: Vec<JamCue> = Vec::new();
+    solo_notes_for_cues.sort_by(|a, b| a.0.total_cmp(&b.0));
+    counter_voice_events.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut solo_cursor = 0usize;
+    let mut counter_cursor = 0usize;
+
+    let mut cues: Vec<JamCue> = Vec::with_capacity(progression.len());
     let prog_events = progression.events();
     for (idx, ev) in prog_events.iter().enumerate() {
         let start_b = ev.onset.to_f64();
         let end_b = ev.end().to_f64();
         let bar_idx = (start_b / 4.0).floor() as usize;
-        let sc = primary_scale(&ev.value);
+        let sc = primary_scales[idx];
         let (lh, rh, comp_act) = &span_voicings[idx];
         // Live Forward-Motion Throughline preview: next 3 upcoming voice-led guide tones!
         let throughline_preview = (0..3)
@@ -2009,21 +2032,42 @@ pub fn generate_jam_chorus_for_standard(
             })
             .collect::<Vec<_>>()
             .join(" → ");
-        let bar_solos: Vec<&(f64, Pitch, String, String, String, String)> = solo_notes_for_cues
-            .iter()
-            .filter(|(t, _, _, _, _, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
-            .collect();
+        while solo_cursor < solo_notes_for_cues.len()
+            && solo_notes_for_cues[solo_cursor].0 < start_b - 0.01
+        {
+            solo_cursor += 1;
+        }
+        let mut solo_end = solo_cursor;
+        while solo_end < solo_notes_for_cues.len()
+            && solo_notes_for_cues[solo_end].0 < end_b - 0.01
+        {
+            solo_end += 1;
+        }
+        let bar_solos = &solo_notes_for_cues[solo_cursor..solo_end];
+        solo_cursor = solo_end;
         let solo_p: Vec<String> = bar_solos
             .iter()
+            .take(5)
             .map(|(_, p, _, _, _, _)| p.to_string())
-            .take(5)
             .collect();
-        let counter_p: Vec<String> = counter_voice_events
+
+        while counter_cursor < counter_voice_events.len()
+            && counter_voice_events[counter_cursor].0 < start_b - 0.01
+        {
+            counter_cursor += 1;
+        }
+        let mut counter_end = counter_cursor;
+        while counter_end < counter_voice_events.len()
+            && counter_voice_events[counter_end].0 < end_b - 0.01
+        {
+            counter_end += 1;
+        }
+        let counter_p: Vec<String> = counter_voice_events[counter_cursor..counter_end]
             .iter()
-            .filter(|(t, _)| *t >= start_b - 0.01 && *t < end_b - 0.01)
-            .map(|(_, p)| p.to_string())
             .take(5)
+            .map(|(_, p)| p.to_string())
             .collect();
+        counter_cursor = counter_end;
         let sec_lbl = sec_for(bar_idx, total_bars);
         let period_arc = bar_solos
             .first()
@@ -2067,7 +2111,7 @@ pub fn generate_jam_chorus_for_standard(
         } else {
             match req.solo_mode {
                 SoloMode::TradingFours => {
-                    if (bar_idx / 4) % 2 == 0 {
+                    if (bar_idx / 4).is_multiple_of(2) {
                         "Trading 4s · Soloist"
                     } else {
                         "Trading 4s · Rhythm Comp"

@@ -227,24 +227,23 @@ fn normalize_chord_token(raw: &str) -> String {
         (s.as_str(), None)
     };
 
-    let bytes = body_part.as_bytes();
-    if bytes.is_empty() {
+    let mut body_chars = body_part.chars();
+    let Some(first_ch) = body_chars.next() else {
         return s;
-    }
-    let first = (bytes[0] as char).to_ascii_uppercase();
-    let mut root_end = 1;
-    if bytes.len() > 1 {
-        let rest = &body_part[1..];
-        if rest.starts_with('#') || rest.starts_with('b') {
-            root_end = 2;
-        } else if rest.starts_with('♯') || rest.starts_with('♭') {
-            root_end = 1 + rest.chars().next().map(|c| c.len_utf8()).unwrap_or(0);
+    };
+    let first = first_ch.to_ascii_uppercase();
+    let first_len = first_ch.len_utf8();
+    let mut root_end = first_len;
+    if let Some(second_ch) = body_chars.next() {
+        if matches!(second_ch, '#' | 'b' | '♯' | '♭') {
+            root_end = first_len + second_ch.len_utf8();
         }
     }
-    let root_raw = &body_part[..root_end];
     let root = format!(
         "{first}{}",
-        root_raw[1..].replace('♯', "#").replace('♭', "b")
+        body_part[first_len..root_end]
+            .replace('♯', "#")
+            .replace('♭', "b")
     );
     let mut qual = body_part[root_end..]
         .replace('♯', "#")

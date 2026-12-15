@@ -175,8 +175,8 @@ pub fn dominant_eight_triads(dom7: &Chord) -> Vec<DiminishedTriad> {
     let p = parent.pcs();
 
     // 4 Major Triads: lower each parent note p[i] by 1 -> root = (p[i] + 11) % 12, triad = {root, root+4, root+7}
-    for i in 0..4 {
-        let root_pc = (p[i] + 11) % 12;
+    for &p_pc in &p {
+        let root_pc = (p_pc + 11) % 12;
         let pcs = [root_pc, (root_pc + 4) % 12, (root_pc + 7) % 12];
         let root_spc = SpelledPitchClass::from_chroma(root_pc, SpellingPreference::Neutral);
         let rel = (root_pc + 12 - r_pc) % 12;
@@ -196,8 +196,8 @@ pub fn dominant_eight_triads(dom7: &Chord) -> Vec<DiminishedTriad> {
     }
 
     // 4 Minor Triads: raise each parent note p[i] by 1 -> 5th = (p[i] + 1) % 12, root = (p[i] + 6) % 12, triad = {root, root+3, root+7}
-    for i in 0..4 {
-        let root_pc = (p[i] + 6) % 12;
+    for &p_pc in &p {
+        let root_pc = (p_pc + 6) % 12;
         let pcs = [root_pc, (root_pc + 3) % 12, (root_pc + 7) % 12];
         let root_spc = SpelledPitchClass::from_chroma(root_pc, SpellingPreference::Neutral);
         let rel = (root_pc + 12 - r_pc) % 12;

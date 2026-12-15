@@ -329,40 +329,36 @@ fn expand_nonterminal(
     }
 }
 
-fn chord_at_beat<'a>(progression: &'a Timeline<Chord>, beat: f64) -> &'a Chord {
+fn chord_at_beat(progression: &Timeline<Chord>, beat: f64) -> Option<&Chord> {
     let evs = progression.events();
+    if evs.is_empty() {
+        return None;
+    }
     let total = progression.total_duration().to_f64().max(1.0);
-    let wrapped = beat.rem_euclid(total);
-    for ev in evs {
-        if wrapped >= ev.onset.to_f64() - 1e-4 && wrapped < ev.end().to_f64() - 1e-4 {
-            return &ev.value;
+    let wrapped = if beat.is_finite() {
+        beat.rem_euclid(total)
+    } else {
+        0.0
+    };
+    let idx = evs.partition_point(|ev| ev.onset.to_f64() <= wrapped + 1e-4);
+    if idx > 0 {
+        let cand = &evs[idx - 1];
+        if wrapped < cand.end().to_f64() - 1e-4 {
+            return Some(&cand.value);
         }
     }
-    &evs[0].value
+    Some(&evs[0].value)
 }
 
 fn role_pitch_classes(chord: &Chord, role: AbstractRole) -> Vec<u8> {
     let root_pc = chord.root.chroma();
-    let chord_pcs = chord.pcset().to_vec();
-    let guides: Vec<u8> = chord.guide_tones().iter().map(|g| g.chroma()).collect();
-    let sd_pcs: Vec<u8> = map_chord_to_scales(chord)
-        .first()
-        .map(|m| {
-            let mut v = m.scale.tonic_chord().pcset().to_vec();
-            for p in m.scale.diminished_chord().pcset().to_vec() {
-                if !v.contains(&p) {
-                    v.push(p);
-                }
-            }
-            v
-        })
-        .unwrap_or_else(|| chord_pcs.clone());
-
     match role {
-        AbstractRole::ChordTone => chord_pcs,
+        AbstractRole::Rest => Vec::new(),
+        AbstractRole::ChordTone => chord.pcset().to_vec(),
         AbstractRole::GuideTone => {
+            let guides: Vec<u8> = chord.guide_tones().iter().map(|g| g.chroma()).collect();
             if guides.is_empty() {
-                chord_pcs
+                chord.pcset().to_vec()
             } else {
                 guides
             }
@@ -371,13 +367,25 @@ fn role_pitch_classes(chord: &Chord, role: AbstractRole) -> Vec<u8> {
             // 9th, 13th/6th, and passing Barry tensions
             vec![(root_pc + 2) % 12, (root_pc + 9) % 12, (root_pc + 5) % 12]
         }
-        AbstractRole::SixthDimScale => sd_pcs,
+        AbstractRole::SixthDimScale => map_chord_to_scales(chord)
+            .first()
+            .map(|m| {
+                let mut v = m.scale.tonic_chord().pcset().to_vec();
+                for p in m.scale.diminished_chord().pcset().to_vec() {
+                    if !v.contains(&p) {
+                        v.push(p);
+                    }
+                }
+                v
+            })
+            .unwrap_or_else(|| chord.pcset().to_vec()),
         AbstractRole::BarryHalfStep => {
             // Barry half-step bridges: #5/b6 (root+8) and major 7th (root+11)
             vec![(root_pc + 8) % 12, (root_pc + 11) % 12, (root_pc + 6) % 12]
         }
         AbstractRole::ChromaticApproach | AbstractRole::Enclosure => {
             // Half-step neighbors around guide tones
+            let guides: Vec<u8> = chord.guide_tones().iter().map(|g| g.chroma()).collect();
             let mut v = Vec::new();
             for g in &guides {
                 v.push((g + 1) % 12);
@@ -389,7 +397,6 @@ fn role_pitch_classes(chord: &Chord, role: AbstractRole) -> Vec<u8> {
             }
             v
         }
-        AbstractRole::Rest => Vec::new(),
     }
 }
 
@@ -430,7 +437,7 @@ fn choose_midi_for_token(
                 }
             }
             Slope::Down => {
-                if delta < 0 && delta >= -7 {
+                if (-7..0).contains(&delta) {
                     0.0
                 } else if delta == 0 {
                     6.0
@@ -516,20 +523,23 @@ pub fn generate_pcfg_solo(
         if tok.role != AbstractRole::Rest {
             let beat_f = cursor_e as f64 * 0.5;
             let next_beat_f = (cursor_e + dur_e) as f64 * 0.5;
-            let ch = chord_at_beat(progression, beat_f);
-            let next_ch = chord_at_beat(progression, next_beat_f);
-            cur_midi = choose_midi_for_token(cur_midi, ch, next_ch, tok);
-            let vel = if cursor_e % 2 == 1 { 104 } else { 94 };
-            notes.push(SoloistNote {
-                onset: Rational::new(cursor_e, 2).unwrap(),
-                duration: Rational::new(dur_e, 2).unwrap(),
-                pitch: midi_to_pitch_flat(cur_midi),
-                velocity: vel,
-                device: format!("PCFG:{}", grammar.name),
-                detail: format!("{:?} ({:?})", tok.role, tok.slope),
-                period_role: format!("Bar {}", (cursor_e / 8) + 1),
-                extension_tag: format!("🎲 {} Grammar", grammar.name),
-            });
+            if let (Some(ch), Some(next_ch)) = (
+                chord_at_beat(progression, beat_f),
+                chord_at_beat(progression, next_beat_f),
+            ) {
+                cur_midi = choose_midi_for_token(cur_midi, ch, next_ch, tok);
+                let vel = if cursor_e % 2 == 1 { 104 } else { 94 };
+                notes.push(SoloistNote {
+                    onset: Rational::new(cursor_e, 2).unwrap(),
+                    duration: Rational::new(dur_e, 2).unwrap(),
+                    pitch: midi_to_pitch_flat(cur_midi),
+                    velocity: vel,
+                    device: format!("PCFG:{}", grammar.name),
+                    detail: format!("{:?} ({:?})", tok.role, tok.slope),
+                    period_role: format!("Bar {}", (cursor_e / 8) + 1),
+                    extension_tag: format!("🎲 {} Grammar", grammar.name),
+                });
+            }
         }
         cursor_e += dur_e;
     }
@@ -845,7 +855,10 @@ pub fn learn_grammar_from_notes(
             if let Some((midi, raw_dur)) = slot_note[abs_slot] {
                 let dur = (raw_dur as usize).min(4 - local).max(1) as u8;
                 let beat_f = abs_slot as f64 * 0.5;
-                let ch = chord_at_beat(progression, beat_f);
+                let Some(ch) = chord_at_beat(progression, beat_f) else {
+                    local += dur as usize;
+                    continue;
+                };
                 let pc = midi % 12;
                 let guides: Vec<u8> = ch.guide_tones().iter().map(|g| g.chroma()).collect();
                 let chord_pcs = ch.pcset().to_vec();

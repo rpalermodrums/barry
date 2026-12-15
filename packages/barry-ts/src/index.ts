@@ -59,7 +59,7 @@ import init, {
   renderVoicingPcm,
   renderVoicingStyledPcm,
   renderWorkshopPhrasePcm,
-  rosettaCatalog,
+  rosettaBundle,
   setJamCustomChart,
   setJamFrontline,
   setJamSoloInstrument,
@@ -110,8 +110,12 @@ export function playStereoPcm(
   sampleRate = 44100,
   ctx?: AudioContext,
 ): Promise<void> {
-  const audioCtx = ctx ?? new AudioContext({ sampleRate });
   const frames = Math.floor(pcm.length / 2);
+  if (frames === 0) {
+    return Promise.resolve();
+  }
+  const ownedCtx = !ctx;
+  const audioCtx = ctx ?? new AudioContext({ sampleRate });
   const buffer = audioCtx.createBuffer(2, frames, sampleRate);
   const left = buffer.getChannelData(0);
   const right = buffer.getChannelData(1);
@@ -123,7 +127,12 @@ export function playStereoPcm(
   source.buffer = buffer;
   source.connect(audioCtx.destination);
   return new Promise((resolve) => {
-    source.onended = () => resolve();
+    source.onended = () => {
+      if (ownedCtx) {
+        audioCtx.close().catch(() => {});
+      }
+      resolve();
+    };
     source.start();
   });
 }
@@ -304,7 +313,7 @@ export {
   renderVoicingPcm,
   renderVoicingStyledPcm,
   renderWorkshopPhrasePcm,
-  rosettaCatalog,
+  rosettaBundle,
   setJamCustomChart,
   setJamFrontline,
   setJamSoloInstrument,

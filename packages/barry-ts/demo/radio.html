@@ -620,13 +620,16 @@
       <span class="status-pill" id="liveStatus"><span class="dot"></span>Ready · Press Play to Stream</span>
     </div>
     <nav class="nav-links">
-      <a class="nav-link active" href="./radio.html">📻 Endless Radio &amp; Sampler</a>
-      <a class="nav-link" href="./practice.html">🎹 Trade 4s Practice</a>
+      <a class="nav-link active" href="./radio.html">📻 Radio</a>
+      <a class="nav-link" href="./practice.html">🎹 Practice</a>
       <a class="nav-link" href="./dual-lens.html">⚖️ Dual Lens</a>
-      <a class="nav-link" href="./rosetta.html">🌌 Theory of Theories</a>
-      <a class="nav-link" href="./story.html">✨ Guided Listening Tour</a>
-      <a class="nav-link" href="./index.html">Pro Studio (barry)</a>
-      <a class="nav-link" href="../../../amadeus/packages/amadeus-ts/demo/">Core Theory (amadeus)</a>
+      <a class="nav-link" href="./rosetta.html">🌌 Rosetta</a>
+      <a class="nav-link" href="./story.html">✨ Guided Tour</a>
+      <a class="nav-link" href="./index.html">🎛️ Pro Studio</a>
+      <a class="nav-link" href="./vision.html">🔭 Vision</a>
+      <a class="nav-link" href="./questions.html">🧭 ADRs</a>
+      <a class="nav-link" href="../../../../amadeus/packages/amadeus-ts/demo/lab.html">🔬 amadeus Lab</a>
+      <a class="nav-link" href="../../../../amadeus/packages/amadeus-ts/demo/index.html">Core Theory (amadeus)</a>
     </nav>
   </header>
 
@@ -1668,6 +1671,12 @@
 
     // Background ES-Module Web Worker for 100% zero-jank off-main-thread WASM audio rendering!
     const jamWorker = new Worker("./jam-worker.js", { type: "module" });
+    window.addEventListener("pagehide", () => {
+      jamWorker.terminate();
+      if (audioCtx && audioCtx.state !== "closed") {
+        audioCtx.close().catch(() => {});
+      }
+    });
     let workerReqId = 0;
     const workerPending = new Map();
     jamWorker.onmessage = (ev) => {

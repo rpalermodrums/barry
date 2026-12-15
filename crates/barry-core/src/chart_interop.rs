@@ -689,16 +689,31 @@ fn tokenize_sexpr(input: &str) -> Vec<String> {
 }
 
 fn parse_sexprs(tokens: &[String]) -> Vec<SExpr> {
-    fn parse_one(tokens: &[String], pos: &mut usize) -> Option<SExpr> {
+    const MAX_SEXPR_DEPTH: usize = 128;
+
+    fn parse_one(tokens: &[String], pos: &mut usize, depth: usize) -> Option<SExpr> {
         if *pos >= tokens.len() {
             return None;
         }
         let tok = &tokens[*pos];
         if tok == "(" {
             *pos += 1;
+            if depth >= MAX_SEXPR_DEPTH {
+                // Skip past the over-nested sub-expression safely without blowing the stack
+                let mut nest = 1usize;
+                while *pos < tokens.len() && nest > 0 {
+                    if tokens[*pos] == "(" {
+                        nest += 1;
+                    } else if tokens[*pos] == ")" {
+                        nest -= 1;
+                    }
+                    *pos += 1;
+                }
+                return None;
+            }
             let mut items = Vec::new();
             while *pos < tokens.len() && tokens[*pos] != ")" {
-                if let Some(item) = parse_one(tokens, pos) {
+                if let Some(item) = parse_one(tokens, pos, depth + 1) {
                     items.push(item);
                 }
             }
@@ -717,7 +732,7 @@ fn parse_sexprs(tokens: &[String]) -> Vec<SExpr> {
     let mut out = Vec::new();
     let mut pos = 0usize;
     while pos < tokens.len() {
-        if let Some(e) = parse_one(tokens, &mut pos) {
+        if let Some(e) = parse_one(tokens, &mut pos, 0) {
             out.push(e);
         }
     }
@@ -760,7 +775,9 @@ fn normalize_ls_chord(tok: &str) -> Option<String> {
         .replace("M7", "maj7")
         .replace("M9", "maj9")
         .replace("o7", "dim7")
-        .replace("m7b5", "m7b5")
+        .replace("ø7", "m7b5")
+        .replace("-7b5", "m7b5")
+        .replace("h7", "m7b5")
         .replace("7b9#5", "7alt")
         .replace("7#9#5", "7alt")
         .replace("7b9b5", "7alt")
@@ -773,7 +790,7 @@ fn normalize_ls_chord(tok: &str) -> Option<String> {
 /// Parse an Impro-Visor melody note token (e.g. `c+4`, `bb8`, `f#2.`, `r4`) into `(Option<Pitch>, Rational)`.
 fn parse_ls_melody_token(tok: &str) -> Option<(Option<Pitch>, Rational)> {
     let s = tok.trim();
-    if s.is_empty() {
+    if s.is_empty() || !s.is_ascii() {
         return None;
     }
     let bytes = s.as_bytes();
@@ -799,11 +816,11 @@ fn parse_ls_melody_token(tok: &str) -> Option<(Option<Pitch>, Rational)> {
     while idx < bytes.len() {
         match bytes[idx] {
             b'+' => {
-                octave += 1;
+                octave = octave.saturating_add(1).min(9);
                 idx += 1;
             }
             b'-' => {
-                octave -= 1;
+                octave = octave.saturating_sub(1).max(0);
                 idx += 1;
             }
             _ => break,

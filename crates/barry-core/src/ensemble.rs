@@ -109,16 +109,49 @@ fn midi_to_pitch(m: i32) -> Pitch {
         .unwrap_or_else(|_| "C4".parse().unwrap())
 }
 
-fn chord_at_beat(progression: &Timeline<Chord>, beat: f64) -> &Chord {
-    let spans = progression.events();
-    let total = progression.total_duration().to_f64().max(1.0);
-    let wrapped = beat.rem_euclid(total);
-    for ev in spans {
-        if wrapped >= ev.onset.to_f64() - 1e-4 && wrapped < ev.end().to_f64() - 1e-4 {
-            return &ev.value;
-        }
+struct EnsembleSpan<'a> {
+    onset: f64,
+    end: f64,
+    chord: &'a Chord,
+    scale: SixthDimScale,
+}
+
+struct EnsembleProgCache<'a> {
+    total_beats: f64,
+    spans: Vec<EnsembleSpan<'a>>,
+}
+
+impl<'a> EnsembleProgCache<'a> {
+    fn new(progression: &'a Timeline<Chord>) -> Self {
+        let total_beats = progression.total_duration().to_f64().max(1.0);
+        let spans = progression
+            .events()
+            .iter()
+            .map(|ev| EnsembleSpan {
+                onset: ev.onset.to_f64(),
+                end: ev.end().to_f64(),
+                chord: &ev.value,
+                scale: primary_barry_scale(&ev.value),
+            })
+            .collect();
+        Self { total_beats, spans }
     }
-    &spans[0].value
+
+    fn at_beat(&self, beat: f64) -> Option<&EnsembleSpan<'a>> {
+        if self.spans.is_empty() {
+            return None;
+        }
+        let wrapped = if beat.is_finite() {
+            beat.rem_euclid(self.total_beats)
+        } else {
+            0.0
+        };
+        let idx = self.spans.partition_point(|s| s.onset <= wrapped + 1e-4);
+        if idx > 0 && wrapped < self.spans[idx - 1].end - 1e-4 {
+            return Some(&self.spans[idx - 1]);
+        }
+        Some(&self.spans[0])
+    }
 }
 
 fn primary_barry_scale(chord: &Chord) -> SixthDimScale {
@@ -133,14 +166,26 @@ fn primary_barry_scale(chord: &Chord) -> SixthDimScale {
 /// - Lead on Tonic 6th tone -> `count` (`1` or `2`) clean Tonic-6th harmony pitches below (`>= 3` st apart).
 /// - Lead on Diminished 7th tone -> `count` clean Diminished-7th harmony pitches below (`>= 3` st apart).
 /// - Lead on chromatic/outside passing tone -> clean parallel jazz intervals (`-3/-4`, `-7/-9`) below.
+///
 /// Guarantees ZERO harsh minor-2nd (`1` st) or major-2nd (`2` st) horn rubs!
 pub fn harmonize_barry_horn_below(lead: Pitch, chord: &Chord, count: usize) -> Vec<Pitch> {
     if count == 0 {
         return Vec::new();
     }
+    harmonize_barry_horn_with_scale(lead, chord, primary_barry_scale(chord), count)
+}
+
+fn harmonize_barry_horn_with_scale(
+    lead: Pitch,
+    chord: &Chord,
+    scale: SixthDimScale,
+    count: usize,
+) -> Vec<Pitch> {
+    if count == 0 {
+        return Vec::new();
+    }
     let lead_m = pitch_midi(lead);
     let lead_pc = lead_m.rem_euclid(12) as u8;
-    let scale = primary_barry_scale(chord);
     let tonic_pcs = scale.tonic_chord().pcset();
     let dim_pcs = scale.diminished_chord().pcset();
 
@@ -214,10 +259,13 @@ pub fn harmonize_barry_horn_below(lead: Pitch, chord: &Chord, count: usize) -> V
 /// octave double of Lead!) and all 5 simultaneous voices (`[lead, alto2, tenor1, tenor2, bari]`)
 /// stay strictly `>= 3` semitones apart (zero `< 3` st rubs, using Drop-2 open spread when needed).
 pub fn harmonize_five_horn_supersax(lead: Pitch, chord: &Chord) -> Vec<Pitch> {
+    harmonize_five_horn_with_scale(lead, primary_barry_scale(chord))
+}
+
+fn harmonize_five_horn_with_scale(lead: Pitch, scale: SixthDimScale) -> Vec<Pitch> {
     let lead_m = pitch_midi(lead);
     let bari_m = (lead_m - 12).max(40);
     let lead_pc = lead_m.rem_euclid(12) as u8;
-    let scale = primary_barry_scale(chord);
     let tonic_pcs = scale.tonic_chord().pcset();
     let dim_pcs = scale.diminished_chord().pcset();
 
@@ -345,10 +393,10 @@ fn nearest_scale_step(chord: &Chord, target_midi: i32, lo: i32, hi: i32) -> i32 
 fn build_counterpoint_voice(
     lead_notes: &[JamNote],
     phrase_windows: &[PhraseWindow],
-    progression: &Timeline<Chord>,
+    cache: &EnsembleProgCache<'_>,
 ) -> Vec<JamNote> {
     let mut out = Vec::new();
-    let total_beats = progression.total_duration().to_f64();
+    let total_beats = cache.total_beats;
     let mut cur_m = 62_i32; // Warm D4 alto/tenor center
 
     // 1. Soft contrary-motion guide-tone counterlines tucked under longer Voice 1 phrases!
@@ -379,8 +427,10 @@ fn build_counterpoint_voice(
             continue;
         }
         let max_hi = (v1_min - 3).clamp(57, 68);
-        let ch1 = chord_at_beat(progression, c1_beat);
-        let m1 = nearest_guide_below(ch1, cur_m, max_hi, 54);
+        let Some(sp1) = cache.at_beat(c1_beat) else {
+            continue;
+        };
+        let m1 = nearest_guide_below(sp1.chord, cur_m, max_hi, 54);
         let dur1_b = ((w.end_beat - c1_beat) * 0.5).clamp(1.0, 2.5);
         let dur1_q4 = (dur1_b * 4.0).round() as i64;
         out.push(JamNote {
@@ -395,20 +445,21 @@ fn build_counterpoint_voice(
         // Second contrary-motion guide-tone glide inside the same phrase!
         let c2_beat = c1_beat + dur1_q4 as f64 * 0.25;
         if c2_beat + 1.0 <= w.end_beat && c2_beat + 1.0 < total_beats {
-            let ch2 = chord_at_beat(progression, c2_beat);
-            // Move OPPOSITE to Voice 1's contour (`-v1_dir * 3` semitones)!
-            let desired = (m1 - v1_dir * 3).clamp(54, max_hi);
-            let m2 = nearest_guide_below(ch2, desired, max_hi, 54);
-            let dur2_b = (w.end_beat - c2_beat).clamp(1.0, 2.0);
-            let dur2_q4 = (dur2_b * 4.0).round() as i64;
-            out.push(JamNote {
-                onset: Rational::new((c2_beat * 2.0).round() as i64, 2).unwrap(),
-                duration: Rational::new(dur2_q4, 4).unwrap(),
-                pitch: midi_to_pitch(m2),
-                velocity: 64,
-                voice_index: 6,
-            });
-            cur_m = m2;
+            if let Some(sp2) = cache.at_beat(c2_beat) {
+                // Move OPPOSITE to Voice 1's contour (`-v1_dir * 3` semitones)!
+                let desired = (m1 - v1_dir * 3).clamp(54, max_hi);
+                let m2 = nearest_guide_below(sp2.chord, desired, max_hi, 54);
+                let dur2_b = (w.end_beat - c2_beat).clamp(1.0, 2.0);
+                let dur2_q4 = (dur2_b * 4.0).round() as i64;
+                out.push(JamNote {
+                    onset: Rational::new((c2_beat * 2.0).round() as i64, 2).unwrap(),
+                    duration: Rational::new(dur2_q4, 4).unwrap(),
+                    pitch: midi_to_pitch(m2),
+                    velocity: 64,
+                    voice_index: 6,
+                });
+                cur_m = m2;
+            }
         }
     }
 
@@ -456,8 +507,10 @@ fn build_counterpoint_voice(
             &[1, 1, 2]
         };
 
-        let start_ch = chord_at_beat(progression, pos_q8 as f64 * 0.5);
-        let mut ans_m = nearest_guide_below(start_ch, cur_m.clamp(58, 70), 72, 56);
+        let Some(start_sp) = cache.at_beat(pos_q8 as f64 * 0.5) else {
+            continue;
+        };
+        let mut ans_m = nearest_guide_below(start_sp.chord, cur_m.clamp(58, 70), 72, 56);
 
         for (step_i, &d8) in durs_q8.iter().enumerate() {
             if pos_q8 >= ans_cap_q8 {
@@ -465,7 +518,10 @@ fn build_counterpoint_voice(
             }
             let use_d8 = d8.min(ans_cap_q8 - pos_q8).max(1);
             let b = pos_q8 as f64 * 0.5;
-            let ch = chord_at_beat(progression, b);
+            let Some(sp) = cache.at_beat(b) else {
+                break;
+            };
+            let ch = sp.chord;
             let is_last = step_i + 1 == durs_q8.len() || pos_q8 + use_d8 >= ans_cap_q8;
             if step_i > 0 {
                 if is_last {
@@ -525,6 +581,7 @@ pub fn apply_frontline_arrangement(
     chorus_index: u32,
     seed: u64,
 ) -> FrontlineArrangement {
+    let cache = EnsembleProgCache::new(progression);
     match mode {
         FrontlineMode::SingleSoloist => FrontlineArrangement {
             notes: lead_notes,
@@ -532,7 +589,7 @@ pub fn apply_frontline_arrangement(
             ensemble_tag: "🎷 Single Frontline".into(),
         },
         FrontlineMode::CounterpointDuet => {
-            let counter = build_counterpoint_voice(&lead_notes, phrase_windows, progression);
+            let counter = build_counterpoint_voice(&lead_notes, phrase_windows, &cache);
             let counter_events: Vec<(f64, Pitch)> = counter
                 .iter()
                 .map(|n| (n.onset.to_f64(), n.pitch))
@@ -550,17 +607,19 @@ pub fn apply_frontline_arrangement(
             let mut combined = Vec::with_capacity(lead_notes.len() * 2);
             let mut counter_events = Vec::with_capacity(lead_notes.len());
             for n in lead_notes {
-                let ch = chord_at_beat(progression, n.onset.to_f64());
-                let harm = harmonize_barry_horn_below(n.pitch, ch, 1);
-                if let Some(&h1) = harm.first() {
-                    counter_events.push((n.onset.to_f64(), h1));
-                    combined.push(JamNote {
-                        onset: n.onset,
-                        duration: n.duration,
-                        pitch: h1,
-                        velocity: n.velocity.saturating_sub(8).max(56),
-                        voice_index: 6,
-                    });
+                let onset_f = n.onset.to_f64();
+                if let Some(sp) = cache.at_beat(onset_f) {
+                    let harm = harmonize_barry_horn_with_scale(n.pitch, sp.chord, sp.scale, 1);
+                    if let Some(&h1) = harm.first() {
+                        counter_events.push((onset_f, h1));
+                        combined.push(JamNote {
+                            onset: n.onset,
+                            duration: n.duration,
+                            pitch: h1,
+                            velocity: n.velocity.saturating_sub(8).max(56),
+                            voice_index: 6,
+                        });
+                    }
                 }
                 combined.push(n);
             }
@@ -575,17 +634,19 @@ pub fn apply_frontline_arrangement(
             let mut combined = Vec::with_capacity(lead_notes.len() * 3);
             let mut counter_events = Vec::with_capacity(lead_notes.len() * 2);
             for n in lead_notes {
-                let ch = chord_at_beat(progression, n.onset.to_f64());
-                let harm = harmonize_barry_horn_below(n.pitch, ch, 2);
-                for (hi, &hp) in harm.iter().enumerate() {
-                    counter_events.push((n.onset.to_f64(), hp));
-                    combined.push(JamNote {
-                        onset: n.onset,
-                        duration: n.duration,
-                        pitch: hp,
-                        velocity: n.velocity.saturating_sub(if hi == 0 { 8 } else { 11 }).max(54),
-                        voice_index: 6 + hi,
-                    });
+                let onset_f = n.onset.to_f64();
+                if let Some(sp) = cache.at_beat(onset_f) {
+                    let harm = harmonize_barry_horn_with_scale(n.pitch, sp.chord, sp.scale, 2);
+                    for (hi, &hp) in harm.iter().enumerate() {
+                        counter_events.push((onset_f, hp));
+                        combined.push(JamNote {
+                            onset: n.onset,
+                            duration: n.duration,
+                            pitch: hp,
+                            velocity: n.velocity.saturating_sub(if hi == 0 { 8 } else { 11 }).max(54),
+                            voice_index: 6 + hi,
+                        });
+                    }
                 }
                 combined.push(n);
             }
@@ -600,24 +661,26 @@ pub fn apply_frontline_arrangement(
             let mut combined = Vec::with_capacity(lead_notes.len() * 5);
             let mut counter_events = Vec::with_capacity(lead_notes.len() * 4);
             for n in lead_notes {
-                let ch = chord_at_beat(progression, n.onset.to_f64());
-                let harm = harmonize_five_horn_supersax(n.pitch, ch);
-                // harm = [alto2 (v6), tenor1 (v7), tenor2 (v8), baritone_double_lead (v9)]
-                for (hi, &hp) in harm.iter().enumerate() {
-                    counter_events.push((n.onset.to_f64(), hp));
-                    let vel_drop = match hi {
-                        0 => 8,
-                        1 => 11,
-                        2 => 13,
-                        _ => 6, // Baritone doubling Lead sits warmly anchored on bottom!
-                    };
-                    combined.push(JamNote {
-                        onset: n.onset,
-                        duration: n.duration,
-                        pitch: hp,
-                        velocity: n.velocity.saturating_sub(vel_drop).max(54),
-                        voice_index: 6 + hi,
-                    });
+                let onset_f = n.onset.to_f64();
+                if let Some(sp) = cache.at_beat(onset_f) {
+                    let harm = harmonize_five_horn_with_scale(n.pitch, sp.scale);
+                    // harm = [alto2 (v6), tenor1 (v7), tenor2 (v8), baritone_double_lead (v9)]
+                    for (hi, &hp) in harm.iter().enumerate() {
+                        counter_events.push((onset_f, hp));
+                        let vel_drop = match hi {
+                            0 => 8,
+                            1 => 11,
+                            2 => 13,
+                            _ => 6, // Baritone doubling Lead sits warmly anchored on bottom!
+                        };
+                        combined.push(JamNote {
+                            onset: n.onset,
+                            duration: n.duration,
+                            pitch: hp,
+                            velocity: n.velocity.saturating_sub(vel_drop).max(54),
+                            voice_index: 6 + hi,
+                        });
+                    }
                 }
                 combined.push(n);
             }
@@ -653,19 +716,22 @@ pub fn apply_frontline_arrangement(
                 let b = n.onset.to_f64();
                 let bar = (b / 4.0).floor() as usize;
                 if bar >= final_tag_bar {
-                    let ch = chord_at_beat(progression, b);
-                    if let Some(&h1) = harmonize_barry_horn_below(n.pitch, ch, 1).first() {
-                        counter_events.push((b, h1));
-                        combined.push(JamNote {
-                            onset: n.onset,
-                            duration: n.duration,
-                            pitch: h1,
-                            velocity: n.velocity.saturating_sub(7).max(58),
-                            voice_index: 6,
-                        });
+                    if let Some(sp) = cache.at_beat(b) {
+                        if let Some(&h1) =
+                            harmonize_barry_horn_with_scale(n.pitch, sp.chord, sp.scale, 1).first()
+                        {
+                            counter_events.push((b, h1));
+                            combined.push(JamNote {
+                                onset: n.onset,
+                                duration: n.duration,
+                                pitch: h1,
+                                velocity: n.velocity.saturating_sub(7).max(58),
+                                voice_index: 6,
+                            });
+                        }
                     }
                     combined.push(n);
-                } else if (bar / 4) % 2 == 0 {
+                } else if (bar / 4).is_multiple_of(2) {
                     combined.push(n);
                 }
             }

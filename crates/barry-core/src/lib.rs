@@ -1,15 +1,16 @@
 //! `barry-core` — Pure-Rust Barry Harris harmonic and melodic superset built atop `amadeus-core`.
 //!
-//! Covers both pillars in tandem, plus the v0.3 "Theory of Theories & Monk Edition":
+//! Covers both harmonic and melodic pillars in tandem across 25 public modules:
 //! - Harmonic: Chromatic Genesis, 3 Diminished Parents, 16-vertex Q4 Hypercube,
 //!   Full Bipolar `{-1, 0, +1}^4` Lattice, Monk Retained-Borrow Universal Voicing X-Ray,
 //!   Four Brothers, 4 Scales of Chords, 4 Minors & 8 Upper-Structure Triads of a Dominant,
 //!   Cross-Parent Modulation Graph (`D0 <-> D1 <-> D2`), 1/2/3-Note Borrowing,
-//!   Static-Melody Inner Movement, Contrary Motion, Guitar Drop-2/Drop-3 Cycles, & Viterbi DP Harmonizer.
-//! - Solo Piano & Melodic: Two-Hand Solo Piano Arranger (`CleanBarry` / `MonkBite` / `LockedHands`),
-//!   Verified Rhythmic Parity Half-Step Engine, Chromatic Scale Rules, Full `5-4-3-2` Phrases,
-//!   Octave-Drop Pivots, Parent Diminished Arpeggios, Chords-Up/Scale-Down,
-//!   Barline Guide-Tone Enclosures, Locked-Hands Line Harmonizer, & 3-Part Jazz Trio.
+//!   Jazz Voicing Dictionary (Shell / Drop-2 / Drop-3 / Rootless A&B / Quartal / Bud Powell),
+//!   Static-Melody Inner Movement, Strudel/Alda Movement Mini-DSL, & Viterbi DP Harmonizer.
+//! - Ensemble, Improvisation & Interop: Endless Jazz Radio (`jam`), 6-candidate `TasteCritic`,
+//!   5-Horn Supersax Block Soli, Weimar Jazzomat MLU Fingerprinting, Impro-Visor PCFG Grammars
+//!   & 12-Cell Vault, Reactive Trading-4s Practice Partner, Dual-Lens `amadeus` vs `barry` Audit,
+//!   and bidirectional `irealb://` & Impro-Visor `.ls` chart interop.
 
 #![forbid(unsafe_code)]
 

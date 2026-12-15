@@ -140,12 +140,16 @@
       <span class="pill mint" id="workletPill">AudioWorklet Rhodes Ready</span>
     </div>
     <nav>
-      <a href="./radio.html">📻 Endless Radio</a>
-      <a href="./practice.html" class="active">🎹 Trade 4s Practice</a>
+      <a href="./radio.html">📻 Radio</a>
+      <a href="./practice.html" class="active">🎹 Practice</a>
       <a href="./dual-lens.html">⚖️ Dual Lens</a>
-      <a href="./rosetta.html">🌌 Theory of Theories</a>
+      <a href="./rosetta.html">🌌 Rosetta</a>
       <a href="./story.html">✨ Guided Tour</a>
       <a href="./index.html">🎛️ Pro Studio</a>
+      <a href="./vision.html">🔭 Vision</a>
+      <a href="./questions.html">🧭 ADRs</a>
+      <a href="../../../../amadeus/packages/amadeus-ts/demo/lab.html">🔬 amadeus Lab</a>
+      <a href="../../../../amadeus/packages/amadeus-ts/demo/index.html">Core Theory (amadeus)</a>
     </nav>
   </header>
 
@@ -504,6 +508,12 @@
     // Live Recording & Trading-4s Engine
     // -------------------------------------------------------------------------
     const jamWorker = new Worker("./jam-worker.js", { type: "module" });
+    window.addEventListener("pagehide", () => {
+      jamWorker.terminate();
+      if (audioCtx && audioCtx.state !== "closed") {
+        audioCtx.close().catch(() => {});
+      }
+    });
     let wId = 0;
     const wPending = new Map();
     jamWorker.onmessage = (ev) => {

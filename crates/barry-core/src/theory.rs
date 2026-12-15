@@ -627,7 +627,15 @@ pub struct MonkVoicingStudy {
 /// Return 10 canonical Thelonious Monk solo piano voicings, each accompanied by its live
 /// Barry Harris "Theory of Theories" mathematical proof and Clean-Barry A/B counterpart!
 pub fn monk_voicing_corpus() -> Vec<MonkVoicingStudy> {
-    let raw: [(&str, &str, &str, &str, &[&str], &str); 10] = [
+    type MonkCorpusRow = (
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static [&'static str],
+        &'static str,
+    );
+    let raw: [MonkCorpusRow; 10] = [
         (
             "round-midnight-open10",
             "Opening Ebm(maj7) Open-10th + M7 Halo",

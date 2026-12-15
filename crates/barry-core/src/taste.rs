@@ -298,9 +298,9 @@ pub fn section_pacing_for(
         (TasteProfile::Minimalist, 1) => SectionPacing {
             reg_hi_delta: -2,
             vel_delta: -3,
-            leave_mid_space: blueprint_variant % 2 == 0,
+            leave_mid_space: blueprint_variant.is_multiple_of(2),
             extra_breath_8: 3,
-            primary_transform: if blueprint_variant % 2 == 0 {
+            primary_transform: if blueprint_variant.is_multiple_of(2) {
                 MotifTransform::HarmonicRecontext
             } else {
                 MotifTransform::Sequence(2)
@@ -325,7 +325,7 @@ pub fn section_pacing_for(
         (TasteProfile::Architect, 0) => SectionPacing {
             reg_hi_delta: -3,
             vel_delta: -5,
-            leave_mid_space: blueprint_variant % 3 == 0,
+            leave_mid_space: blueprint_variant.is_multiple_of(3),
             extra_breath_8: 2,
             primary_transform: MotifTransform::Statement,
         },
@@ -352,7 +352,7 @@ pub fn section_pacing_for(
             vel_delta: -2,
             leave_mid_space: blueprint_variant % 2 == 1,
             extra_breath_8: 2,
-            primary_transform: if blueprint_variant % 2 == 0 {
+            primary_transform: if blueprint_variant.is_multiple_of(2) {
                 MotifTransform::Invert
             } else {
                 MotifTransform::Displace(2)
@@ -393,7 +393,7 @@ pub fn section_pacing_for(
         (TasteProfile::Storyteller, 0) => SectionPacing {
             reg_hi_delta: -4,
             vel_delta: -6,
-            leave_mid_space: blueprint_variant % 2 == 0, // Half the blueprints open with extra Rollins space!
+            leave_mid_space: blueprint_variant.is_multiple_of(2), // Half the blueprints open with extra Rollins space!
             extra_breath_8: 2,
             primary_transform: MotifTransform::Statement,
         },
@@ -420,7 +420,7 @@ pub fn section_pacing_for(
             vel_delta: -4,
             leave_mid_space: blueprint_variant % 3 == 2,
             extra_breath_8: 2,
-            primary_transform: if blueprint_variant % 2 == 0 {
+            primary_transform: if blueprint_variant.is_multiple_of(2) {
                 MotifTransform::HarmonicRecontext
             } else {
                 MotifTransform::AugmentTail
@@ -471,21 +471,38 @@ fn is_dom_q(q: ChordQuality) -> bool {
     )
 }
 
-fn chord_at_b(progression: &Timeline<Chord>, beat: f64) -> &Chord {
-    let spans = progression.events();
-    let total = progression.total_duration().to_f64().max(1.0);
-    let wrapped = beat.rem_euclid(total);
-    for ev in spans {
-        if wrapped >= ev.onset.to_f64() - 1e-4 && wrapped < ev.end().to_f64() - 1e-4 {
-            return &ev.value;
-        }
-    }
-    &spans[0].value
+fn build_chord_masks(progression: &Timeline<Chord>) -> Vec<(f64, f64, u16)> {
+    progression
+        .events()
+        .iter()
+        .map(|ev| {
+            let mut mask: u16 = 0;
+            for pc in ev.value.pcset().to_vec() {
+                mask |= 1u16 << pc;
+            }
+            if !is_dom_q(ev.value.quality) {
+                mask |= 1u16 << ((ev.value.root.chroma() + 9) % 12);
+            }
+            (ev.onset.to_f64(), ev.end().to_f64(), mask)
+        })
+        .collect()
 }
 
-fn is_chord_or_sixth(chord: &Chord, pc: u8) -> bool {
-    let sixth = (chord.root.chroma() + 9) % 12;
-    chord.pcset().contains(pc) || (!is_dom_q(chord.quality) && pc == sixth)
+#[inline]
+fn mask_at_beat(spans: &[(f64, f64, u16)], total: f64, beat: f64) -> u16 {
+    if spans.is_empty() {
+        return 0x0FFF;
+    }
+    let wrapped = if beat.is_finite() {
+        beat.rem_euclid(total)
+    } else {
+        0.0
+    };
+    let idx = spans.partition_point(|&(s, _, _)| s <= wrapped + 1e-4);
+    if idx > 0 && wrapped < spans[idx - 1].1 - 1e-4 {
+        return spans[idx - 1].2;
+    }
+    spans[0].2
 }
 
 /// Evaluate a generated solo using the 6-pillar `TasteCritic` (Space, Golden-Ratio Climax,
@@ -704,16 +721,18 @@ pub fn critique_solo_taste(
         .clamp(0.0, 100.0);
 
     // 6. TENSION-RELEASE ECONOMY: Every non-chord / outside note should resolve within 1–2 notes!
+    let chord_masks = build_chord_masks(progression);
+    let prog_total = progression.total_duration().to_f64().max(1.0);
     let mut tension_total = 0usize;
     let mut tension_resolved = 0usize;
     for i in 0..notes.len() {
-        let ch = chord_at_b(progression, notes[i].onset.to_f64());
-        if !is_chord_or_sixth(ch, notes[i].pitch.chroma()) {
+        let m = mask_at_beat(&chord_masks, prog_total, midis[i].0);
+        if ((m >> notes[i].pitch.chroma()) & 1) == 0 {
             tension_total += 1;
             let resolved = (1..=2).any(|off| {
                 if let Some(nxt) = notes.get(i + off) {
-                    let nch = chord_at_b(progression, nxt.onset.to_f64());
-                    is_chord_or_sixth(nch, nxt.pitch.chroma())
+                    let nm = mask_at_beat(&chord_masks, prog_total, midis[i + off].0);
+                    ((nm >> nxt.pitch.chroma()) & 1) != 0
                 } else {
                     false
                 }

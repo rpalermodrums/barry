@@ -259,7 +259,10 @@ pub fn harmonize_melody(
             .ok_or_else(|| BarryError::HarmonizationFailed("empty chord progression".into()))?;
 
         let mappings = map_chord_to_scales(active_chord);
-        let primary_scale = mappings[0].scale;
+        let primary_scale = mappings
+            .first()
+            .map(|m| m.scale)
+            .unwrap_or_else(|| SixthDimScale::major6(active_chord.root));
         let mut cands = Vec::new();
 
         // Search primary and secondary Barry scales for exact melody-on-top voicings

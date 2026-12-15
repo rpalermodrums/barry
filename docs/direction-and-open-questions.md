@@ -3,7 +3,7 @@
 > **Status: ✓ 14 / 14 DECISIONS LOCKED** — All strategic forks below have been decided and codified as **ADR-001 through ADR-014** in [`docs/decisions.md`](./decisions.md).  
 > **Interactive Decision Workbench:** Open [`packages/barry-ts/demo/questions.html`](../packages/barry-ts/demo/questions.html) to review the 14 locked selections (pre-selected with **Q1 = Option C**, **Q2–Q14 = Option A**), revise any choice in the future, and click **"Copy Decision Summary (Markdown)"**.
 
-Every Clear Win with high consensus and low risk has already been shipped (`39` passing tests in `amadeus`, `29` passing tests in `barry`, `0` warnings). The **14 Strategic Questions** below — now all **DECIDED** — govern Horizon 1–3 execution across both repositories.
+Every Clear Win, Wave 1–2 ADR milestone, and Hardening Pass upgrade has been implemented (**102 Rust tests** across `amadeus` `64` + `barry` `38`, `-D warnings` clippy & rustdoc clean). The **14 Strategic Questions** below — now all **DECIDED** — govern Horizon 2–3 execution across both repositories. See [`docs/architecture.md`](./architecture.md) and [`docs/future-vision.md`](./future-vision.md) for the live system architecture and forward roadmap.
 
 ---
 

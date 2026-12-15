@@ -85,7 +85,13 @@ class RhodesWorkletProcessor extends AudioWorkletProcessor {
         if (typeof ex.set_patch === "function") {
           ex.set_patch(this.patchId >>> 0);
         }
+        if (typeof ex.set_sustain === "function") {
+          ex.set_sustain(this.sustain ? 1 : 0);
+        }
         this.wasm = ex;
+        this.wasmMemBuf = null;
+        this.leftView = null;
+        this.rightView = null;
         this.voices = [];
         this.port.postMessage({ type: "wasmReady", ok: true, sampleRate });
       } else {
@@ -133,12 +139,22 @@ class RhodesWorkletProcessor extends AudioWorkletProcessor {
     if (this.wasm) {
       this.wasm.process(frames >>> 0);
       const buf = this.wasm.memory.buffer;
-      const lPtr = this.wasm.out_left_ptr() >>> 0;
-      const rPtr = this.wasm.out_right_ptr() >>> 0;
-      const wLeft = new Float32Array(buf, lPtr, frames);
-      const wRight = new Float32Array(buf, rPtr, frames);
-      left.set(wLeft);
-      if (right !== left) right.set(wRight);
+      if (this.wasmMemBuf !== buf || !this.leftView || this.leftView.length < frames) {
+        this.wasmMemBuf = buf;
+        const lPtr = this.wasm.out_left_ptr() >>> 0;
+        const rPtr = this.wasm.out_right_ptr() >>> 0;
+        this.leftView = new Float32Array(buf, lPtr, 128);
+        this.rightView = new Float32Array(buf, rPtr, 128);
+      }
+      if (frames === 128) {
+        left.set(this.leftView);
+        if (right !== left) right.set(this.rightView);
+      } else {
+        for (let i = 0; i < frames; i++) {
+          left[i] = this.leftView[i];
+          if (right !== left) right[i] = this.rightView[i];
+        }
+      }
       return true;
     }
 

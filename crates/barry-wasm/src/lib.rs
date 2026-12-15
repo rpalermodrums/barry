@@ -937,13 +937,24 @@ fn build_story_response_with_solo(
     Ok(obj.into())
 }
 
+type StoryStepSpec = (&'static str, &'static str, &'static str, &'static [&'static str], &'static [&'static str], &'static [&'static str], i64);
+type StoryLevelSpec = (&'static str, &'static str, &'static str, &'static [&'static str], &'static [&'static str], &'static [&'static str]);
+type StoryBlockSpec = (&'static str, &'static str, &'static [&'static str], &'static [&'static str], i64);
+type StoryRootlessBar = (&'static str, &'static str, &'static str, [&'static str; 2], &'static [&'static str], &'static [&'static str], i64);
+type StoryFourBeatBar = (&'static str, &'static [&'static str], &'static [(&'static str, &'static str, i64, i64)]);
+type StoryCompBar = (&'static str, &'static str, [&'static str; 2], &'static [&'static str], &'static [&'static str]);
+type StoryWalkStep = (&'static str, &'static str, &'static str, &'static str, &'static [&'static str], Option<&'static str>, i64);
+type StoryBalladBar = (&'static str, &'static str, [&'static str; 2], &'static [&'static str], &'static [(&'static str, i64, i64)]);
+type StoryTurnStep = (&'static str, &'static str, &'static str, &'static [&'static str], &'static [&'static str], i64);
+type StoryPitchStep = (&'static str, &'static str, &'static str, Vec<&'static str>, Vec<Pitch>, i64);
+
 /// Chapter 1 (~17s): "All of Music From One Spooky Chord"
 /// Plays B°7, then moves 1 or 2 fingers at a time through G7, Dm6, G6, Quartal, G7b9, and resolves warmly to C6.
 #[wasm_bindgen(js_name = "storyChapter1Genesis")]
 pub fn story_chapter1_genesis(piano: bool) -> Result<JsValue, JsValue> {
     let bpm = 76.0;
     let sec_per_beat = 60.0 / bpm;
-    let steps: [(&str, &str, &str, &[&str], &[&str], &[&str], i64); 7] = [
+    let steps: [StoryStepSpec; 7] = [
         (
             "1. The Spooky Starting Chord (B°7)",
             "Start with four evenly spaced notes: B, D, F, Ab. It sounds suspended and mysterious—like an old silent movie.",
@@ -1166,7 +1177,7 @@ pub fn story_chapter2_breathing(mode: &str, piano: bool) -> Result<JsValue, JsVa
 pub fn story_chapter3_monk_zoom(piano: bool) -> Result<JsValue, JsValue> {
     let bpm = 76.0;
     let spb = 60.0 / bpm;
-    let steps: [(&str, &str, &str, &[&str], &[&str], &[&str], i64); 6] = [
+    let steps: [StoryStepSpec; 6] = [
         (
             "1. First, Hear the Smooth, 'Polite' Ending (F6)",
             "Warm, pretty, completely safe—like a classic Hollywood ending. Zero friction.",
@@ -1929,7 +1940,7 @@ pub fn story_phrased_bebop(
 /// Interactive "Monk Sea-Salt Dial" (3 tactile levels on F major ending: Polite -> Open 10th -> Full Monk Crunch!).
 #[wasm_bindgen(js_name = "storyMonkDial")]
 pub fn story_monk_dial(level: u8, piano: bool) -> Result<JsValue, JsValue> {
-    let (title, caption, badge, lh, rh, acc): (&str, &str, &str, &[&str], &[&str], &[&str]) = match level {
+    let (title, caption, badge, lh, rh, acc): StoryLevelSpec = match level {
         0 => (
             "0% · Polite & Smooth (F6)",
             "Warm, balanced, zero friction. Pure home chord with every voice politely spaced apart.",
@@ -1985,7 +1996,7 @@ pub fn story_two_lenses(mode: &str, piano: bool) -> Result<JsValue, JsValue> {
     let mut cues = Vec::new();
 
     if mode == "school" {
-        let blocks: [(&str, &str, &[&str], &[&str], i64); 6] = [
+        let blocks: [StoryBlockSpec; 6] = [
             ("Traditional Lens · Chord 1: Dm7 (ii7)", "Textbooks treat this as a separate D Dorian scale chord.", &["D2"], &["F3", "A3", "C4", "E4"], 3),
             ("Traditional Lens · Chord 2: G7 (V7)", "Now switch mental gears to a second scale: G Mixolydian.", &["G2"], &["F3", "A3", "B3", "E4"], 3),
             ("Traditional Lens · Chord 3: Cmaj7 (Imaj7)", "Switch gears a third time: C Ionian major scale.", &["C2"], &["E3", "G3", "B3", "D4"], 4),
@@ -2020,7 +2031,7 @@ pub fn story_two_lenses(mode: &str, piano: bool) -> Result<JsValue, JsValue> {
         let dm6 = SixthDimScale::minor6(SpelledPitchClass::D);
         let c6 = SixthDimScale::major6(SpelledPitchClass::C);
         let fm6 = SixthDimScale::minor6(SpelledPitchClass::F);
-        let steps: Vec<(&str, &str, &str, Vec<&str>, Vec<Pitch>, i64)> = vec![
+        let steps: Vec<StoryPitchStep> = vec![
             ("Barry Lens · One Unified Breath (Dm6 = ii & V Together!)", "Barry collapses Dm7 + G7 into ONE singing D minor 6th world—no mental gear-switching!", "Important Minor", vec!["D2"], dm6.chord_at(0, SpreadKind::Drop2, 4).pitches().to_vec(), 2),
             ("Barry Lens · Passing Dim7 Glide inside Dm6...", "...gliding smoothly through Dm6's passing diminished chord as the bass steps to G...", "Passing Dim", vec!["G2"], dm6.chord_at(1, SpreadKind::Drop2, 4).pitches().to_vec(), 2),
             ("Barry Lens · Upper Dm6 Inversion over G7...", "...floating up one step on the exact same chord-scale (giving a lush G13 sound)...", "G13 Glow", vec!["G2"], dm6.chord_at(2, SpreadKind::Drop2, 4).pitches().to_vec(), 2),
@@ -2137,7 +2148,7 @@ pub fn story_texture_showcase(texture: &str, piano: bool) -> Result<JsValue, JsV
             // Floating Rootless Type A/B voicings (no roots in the hands—only 1–2 fingers move by half-step!) + Quartal shimmer over upright bass!
             let bpm = 92.0;
             let spb = 60.0 / bpm;
-            let bars: [(&str, &str, &str, [&str; 2], &[&str], &[&str], i64); 8] = [
+            let bars: [StoryRootlessBar; 8] = [
                 ("Dm9 (Rootless Type A: F–A–C–E)", "No D in the hands! Notice F–A–C–E is literally Fmaj7 (1-note borrow from F6) floating over the upright bass.", "Rootless A", ["D2", "A2"], &["F3", "A3", "C4", "E4"], &["C4"], 4),
                 ("G13 (Move ONE Finger: C → B!)", "Keep F, A, and E glued in place—slide ONLY C down a half-step to B! Instant velvety G13 (Barry's Dm6 + B)!", "1-Finger Move!", ["G2", "D2"], &["F3", "A3", "B3", "E4"], &["B3"], 4),
                 ("Cmaj9 (Smooth Glide: E–G–B–D)", "Two fingers step down a half-step into E–G–B–D (Barry's Major 6th on the 5th: G6 color!).", "Watercolor Glide", ["C2", "G2"], &["E3", "G3", "B3", "D4"], &["E3", "D4"], 4),
@@ -2176,7 +2187,7 @@ pub fn story_texture_showcase(texture: &str, piano: bool) -> Result<JsValue, JsV
             // Steady 4-to-the-bar LH guitar-like pulse (`1-2-3-4`) + singing octave-and-6th RH melody floating behind the beat!
             let bpm = 124.0;
             let spb = 60.0 / bpm;
-            let bars: [(&str, &[&str], &[(&str, &str, i64, i64)]); 8] = [
+            let bars: [StoryFourBeatBar; 8] = [
                 ("Dm7 · 4-to-the-Bar LH Pulse", &["D2", "F3", "C4"], &[("A4", "A5", 0, 2), ("F4", "F5", 2, 2)]),
                 ("G7 · Strumming Quarter-Note Groove", &["G2", "F3", "B3"], &[("E4", "E5", 0, 2), ("D4", "D5", 2, 2)]),
                 ("C6 · Singing Octave + 6th Block Melody", &["C2", "E3", "A3"], &[("G4", "G5", 0, 3), ("E4", "E5", 3, 1)]),
@@ -2226,7 +2237,7 @@ pub fn story_texture_showcase(texture: &str, piano: bool) -> Result<JsValue, JsV
             // Crisp two-hand 5-note block-chord comping kicking squarely on the upbeats (`& of 2` and `& of 4`)!
             let bpm = 138.0;
             let spb = 60.0 / bpm;
-            let bars: [(&str, &str, [&str; 2], &[&str], &[&str]); 8] = [
+            let bars: [StoryCompBar; 8] = [
                 ("Dm9 · Upbeat Block Kick!", "Left hand grips 3–7–9 while right hand doubles the melody in octaves with the 5th nested inside—bouncing on the upbeat!", ["D2", "F2"], &["F3", "A3", "C4"], &["E4", "A4", "E5"]),
                 ("G13 · Silky 1-Finger Shift on the '&'!", "Same upbeat bounce—just drop C to B in the left hand and feel that classic hard-bop pocket!", ["G2", "B2"], &["F3", "A3", "B3"], &["E4", "G4", "E5"]),
                 ("Cmaj9 · Bright Octave-Plus-Fifth Top", "Crisp, ringing upper octaves with the 5th locked inside—every upbeat lift makes your head nod!", ["C2", "E2"], &["E3", "G3", "B3"], &["D4", "G4", "D5"]),
@@ -2273,7 +2284,7 @@ pub fn story_texture_showcase(texture: &str, piano: bool) -> Result<JsValue, JsV
             // Joyful blues-inflected 6/9 comping + minor-3rd->major-3rd grace slides + chromatic diminished passing walk!
             let bpm = 136.0;
             let spb = 60.0 / bpm;
-            let walk: [(&str, &str, &str, &str, &[&str], Option<&str>, i64); 9] = [
+            let walk: [StoryWalkStep; 9] = [
                 ("C6/9 · Blues Grace-Note Slide (Eb → E!)", "A tiny blues crush from Eb into E brightens up a warm C6/9 chord immediately!", "Blues Slide", "C2", &["E3", "A3", "D4", "G4"], Some("Eb4"), 3),
                 ("C#°7 · Chromatic Diminished Bridge!", "Barry's 'Put a Diminished Between Every Two Chords' rule walks smoothly upward...", "Dim Bridge", "C#2", &["E3", "G3", "Bb3", "C#4"], None, 1),
                 ("Dm7 · Walking Up the Scale", "...landing joyfully on D minor 7...", "Step Up", "D2", &["F3", "A3", "C4", "E4"], None, 3),
@@ -2317,7 +2328,7 @@ pub fn story_texture_showcase(texture: &str, piano: bool) -> Result<JsValue, JsV
             // "open_crunch": Wide open-10th cathedral left hand + luminous next-door Retained-Borrow crunches!
             let bpm = 80.0;
             let spb = 60.0 / bpm;
-            let steps: [(&str, &str, &str, &[&str], &[&str], &[&str], i64); 6] = [
+            let steps: [StoryStepSpec; 6] = [
                 ("Dm9 · Wide Open 10th + Inner Rub", "A wide low D–A–F frame lets E and F shimmer warmly a half-step apart.", "Open 10th", &["D2", "A2", "F3"], &["C4", "E4", "F4"], &["E4", "F4"], 3),
                 ("G7(b9,13) · Retained Root Crunch", "Parent B°7 (Ab–B–F) + 13th E with a spicy b9 rub against G.", "Semitone Rub", &["G2", "F3"], &["G3", "Ab3", "B3", "E4"], &["G3", "Ab3"], 3),
                 ("Cmaj6(add4) · Major [3–4–6] Cluster", "C6 home with F from B°7 held right against E—tangy sea-salt crunch!", "Cluster Bite", &["C2", "G2"], &["E3", "F3", "A3", "D4"], &["E3", "F3"], 4),
@@ -2357,7 +2368,7 @@ pub fn story_texture_showcase(texture: &str, piano: bool) -> Result<JsValue, JsV
 pub fn story_rootless_ballad(piano: bool) -> Result<JsValue, JsValue> {
     let bpm = 78.0;
     let spb = 60.0 / bpm;
-    let bars: [(&str, &str, [&str; 2], &[&str], &[(&str, i64, i64)]); 7] = [
+    let bars: [StoryBalladBar; 7] = [
         ("Fmaj9 · Floating Rootless Opening", "No F in the left hand—A–C–E–G floats weightlessly above the warm acoustic upright bass.", ["F2", "C3"], &["A3", "C4", "E4", "G4"], &[("A4", 0, 2), ("C5", 2, 2)]),
         ("Gm9 → C13 · One-Finger Inner Glide", "Watch the inner voices glide smoothly by half-steps while the melody breathes slowly overhead.", ["G2", "C2"], &["Bb3", "D4", "F4", "A4"], &[("F5", 0, 2), ("E5", 2, 1), ("D5", 3, 1)]),
         ("Am11 · Stacked-4ths Quartal Bloom", "Open fourths glow like watercolor—spacious, unhurried, and deeply lyrical.", ["A2", "D2"], &["G3", "C4", "F4", "A4"], &[("C5", 0, 3), ("Bb4", 3, 1)]),
@@ -2405,7 +2416,7 @@ pub fn story_turnarounds(kind: &str, piano: bool) -> Result<JsValue, JsValue> {
     let mut cues = Vec::new();
     let mut beat = 0i64;
 
-    let mut push_turn = |name: &str, badge: &str, steps: &[(&str, &str, &str, &[&str], &[&str], i64)]| {
+    let mut push_turn = |name: &str, badge: &str, steps: &[StoryTurnStep]| {
         for &(ch, cap, bass, rh, acc, db) in steps {
             let on = Rational::from_int(beat);
             let dur = Rational::from_int(db);
@@ -2427,21 +2438,21 @@ pub fn story_turnarounds(kind: &str, piano: bool) -> Result<JsValue, JsValue> {
         }
     };
 
-    let classic: [(&str, &str, &str, &[&str], &[&str], i64); 5] = [
+    let classic: [StoryTurnStep; 5] = [
         ("C6 (I)", "Start at warm C6 home...", "C2", &["E3", "G3", "A3", "C4"], &[], 2),
         ("Am7 (vi)", "...step gracefully to the relative minor...", "A2", &["G3", "B3", "C4", "E4"], &[], 2),
         ("Dm9 (ii)", "...lift to D minor 9...", "D2", &["F3", "A3", "C4", "E4"], &[], 2),
         ("G13 (V)", "...one finger drops C→B for classic V7 pull...", "G2", &["F3", "A3", "B3", "E4"], &["B3"], 2),
         ("C6/9 (Home!)", "...and land warmly back at home!", "C2", &["E3", "A3", "D4", "G4"], &[], 2),
     ];
-    let ladybird: [(&str, &str, &str, &[&str], &[&str], i64); 5] = [
+    let ladybird: [StoryTurnStep; 5] = [
         ("C6 (I)", "Start on C6...", "C2", &["E3", "G3", "A3", "D4"], &[], 2),
         ("Eb9 (bIII7 — Brother Leap!)", "Surprise cinema lift to Eb9—a Barry Harris Four-Brothers jump!", "Eb2", &["G3", "Bb3", "Db4", "F4"], &["Db4"], 2),
         ("Abmaj9 (bVI)", "Warm dreamy landing a major third below home...", "Ab2", &["G3", "Bb3", "C4", "Eb4"], &["Eb4"], 2),
         ("Db13 (bII7 — Tritone Brother!)", "G7's tritone brother slides down by just ONE half-step...", "Db2", &["F3", "Ab3", "B3", "Eb4"], &["B3"], 2),
         ("C6/9 (Home!)", "...melting effortlessly back into C6/9!", "C2", &["E3", "A3", "D4", "G4"], &[], 2),
     ];
-    let dim_glide: [(&str, &str, &str, &[&str], &[&str], i64); 6] = [
+    let dim_glide: [StoryTurnStep; 6] = [
         ("C6", "Begin climbing on C6...", "C2", &["E3", "G3", "A3", "C4"], &[], 2),
         ("C#°7", "...Barry's chromatic diminished bridge steps up...", "C#2", &["E3", "G3", "Bb3", "C#4"], &["C#4"], 1),
         ("Dm7", "...arriving smoothly at Dm7...", "D2", &["F3", "A3", "C4", "E4"], &[], 2),
@@ -2449,7 +2460,7 @@ pub fn story_turnarounds(kind: &str, piano: bool) -> Result<JsValue, JsValue> {
         ("Eb°7 → Dm7 → G7b9", "...gliding down chromatically right into G7b9...", "Eb2", &["Gb3", "A3", "C4", "Eb4"], &["Eb4"], 2),
         ("C6 (Home!)", "...back to C6—every single bass note moved by half-step!", "C2", &["E3", "G3", "A3", "C4"], &[], 2),
     ];
-    let waterfall: [(&str, &str, &str, &[&str], &[&str], i64); 5] = [
+    let waterfall: [StoryTurnStep; 5] = [
         ("C6/9", "Start on sparkling C6/9...", "C2", &["E3", "A3", "D4", "G4"], &[], 2),
         ("A7alt (VI7)", "Begin a smooth descending chromatic bass waterfall...", "A2", &["G3", "Bb3", "C#4", "F4"], &["C#4"], 2),
         ("Ab13 (bVI7)", "...replace Dm7 with its tritone dominant Ab13...", "Ab2", &["Gb3", "Bb3", "C4", "F4"], &["Gb3"], 2),
@@ -3009,12 +3020,14 @@ fn resolve_solo_patch(style: CompingStyle, mode: SoloMode, chorus_index: u32) ->
     }
 }
 
+type FrontlineStagePlan = (Vec<(usize, SynthPatch)>, Vec<(usize, f32)>, String);
+
 /// Stereo multi-voice stage assignment for 2-horn & 3-horn frontline ensembles:
 /// pairs contrasting acoustic jazz timbres cleanly left & right so counterpoint & soli shine!
 fn resolve_frontline_stage(
     lead_patch: Option<SynthPatch>,
     frontline: FrontlineMode,
-) -> (Vec<(usize, SynthPatch)>, Vec<(usize, f32)>, String) {
+) -> FrontlineStagePlan {
     if !frontline.is_multi_voice() {
         return (Vec::new(), Vec::new(), String::new());
     }
@@ -3804,7 +3817,7 @@ pub fn render_modal_rosetta_js(tonic: &str, mode_id: &str, piano: bool) -> Resul
 
     // 2. Singing ascending scale sweep over soft LH root pad!
     let r1_2 = Rational::new(1, 2).unwrap();
-    let total_scale_beats = (entry.demo_scale_pitches.len() as i64) * 1;
+    let total_scale_beats = entry.demo_scale_pitches.len() as i64;
     for (i, &p) in entry.demo_lh.iter().enumerate() {
         evs.push(TimedEvent::new(
             Rational::from_int(3),

@@ -184,8 +184,25 @@ fn sig_matches(a: [i8; 3], b: [i8; 3]) -> bool {
 
 /// Analyze any sequence of [`PlayerNote`]s over `total_beats` into a complete [`WeimarSoloProfile`].
 pub fn analyze_solo_weimar(notes: &[PlayerNote], total_beats: f64) -> WeimarSoloProfile {
-    let eff_beats = total_beats.max(1.0);
-    let mut sorted: Vec<PlayerNote> = notes.to_vec();
+    let eff_beats = if total_beats.is_finite() {
+        total_beats.max(1.0)
+    } else {
+        1.0
+    };
+    let mut sorted: Vec<PlayerNote> = notes
+        .iter()
+        .filter(|n| n.onset_beat.is_finite())
+        .map(|n| PlayerNote {
+            onset_beat: n.onset_beat.max(0.0),
+            duration_beats: if n.duration_beats.is_finite() {
+                n.duration_beats.max(0.0)
+            } else {
+                0.5
+            },
+            midi: n.midi,
+            velocity: n.velocity,
+        })
+        .collect();
     sorted.sort_by(|a, b| a.onset_beat.total_cmp(&b.onset_beat));
 
     if sorted.is_empty() {
@@ -451,7 +468,8 @@ pub fn analyze_solo_weimar(notes: &[PlayerNote], total_beats: f64) -> WeimarSolo
         .collect();
 
     // 4. Historical Weimar / Jazzomat Archetype Similarity Ranking
-    let archetypes: [(&str, &str, f64, f64, f64, f64, f64, &str); 4] = [
+    type WeimarArchetypeSpec = (&'static str, &'static str, f64, f64, f64, f64, f64, &'static str);
+    let archetypes: [WeimarArchetypeSpec; 4] = [
         (
             "Bebop / Charlie Parker",
             "Bebop (1940s–1950s)",

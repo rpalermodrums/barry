@@ -236,6 +236,7 @@
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
           <span class="pill mint" id="lockedBanner">✓ 14 / 14 Decisions Locked (ADR-001 → ADR-014)</span>
           <span class="pill violet">Q1 = Option C (amadeus-score now) · Q2–Q14 = Option A</span>
+          <span class="pill sky">102 Hardened Tests · Horizon 1 Complete</span>
         </div>
         <h1>Direction &amp; Open Questions · Maintainer Decision Workbench</h1>
         <p>
@@ -298,7 +299,7 @@
         recommended: 'A',
         rationale: 'Keep zero-overhead MIR/WASM performance today with side-table metadata, leaving an optional amadeus-score crate open only if lossless score editing becomes a core product goal.',
         options: [
-          { key: 'A', label: 'Flat Timeline + Side-Table Metadata (MeasureMap, TempoMap, KeyMap, VoiceId)', pro: 'Preserves symusic-grade speed, tiny WASM payload, and 100% compatibility with all 39 existing tests.', con: 'Lossy for visual engraving layout (exact beams, stem directions, repeat brackets).' },
+          { key: 'A', label: 'Flat Timeline + Side-Table Metadata (MeasureMap, TempoMap, KeyMap, VoiceId)', pro: 'Preserves symusic-grade speed, tiny WASM payload, and 100% compatibility with all existing core tests.', con: 'Lossy for visual engraving layout (exact beams, stem directions, repeat brackets).' },
           { key: 'B', label: 'Full Hierarchical Score DOM in amadeus-io Projecting Down to Timeline', pro: 'Lossless MusicXML / **kern / MEI round-trips and full notation editing.', con: 'High structural complexity, slower corpus parsing, heavier maintenance.' },
           { key: 'C', label: 'Dual-Layer Now (Flat Timeline in core + Separate amadeus-score Crate)', pro: 'Clean separation between fast MIR and lossless notation trees.', con: 'Premature engineering overhead before lossless editing demand is proven.' }
         ]

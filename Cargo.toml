@@ -32,3 +32,14 @@ amadeus-io = { path = "../amadeus/crates/amadeus-io" }
 amadeus-score = { path = "../amadeus/crates/amadeus-score" }
 amadeus-audio = { path = "../amadeus/crates/amadeus-audio" }
 barry-core = { path = "crates/barry-core" }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+
+[profile.release.package.barry-core]
+opt-level = 3
+
+[profile.release.package.amadeus-audio]
+opt-level = 3
