@@ -1,6 +1,6 @@
 //! `barry-core` — Pure-Rust Barry Harris harmonic and melodic superset built atop `amadeus-core`.
 //!
-//! Covers both harmonic and melodic pillars in tandem across 33 public modules:
+//! Covers both harmonic and melodic pillars in tandem across 35 public modules:
 //! - Harmonic: Chromatic Genesis, 3 Diminished Parents, 16-vertex Q4 Hypercube,
 //!   Full Bipolar `{-1, 0, +1}^4` Lattice, Monk Retained-Borrow Universal Voicing X-Ray,
 //!   Four Brothers, 4 Scales of Chords, 4 Minors & 8 Upper-Structure Triads of a Dominant,
@@ -35,7 +35,9 @@ pub mod melody;
 pub mod motif_memory;
 pub mod movement;
 pub mod piano_masters;
+pub mod plug_gui;
 pub mod practice;
+pub mod prolongation;
 pub mod reharm;
 pub mod rosetta;
 pub mod sixth_dim;
@@ -133,8 +135,16 @@ pub use piano_masters::{
     beats_to_rational, generate_bass_master_bar, generate_piano_master_bar, BassFeelMode,
     MasterNote, PianoMasterStyle,
 };
+pub use plug_gui::{
+    barry_plug_gui_snapshot, barry_plug_mode_label, render_barry_plug_gui_rgba,
+    render_barry_plug_gui_svg, BarryGuiSnapshot,
+};
 pub use practice::{
     respond_to_player_fours, PlayerNote, PlayerTakeAudit, ReactiveTradeResponse,
+};
+pub use prolongation::{
+    build_dual_lens_hierarchy_from_report, reduce_dual_lens_hierarchy, reduce_dual_lens_timeline,
+    BarryProlongationComparison, DualLensHierarchyReport, HierarchyTreeNode, ReducedPlaybackNote,
 };
 pub use reharm::{reharmonize_progression, ReharmCandidate, ReharmTechnique};
 pub use rosetta::{

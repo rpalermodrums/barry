@@ -1,0 +1,84 @@
+name: Bundle Native CLAP & VST3 Plugins (barry-plug)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-plugin:
+    name: Build barry-plug (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS-Universal
+            os: macos-latest
+            target: universal-apple-darwin
+          - label: Linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - label: Windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+
+    steps:
+      - name: Checkout barry
+        uses: actions/checkout@v4
+        with:
+          path: barry
+
+      - name: Checkout sibling amadeus
+        uses: actions/checkout@v4
+        with:
+          repository: rpalermodrums/amadeus
+          path: amadeus
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target == 'universal-apple-darwin' && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.target }}
+
+      - name: Build & bundle macOS Universal (.clap + .vst3)
+        if: matrix.os == 'macos-latest'
+        working-directory: barry
+        run: |
+          cargo test --manifest-path crates/barry-plug/Cargo.toml
+          cargo build --release --manifest-path crates/barry-plug/Cargo.toml --target aarch64-apple-darwin
+          cargo build --release --manifest-path crates/barry-plug/Cargo.toml --target x86_64-apple-darwin
+          mkdir -p crates/barry-plug/target/release
+          lipo -create \
+            crates/barry-plug/target/aarch64-apple-darwin/release/libbarry_plug.dylib \
+            crates/barry-plug/target/x86_64-apple-darwin/release/libbarry_plug.dylib \
+            -output crates/barry-plug/target/release/libbarry_plug.dylib
+          ./scripts/bundle-plugins.sh
+
+      - name: Build & bundle Linux (.clap + .vst3)
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: barry
+        run: |
+          cargo test --manifest-path crates/barry-plug/Cargo.toml
+          ./scripts/bundle-plugins.sh
+
+      - name: Build & bundle Windows (.clap + .vst3)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        working-directory: barry
+        run: |
+          cargo test --manifest-path crates/barry-plug/Cargo.toml
+          cargo build --release --manifest-path crates/barry-plug/Cargo.toml
+          New-Item -ItemType Directory -Force -Path "dist/plugins/Barry Harris MIDI-FX.vst3/Contents/x86_64-win" | Out-Null
+          Copy-Item "crates/barry-plug/target/release/barry_plug.dll" "dist/plugins/Barry Harris MIDI-FX.clap"
+          Copy-Item "crates/barry-plug/target/release/barry_plug.dll" "dist/plugins/Barry Harris MIDI-FX.vst3/Contents/x86_64-win/Barry Harris MIDI-FX.vst3"
+
+      - name: Upload plugin bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: barry-plug-${{ matrix.label }}
+          path: barry/dist/plugins/
+          if-no-files-found: error

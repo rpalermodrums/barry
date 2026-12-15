@@ -14,6 +14,12 @@ use barry_core::{
 };
 use nih_plug::prelude::*;
 
+pub mod gui;
+pub use gui::{
+    barry_plug_gui_snapshot, render_barry_plug_gui_rgba, render_barry_plug_gui_svg,
+    BarryGuiSnapshot, BarryGuiState, BarryPlugEditor, BARRY_GUI_HEIGHT, BARRY_GUI_WIDTH,
+};
+
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TonicParam {
     #[id = "c"]
@@ -186,6 +192,8 @@ struct ActiveSlot {
 
 pub struct BarryPlug {
     params: Arc<BarryPlugParams>,
+    /// Lock-free atomic GUI state bridge (zero audio-thread allocations).
+    gui_state: Arc<BarryGuiState>,
     /// Tracks exact output MIDI notes emitted per `(channel 0..16, input_note 0..128)` for clean NoteOff release.
     active: Box<[[ActiveSlot; 128]; 16]>,
     /// Per-channel sounding refcounts per output MIDI pitch so overlapping chords sharing a voice
@@ -197,6 +205,7 @@ impl Default for BarryPlug {
     fn default() -> Self {
         Self {
             params: Arc::new(BarryPlugParams::default()),
+            gui_state: Arc::new(BarryGuiState::new()),
             active: Box::new([[ActiveSlot::default(); 128]; 16]),
             refcounts: Box::new([[0u16; 128]; 16]),
         }
@@ -328,6 +337,13 @@ impl Plugin for BarryPlug {
         self.params.clone()
     }
 
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        Some(Box::new(BarryPlugEditor::new(
+            self.gui_state.clone(),
+            self.params.clone(),
+        )))
+    }
+
     fn reset(&mut self) {
         for ch in self.active.iter_mut() {
             for slot in ch.iter_mut() {
@@ -337,6 +353,7 @@ impl Plugin for BarryPlug {
         for ch in self.refcounts.iter_mut() {
             ch.fill(0);
         }
+        self.gui_state.clear_all_notes();
     }
 
     fn process(
@@ -395,6 +412,7 @@ impl BarryPlug {
                 *rc -= 1;
             }
             if *rc == 0 {
+                self.gui_state.set_output_note(old_n, false);
                 emit(NoteEvent::NoteOff {
                     timing,
                     voice_id: None,
@@ -404,6 +422,12 @@ impl BarryPlug {
                 });
             }
         }
+        self.gui_state.set_incoming_note(note, false);
+    }
+
+    /// Capture the current lock-free GUI snapshot.
+    pub fn gui_snapshot(&self) -> BarryGuiSnapshot {
+        self.gui_state.snapshot()
     }
 
     /// Process one MIDI event through the deterministic refcounted Barry harmonizer state machine.
@@ -416,6 +440,8 @@ impl BarryPlug {
         spread: SpreadParam,
         mut emit: impl FnMut(NoteEvent<()>),
     ) {
+        self.gui_state
+            .set_params(tonic as u8, scale_kind as u8, mode as u8);
         match event {
             NoteEvent::NoteOn {
                 timing,
@@ -443,10 +469,12 @@ impl BarryPlug {
                     len: harm_len,
                 };
 
+                self.gui_state.set_incoming_note(note, true);
                 for (idx, &out_n) in harm_notes[..harm_len].iter().enumerate() {
                     let out_idx = (out_n as usize).min(127);
                     self.refcounts[ch_idx][out_idx] =
                         self.refcounts[ch_idx][out_idx].saturating_add(1);
+                    self.gui_state.set_output_note(out_n, true);
                     let out_vel = if idx == 0 {
                         velocity.clamp(0.01, 1.0)
                     } else {
@@ -493,6 +521,7 @@ impl BarryPlug {
                         });
                     }
                 }
+                self.gui_state.clear_all_notes();
                 emit(NoteEvent::MidiCC {
                     timing,
                     channel,
@@ -756,5 +785,76 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn barry_plug_lock_free_gui_state_tracks_live_midi_and_renders_rgba_and_svg() {
+        let mut plug = BarryPlug::default();
+        let mut emitted = Vec::new();
+        plug.handle_event(
+            NoteEvent::NoteOn {
+                timing: 0,
+                voice_id: None,
+                channel: 0,
+                note: 64, // E4
+                velocity: 0.85,
+            },
+            TonicParam::C,
+            ScaleKindParam::Major6Dim,
+            HarmonizeModeParam::FiveHornSupersax,
+            SpreadParam::Drop2,
+            |ev| emitted.push(ev),
+        );
+
+        let snap = plug.gui_snapshot();
+        assert_eq!(snap.root_pc, 0);
+        assert_eq!(snap.mode_idx, HarmonizeModeParam::FiveHornSupersax as u8);
+        assert!(snap.incoming_midi.contains(&64));
+        assert!(snap.output_midi.len() >= 4);
+
+        let rgba = render_barry_plug_gui_rgba(&snap, 320, 180);
+        assert_eq!(rgba.len(), 320 * 180);
+        assert!(
+            rgba.contains(&0xFFF5_9E0B),
+            "RGBA framebuffer must render gold accent/harmonized pixels"
+        );
+
+        let svg = render_barry_plug_gui_svg(&snap);
+        assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>"));
+        assert!(svg.contains("BARRY-PLUG"));
+        assert!(svg.contains("Q4 HYPERCUBE"));
+
+        // Release note -> atomic bitmasks return cleanly to empty
+        emitted.clear();
+        plug.handle_event(
+            NoteEvent::NoteOff {
+                timing: 32,
+                voice_id: None,
+                channel: 0,
+                note: 64,
+                velocity: 0.0,
+            },
+            TonicParam::C,
+            ScaleKindParam::Major6Dim,
+            HarmonizeModeParam::FiveHornSupersax,
+            SpreadParam::Drop2,
+            |ev| emitted.push(ev),
+        );
+        let after = plug.gui_snapshot();
+        assert!(after.incoming_midi.is_empty());
+    }
+
+    #[test]
+    fn barry_plug_editor_reports_size_and_scale_factor_cleanly() {
+        let plug = BarryPlug::default();
+        let ed = BarryPlugEditor::new(plug.gui_state.clone(), plug.params.clone());
+        assert_eq!(ed.size(), (BARRY_GUI_WIDTH, BARRY_GUI_HEIGHT));
+        assert!(ed.set_scale_factor(2.0));
+        assert!((plug.gui_state.scale_factor() - 2.0).abs() < 1e-6);
+        let prev_epoch = plug.gui_state.dirty_epoch();
+        ed.param_value_changed("tonic", 0.5);
+        assert!(plug.gui_state.dirty_epoch() > prev_epoch);
+        let svg = ed.render_svg();
+        assert!(svg.contains("<svg "));
     }
 }

@@ -2654,3 +2654,42 @@ fn long_range_multi_chorus_motif_memory_proof() {
     assert_eq!(shout.1.transform_label, "Shout Diminution Climax");
     assert_eq!(st.development_count, 2);
 }
+
+#[test]
+fn dual_lens_hierarchical_reduction_and_plug_gui_proof() {
+    use barry_core::{
+        barry_plug_gui_snapshot, reduce_dual_lens_hierarchy, render_barry_plug_gui_rgba,
+        render_barry_plug_gui_svg,
+    };
+
+    // Continuous structural zoom: 100% Surface >= 55% Middleground >= 15% Background Ursatz
+    let surf = reduce_dual_lens_hierarchy("autumn-leaves", 1.0).unwrap();
+    let mid = reduce_dual_lens_hierarchy("autumn-leaves", 0.55).unwrap();
+    let bg = reduce_dual_lens_hierarchy("autumn-leaves", 0.15).unwrap();
+
+    assert_eq!(surf.retained_events, surf.total_events);
+    assert!(surf.retained_events >= mid.retained_events);
+    assert!(mid.retained_events >= bg.retained_events);
+    assert!(bg.retained_events >= 1);
+    assert!(!bg.urlinie_degrees.is_empty());
+    assert!(!bg.reduced_notes.is_empty());
+    assert!((0.0..=1.0).contains(&mid.barry_comparison.agreement_rate));
+    for node in &mid.tree_nodes {
+        assert!(matches!(node.barry_parent_dim.as_str(), "D0" | "D1" | "D2"));
+        assert!((0.0..=1.0).contains(&node.salience));
+    }
+
+    // Custom chart reduction also works cleanly
+    let custom = reduce_dual_lens_hierarchy("Dm7 | G7 | Cmaj6 | A7 | Dm7 | G7 | C6", 0.5).unwrap();
+    assert_eq!(custom.total_events, 7);
+
+    // Native DAW plugin GUI snapshot + RGBA + SVG renderers
+    let snap = barry_plug_gui_snapshot(0, 0, 3, &[72], None);
+    assert_eq!(snap.root_pc, 0);
+    assert_eq!(snap.output_midi.len(), 5, "5-Horn Supersax mode on C5 emits 5 voices");
+    let rgba = render_barry_plug_gui_rgba(&snap, 340, 170);
+    assert_eq!(rgba.len(), 340 * 170);
+    let svg = render_barry_plug_gui_svg(&snap);
+    assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>"));
+    assert!(svg.contains("5-Horn Supersax"));
+}

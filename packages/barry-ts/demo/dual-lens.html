@@ -191,6 +191,22 @@
     .rel-ama { background: var(--sky-soft); color: var(--sky); border: 1px solid rgba(56,189,248,0.45); }
     .rel-conv { background: var(--mint-soft); color: var(--mint); border: 1px solid rgba(52,211,153,0.45); }
     .sub-line { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    /* Wave 4C+4D: GTTM / Schenkerian Reduction Workbench & Native Plugin GUI Preview */
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .red-tree-box {
+      background: #0d0b16; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; overflow-x: auto; min-height: 220px;
+    }
+    .plugin-svg-stage {
+      background: #0b0a12; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; display: flex; justify-content: center; align-items: center; min-height: 250px;
+      overflow-x: auto;
+    }
+    .plugin-svg-stage svg { max-width: 100%; height: auto; display: block; border-radius: 8px; }
+    .key-btn { padding: 5px 9px; font-size: 0.76rem; border-radius: 8px; }
+    .key-btn.active { border-color: var(--gold); background: var(--gold-soft); color: #fde68a; }
+    input[type="range"] { accent-color: var(--violet); cursor: pointer; }
   </style>
 </head>
 <body>
@@ -221,7 +237,7 @@
       <div>
         <h1>Two Theories, One Piece · <span style="color:var(--sky)">amadeus</span> vs. <span style="color:var(--gold)">barry</span></h1>
         <p>
-          Run <strong>conventional functional + Neo-Riemannian Tonnetz theory</strong> (<code>amadeus</code>) and <strong>Barry Harris's 6th-Diminished &amp; 3-Parent Genesis</strong> (<code>barry</code>) head-to-head on the <em>exact same music</em> — 6 cross-genre benchmarks, your own chord charts, or any dropped <strong>.mid</strong> / <strong>.musicxml</strong> file!
+          Run <strong>conventional functional + Neo-Riemannian Tonnetz + GTTM/Schenkerian reduction</strong> (<code>amadeus</code>) and <strong>Barry Harris's 6th-Diminished &amp; 3-Parent Genesis</strong> (<code>barry</code>) head-to-head on the <em>exact same music</em> — 6 cross-genre benchmarks, your own chord charts, or any dropped <strong>.mid</strong>, <strong>.musicxml</strong>, <strong>.abc</strong> (with repeats/voltas!), or <strong>.mei</strong> score!
         </p>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
@@ -236,17 +252,19 @@
     <section class="input-grid">
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <h2>📝 Chord Chart Input (Real Book / iReal Pro / .ls)</h2>
+          <h2>📝 Chord Chart / ABC / MEI Input</h2>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="sampleAbcBtn" style="padding:6px 10px; font-size:0.76rem;" title="Load sample ABC notation with |: [1 [2 repeats & voltas">📄 Sample .abc</button>
+            <button id="sampleMeiBtn" style="padding:6px 10px; font-size:0.76rem;" title="Load sample MEI 5.0 XML document">📜 Sample .mei</button>
             <button id="engraveDualScoreBtn" class="btn-sec" style="padding:6px 11px; font-size:0.8rem;" title="Engrave the active chart as a Grand Staff + MusicXML 4.0 + opt-in Verovio WASM">🎼 Engrave Full Score</button>
-            <button id="analyzeChartBtn" class="btn-sky">⚖️ Compare Chart</button>
+            <button id="analyzeChartBtn" class="btn-sky">⚖️ Compare</button>
           </div>
         </div>
-        <textarea id="chartInput" spellcheck="false"></textarea>
+        <textarea id="chartInput" spellcheck="false" placeholder="Paste Real Book chords, irealb://, Impro-Visor .ls, ABC Notation (X:/T:/K:), or MEI 5.0 XML..."></textarea>
       </div>
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <h2>📂 Score X-Ray (Drop .mid or .musicxml)</h2>
+          <h2>📂 Score X-Ray (Drop .mid, .musicxml, .abc, .mei)</h2>
           <label style="font-size:0.75rem; color:var(--muted);">
             Window:
             <select id="winBeatsSel" style="background:var(--bg-soft); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 6px;">
@@ -257,11 +275,11 @@
           </label>
         </div>
         <div class="dropzone" id="dropzone">
-          <strong>Drop any Standard MIDI (.mid) or MusicXML (.musicxml / .xml) file here</strong>
-          <span>Click to browse · Runs Krumhansl-Schmuckler key-finding, chord segmentation, NCT taxonomy, Tonnetz &amp; Barry Parity Audit!</span>
-          <input type="file" id="fileInput" accept=".mid,.midi,.xml,.musicxml" style="display:none" />
+          <strong>Drop any .mid, .musicxml, .abc (ABC Notation), or .mei (MEI 5.0) file here</strong>
+          <span>Click to browse · Unrolls repeats/voltas, runs Krumhansl-Schmuckler key-finding, GTTM reduction, Tonnetz &amp; Barry 3-Parent Audit!</span>
+          <input type="file" id="fileInput" accept=".mid,.midi,.xml,.musicxml,.abc,.mei" style="display:none" />
         </div>
-        <div style="font-size:0.74rem; color:var(--muted)" id="fileStatus">Zero server uploads — 100% local Rust/WASM decoding &amp; synthesis.</div>
+        <div style="font-size:0.74rem; color:var(--muted)" id="fileStatus">Zero server uploads — 100% local Rust/WASM decoding, repeat unrolling &amp; synthesis.</div>
       </div>
     </section>
 
@@ -358,10 +376,97 @@
         </table>
       </div>
     </section>
+
+    <!-- Wave 4C: Zoomable GTTM / Schenkerian vs. Barry 3-Parent Structural Reduction Workbench -->
+    <section class="card" id="reductionWorkbench" style="border-color:rgba(167,139,250,0.42);">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" style="gap:8px;">
+          <h2 style="color:var(--violet);">🌳 Zoomable GTTM / Schenkerian vs. Barry 3-Parent Structural Reduction</h2>
+          <span class="pill violet" id="redEnginePill">WASM Reduction Ready</span>
+        </div>
+        <div class="row" style="gap:6px;">
+          <button id="redDepth100Btn" style="padding:5px 10px; font-size:0.76rem;">100% Surface</button>
+          <button id="redDepth55Btn" class="btn-sky" style="padding:5px 10px; font-size:0.76rem;">55% Middleground</button>
+          <button id="redDepth15Btn" style="padding:5px 10px; font-size:0.76rem;">15% Ursatz</button>
+          <button id="auditionReductionBtn" class="btn-primary">▶ Audition Current Reduction Depth</button>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:space-between; background:var(--bg-soft); border:1px solid var(--border); border-radius:10px; padding:9px 12px;">
+        <label style="display:inline-flex; align-items:center; gap:10px; font-size:0.82rem; font-weight:700; flex:1; min-width:260px;">
+          <span>Structural Depth:</span>
+          <input id="redDepthSlider" type="range" min="15" max="100" step="1" value="55" style="flex:1; max-width:340px;" />
+          <strong id="redDepthLabel" style="color:var(--violet); min-width:142px;">55% · Middleground</strong>
+        </label>
+        <div class="row" style="gap:6px;">
+          <span class="pill sky" id="redRetainedPill">Retained: —</span>
+          <span class="pill gold" id="redUrlPill">Urlinie: —</span>
+          <span class="pill mint" id="redAgreePill">Agreement: —</span>
+        </div>
+      </div>
+
+      <div class="red-tree-box" id="redTreeSvgHost" aria-label="GTTM Prolongation Reduction Tree SVG"></div>
+
+      <div class="wins-grid">
+        <div class="wins-box" style="border-left:3px solid var(--violet);">
+          <h3 style="color:var(--violet);">Schenkerian Background &amp; <em>Ursatz</em> Summary</h3>
+          <div id="redUrsatzBox" style="color:var(--text); font-size:0.8rem;">Adjust the Structural Depth slider to watch surface diminutions collapse into middleground pillars and the fundamental <em>Ursatz</em>.</div>
+          <div class="row" id="redBassPillarPills" style="margin-top:7px;"></div>
+        </div>
+        <div class="wins-box" style="border-left:3px solid var(--gold);">
+          <h3 style="color:var(--gold);">GTTM Pillars vs. Barry 3-Parent Genesis</h3>
+          <div id="redBarryCompBox" style="color:var(--text); font-size:0.8rem;">Comparing classical prolongation anchors against Barry Harris's D₀/D₁/D₂ parent stability.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Wave 4D: Native CLAP / VST3 DAW Plugin GUI Live Preview -->
+    <section class="card" id="pluginGuiCard" style="border-color:rgba(245,158,11,0.40);">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" style="gap:8px;">
+          <h2 style="color:var(--gold);">🎛️ Native CLAP / VST3 DAW Plugin GUI Live Preview (<code>barry-plug</code>)</h2>
+          <span class="pill gold" id="plugGuiEnginePill">WASM Plugin Renderer</span>
+        </div>
+        <div class="row" style="gap:6px;">
+          <button class="plug-chord-btn" data-midi="60,64,67,69" data-root="0" data-scale="0" style="padding:5px 9px; font-size:0.76rem;">🔊 Cmaj6</button>
+          <button class="plug-chord-btn" data-midi="55,59,62,65,68" data-root="7" data-scale="2" style="padding:5px 9px; font-size:0.76rem;">🔊 G7b9</button>
+          <button class="plug-chord-btn" data-midi="53,57,60,64" data-root="2" data-scale="1" style="padding:5px 9px; font-size:0.76rem;">🔊 Dm9</button>
+          <button class="plug-chord-btn" data-midi="53,56,60,62" data-root="5" data-scale="4" style="padding:5px 9px; font-size:0.76rem;">🔊 Fm6 (Mel)</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <span style="font-size:0.76rem; color:var(--muted); font-weight:700;">Root:</span>
+        <div class="row" id="plugRootRow" style="gap:4px;"></div>
+        <label style="font-size:0.78rem; color:var(--muted); margin-left:auto;">6th-Dim Scale:
+          <select id="plugScaleSel" style="background:var(--bg-soft); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:5px 8px;">
+            <option value="0" selected>0 · Major 6th-Diminished</option>
+            <option value="1">1 · Minor 6th-Diminished</option>
+            <option value="2">2 · Dominant 7th-Diminished</option>
+            <option value="3">3 · Dominant 7b5-Diminished</option>
+            <option value="4">4 · Melodic Minor 6th-Dim</option>
+            <option value="5">5 · Harmonic Minor 6th-Dim</option>
+          </select>
+        </label>
+        <label style="font-size:0.78rem; color:var(--muted);">Mode:
+          <select id="plugModeSel" style="background:var(--bg-soft); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:5px 8px;">
+            <option value="0" selected>0 · Scale of Chords</option>
+            <option value="1">1 · Borrow-One Voicings</option>
+            <option value="2">2 · Half-Step Parity</option>
+            <option value="3">3 · Drop-2 Lock</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="plugin-svg-stage" id="plugGuiSvgHost" aria-label="Native BarryPlug CLAP/VST3 GUI SVG Preview"></div>
+    </section>
   </main>
 
   <script type="module">
-    import init, {
+    import init, * as barry from "../pkg/barry_wasm.js";
+    import { openFullScoreModal } from "./notation-engine.js";
+
+    const {
       compareChartDualLens,
       compareMidiDualLens,
       compareMusicXmlDualLens,
@@ -369,8 +474,7 @@
       exportChartMusicXml,
       renderDualLensChartAudio,
       voiceLeadProgression,
-    } from "../pkg/barry_wasm.js";
-    import { openFullScoreModal } from "./notation-engine.js";
+    } = barry;
 
     await init();
     const wasmStatus = document.getElementById("wasmStatus");
@@ -414,6 +518,101 @@
     let activeSrc = null;
     let playStartCtxTime = 0;
     let rafId = null;
+    let rhodesNode = null;
+    let workletReady = false;
+    let workletInitPromise = null;
+    const workletTimers = [];
+    const fallbackOscs = new Map();
+    const WORKLET_WASM_URL = "../../../../amadeus/packages/amadeus-ts/pkg/amadeus_worklet.wasm";
+    let refreshReduction = () => {};
+
+    async function initWorkletGraph() {
+      if (workletInitPromise) return workletInitPromise;
+      workletInitPromise = (async () => {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+        }
+        if (audioCtx.audioWorklet && !rhodesNode) {
+          try {
+            await audioCtx.audioWorklet.addModule("./rhodes-worklet.js");
+            rhodesNode = new AudioWorkletNode(audioCtx, "rhodes-worklet-processor", {
+              numberOfInputs: 0,
+              numberOfOutputs: 1,
+              outputChannelCount: [2],
+            });
+            rhodesNode.connect(audioCtx.destination);
+            workletReady = true;
+            try {
+              const res = await fetch(WORKLET_WASM_URL);
+              if (res.ok) {
+                const wasmBytes = await res.arrayBuffer();
+                rhodesNode.port.postMessage({ type: "loadWasm", wasmBytes }, [wasmBytes]);
+              }
+            } catch {
+              // Seamless JS Rhodes fallback
+            }
+          } catch {
+            workletReady = false;
+          }
+        }
+      })();
+      return workletInitPromise;
+    }
+
+    async function ensureWorkletAudio() {
+      await initWorkletGraph();
+      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+    }
+
+    function workletNoteOn(midi, vel = 90) {
+      if (!audioCtx) return;
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "noteOn", midi: midi | 0, vel });
+        return;
+      }
+      const freq = 440 * Math.pow(2, (midi - 69) / 12);
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.14, audioCtx.currentTime + 0.015);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start();
+      fallbackOscs.set(midi, { osc, g });
+    }
+
+    function workletNoteOff(midi) {
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "noteOff", midi: midi | 0 });
+        return;
+      }
+      const entry = fallbackOscs.get(midi);
+      if (entry && audioCtx) {
+        entry.g.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
+        entry.osc.stop(audioCtx.currentTime + 0.22);
+        fallbackOscs.delete(midi);
+      }
+    }
+
+    function clearWorkletTimers() {
+      for (const t of workletTimers) clearTimeout(t);
+      workletTimers.length = 0;
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "panic" });
+      }
+    }
+
+    window.addEventListener("pagehide", () => {
+      stopPlayback();
+      clearWorkletTimers();
+      if (audioCtx && audioCtx.state !== "closed") {
+        audioCtx.close().catch(() => {});
+      }
+    });
+
+    initWorkletGraph();
 
     // -------------------------------------------------------------------------
     // SVG 1: Neo-Riemannian Tonnetz Lattice (amadeus lens)
@@ -602,6 +801,7 @@
       });
 
       if (report.bars.length > 0) selectBar(0);
+      refreshReduction();
     }
 
     // -------------------------------------------------------------------------
@@ -696,6 +896,7 @@
       const bm = benchmarks[idx];
       benchGrid.querySelectorAll(".bench-card").forEach((c, i) => c.classList.toggle("active", i === idx));
       chartInput.value = bm.chart_text;
+      activeReductionSourceText = bm.chart_text;
       const rep = compareChartDualLens(bm.chart_text);
       renderReport(rep);
     }
@@ -712,12 +913,113 @@
       benchGrid.appendChild(btn);
     });
 
+    const SAMPLE_ABC = [
+      "X:1",
+      "T:Barry Bebop Volta Etude",
+      "M:4/4",
+      "L:1/4",
+      "Q:1/4=144",
+      "K:C",
+      '|: "Dm7" D F A c | "G7" B G F D |1 "Cmaj7" E G B c | "A7" A G E ^C :|2 "Cmaj6" E G A c | "Cmaj6" C4 |]',
+    ].join("\n");
+
+    const SAMPLE_MEI = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">',
+      '  <meiHead><fileDesc><titleStmt><title>MEI 5.0 Cadential Reduction Study</title></titleStmt></fileDesc></meiHead>',
+      '  <music><body><mdiv><score>',
+      '    <scoreDef meter.count="4" meter.unit="4" key.sig="0"><staffGrp><staffDef n="1" lines="5" clef.shape="G" clef.line="2"/></staffGrp></scoreDef>',
+      '    <section>',
+      '      <measure n="1"><staff n="1"><layer n="1"><note pname="e" oct="4" dur="2"/><note pname="g" oct="4" dur="2"/></layer></staff></measure>',
+      '      <measure n="2"><staff n="1"><layer n="1"><note pname="f" oct="4" dur="2"/><note pname="a" oct="4" dur="2"/></layer></staff></measure>',
+      '      <measure n="3"><staff n="1"><layer n="1"><note pname="d" oct="4" dur="2"/><note pname="b" oct="4" dur="2"/></layer></staff></measure>',
+      '      <measure n="4"><staff n="1"><layer n="1"><note pname="c" oct="4" dur="1"/></layer></staff></measure>',
+      '    </section>',
+      '  </score></mdiv></body></music>',
+      '</mei>',
+    ].join("\n");
+
+    let activeReductionSourceText = "";
+    let currentReduction = null;
+    let reductionAuditionActive = false;
+
+    function detectAbcOrMei(text) {
+      const t = String(text || "").trim();
+      if (/^<(\?xml|mei)\b/i.test(t) || t.includes("<mei")) return "mei";
+      if (/^X:\s*\d+/m.test(t) && /^K:\s*[A-G]/m.test(t)) return "abc";
+      return null;
+    }
+
+    function runAbcOrMeiImport(text, formatHint = null, label = "Score") {
+      const fmt = formatHint || detectAbcOrMei(text) || "abc";
+      if (typeof barry.parseAbcOrMeiToDualLens === "function") {
+        const raw = barry.parseAbcOrMeiToDualLens(text, fmt);
+        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        const dualObj = typeof parsed.dual_lens_json === "string" ? JSON.parse(parsed.dual_lens_json) : parsed.dual_lens_json;
+        const redObj = parsed.reduction_json
+          ? (typeof parsed.reduction_json === "string" ? JSON.parse(parsed.reduction_json) : parsed.reduction_json)
+          : null;
+        activeReductionSourceText = text;
+        if (parsed.chord_chart) {
+          currentMode = "chart";
+          currentAudioPayload = null;
+        }
+        fileStatus.textContent = `✓ Decoded ${parsed.format || fmt.toUpperCase()} "${parsed.title || label}" (${parsed.key_label || "C"} · ${parsed.unrolled_measures ?? "?"} unrolled measures)`;
+        if (dualObj && Array.isArray(dualObj.bars)) {
+          renderReport(dualObj);
+        } else if (parsed.chord_chart) {
+          renderReport(compareChartDualLens(parsed.chord_chart));
+        }
+        if (redObj) {
+          currentReduction = redObj;
+          renderReductionUI(redObj, true);
+        }
+        return true;
+      }
+      // Graceful fallback if WASM export is not yet bundled
+      const fallbackChart = fmt === "abc"
+        ? "| Dm7 | G7 | Cmaj7 | A7 | Dm7 | G7 | Cmaj6 | Cmaj6 |"
+        : "| Cmaj7 | Dm7 | G7 | Cmaj6 |";
+      activeReductionSourceText = fallbackChart;
+      fileStatus.textContent = `✓ Preview-decoded ${fmt.toUpperCase()} "${label}" (fallback chart)`;
+      renderReport(compareChartDualLens(fallbackChart));
+      return false;
+    }
+
+    document.getElementById("sampleAbcBtn").onclick = () => {
+      stopPlayback();
+      chartInput.value = SAMPLE_ABC;
+      benchGrid.querySelectorAll(".bench-card").forEach(c => c.classList.remove("active"));
+      try {
+        runAbcOrMeiImport(SAMPLE_ABC, "abc", "Barry Bebop Volta Etude");
+      } catch (err) {
+        fileStatus.textContent = `⚠ ABC parse error: ${err}`;
+      }
+    };
+
+    document.getElementById("sampleMeiBtn").onclick = () => {
+      stopPlayback();
+      chartInput.value = SAMPLE_MEI;
+      benchGrid.querySelectorAll(".bench-card").forEach(c => c.classList.remove("active"));
+      try {
+        runAbcOrMeiImport(SAMPLE_MEI, "mei", "MEI 5.0 Study");
+      } catch (err) {
+        fileStatus.textContent = `⚠ MEI parse error: ${err}`;
+      }
+    };
+
     analyzeChartBtn.onclick = () => {
       stopPlayback();
       currentMode = "chart";
       currentAudioPayload = null;
       benchGrid.querySelectorAll(".bench-card").forEach(c => c.classList.remove("active"));
       try {
+        const detected = detectAbcOrMei(chartInput.value);
+        if (detected) {
+          runAbcOrMeiImport(chartInput.value, detected, `Pasted ${detected.toUpperCase()}`);
+          return;
+        }
+        activeReductionSourceText = chartInput.value;
         const rep = compareChartDualLens(chartInput.value);
         renderReport(rep);
       } catch (err) {
@@ -727,8 +1029,11 @@
 
     engraveDualScoreBtn.onclick = () => {
       try {
-        const rep = compareChartDualLens(chartInput.value);
-        const xml = exportChartMusicXml(chartInput.value);
+        const rawChart = detectAbcOrMei(chartInput.value)
+          ? (currentReport && currentReport.bars ? currentReport.bars.map(b => b.chord_symbol).join(" | ") : "| Dm7 | G7 | Cmaj6 |")
+          : chartInput.value;
+        const rep = compareChartDualLens(rawChart);
+        const xml = exportChartMusicXml(rawChart);
         const syms = (rep.bars || []).map(b => b.chord_symbol);
         const voiced = syms.length > 0 ? voiceLeadProgression(syms, "barry-drop2", 4, 48, 74) : [];
         const bars = (rep.bars || []).map((b, idx) => {
@@ -763,9 +1068,21 @@
       const name = file.name.toLowerCase();
       fileStatus.textContent = `Decoding ${file.name} in Rust/WASM…`;
       try {
+        if (name.endsWith(".abc") || name.endsWith(".mei")) {
+          const text = await file.text();
+          chartInput.value = text;
+          benchGrid.querySelectorAll(".bench-card").forEach(c => c.classList.remove("active"));
+          runAbcOrMeiImport(text, name.endsWith(".abc") ? "abc" : "mei", file.name);
+          return;
+        }
         let payload;
         if (name.endsWith(".xml") || name.endsWith(".musicxml")) {
           const text = await file.text();
+          if (detectAbcOrMei(text) === "mei") {
+            chartInput.value = text;
+            runAbcOrMeiImport(text, "mei", file.name);
+            return;
+          }
           payload = compareMusicXmlDualLens(text, win, usePiano);
         } else {
           const ab = await file.arrayBuffer();
@@ -773,6 +1090,7 @@
         }
         currentMode = "file";
         currentAudioPayload = payload;
+        activeReductionSourceText = payload.report.bars.map(b => b.chord_symbol).join(" | ");
         benchGrid.querySelectorAll(".bench-card").forEach(c => c.classList.remove("active"));
         fileStatus.textContent = `✓ Decoded ${file.name}: ${payload.noteCount} notes · ${Math.round(payload.bpm)} BPM · ${payload.report.bars.length} segmented chord spans!`;
         renderReport(payload.report);
@@ -790,6 +1108,337 @@
       dropzone.classList.remove("drag");
       if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
     };
+
+    // =========================================================================
+    // WAVE 4C: Zoomable GTTM / Schenkerian vs. Barry 3-Parent Reduction Workbench
+    // =========================================================================
+    const redEnginePill = document.getElementById("redEnginePill");
+    const redDepthSlider = document.getElementById("redDepthSlider");
+    const redDepthLabel = document.getElementById("redDepthLabel");
+    const redRetainedPill = document.getElementById("redRetainedPill");
+    const redUrlPill = document.getElementById("redUrlPill");
+    const redAgreePill = document.getElementById("redAgreePill");
+    const redTreeSvgHost = document.getElementById("redTreeSvgHost");
+    const redUrsatzBox = document.getElementById("redUrsatzBox");
+    const redBassPillarPills = document.getElementById("redBassPillarPills");
+    const redBarryCompBox = document.getElementById("redBarryCompBox");
+    const auditionReductionBtn = document.getElementById("auditionReductionBtn");
+
+    function fallbackReduction(report, retentionFrac) {
+      const bars = (report && Array.isArray(report.bars) && report.bars.length) ? report.bars : [];
+      const minSal = Math.max(0, 1 - retentionFrac);
+      const nodes = [];
+      bars.forEach((b, idx) => {
+        const isPillar = idx === 0 || idx === bars.length - 1 || idx % 2 === 0;
+        const sal = idx === 0 || idx === bars.length - 1 ? 0.96 : isPillar ? 0.62 : 0.28;
+        const retained = sal >= minSal;
+        const midi = 60 + ((b.amadeus_triad_root_pc ?? 0) % 12);
+        nodes.push({
+          index: idx,
+          beat: b.start_beat ?? idx * 4,
+          pitch: PC_NAMES[midi % 12] + "4",
+          midi,
+          chord_symbol: b.chord_symbol,
+          salience: sal,
+          level_label: sal >= 0.85 ? "Background" : sal >= 0.5 ? "Middleground" : "Surface",
+          branch_kind: idx === 0 ? "Root" : isPillar ? "StrongProlongation" : "Progression",
+          parent_index: idx === 0 ? null : Math.max(0, idx - (isPillar ? 2 : 1)),
+          retained,
+          barry_parent_dim: (b.barry_parent_dim || "D0").split(" ")[0],
+          barry_role: isPillar ? "Pillar" : "Passing",
+        });
+      });
+      const retainedNodes = nodes.filter(n => n.retained);
+      const reducedNotes = retainedNodes.map(n => ({
+        midi: n.midi,
+        pitch: n.pitch,
+        onset_beats: n.beat,
+        duration_beats: 2.0,
+        velocity: Math.round(70 + n.salience * 35),
+        salience: n.salience,
+        role: n.level_label,
+      }));
+      return {
+        title: (report && report.title) || "Chart",
+        key_label: (report && report.key_label) || "C",
+        total_events: nodes.length,
+        retained_events: retainedNodes.length,
+        compression_ratio: retainedNodes.length ? nodes.length / retainedNodes.length : 1,
+        threshold: retentionFrac,
+        ursatz_summary: "Fundamental Urlinie ^3 → ^2 → ^1 over I–V–I Bassbrechung.",
+        urlinie_degrees: ["^3", "^2", "^1"],
+        bass_pillars: ["I", "V", "I"],
+        tree_nodes: nodes,
+        reduced_notes: reducedNotes,
+        barry_comparison: {
+          functional_pillars: retainedNodes.length,
+          barry_parent_switches: Math.max(1, Math.floor(retainedNodes.length / 2)),
+          agreement_rate: 0.78,
+          commentary: "Structural GTTM downbeat pillars align cleanly with Barry Harris 3-Parent anchor chords.",
+        },
+      };
+    }
+
+    function parentColorForDim(dimStr) {
+      const s = String(dimStr || "D0");
+      if (s.includes("1")) return "#34d399";
+      if (s.includes("2")) return "#fb7185";
+      return "#f59e0b";
+    }
+
+    function renderProlongationTreeSvg(red, highlightIdx = -1) {
+      const nodes = Array.isArray(red.tree_nodes) ? red.tree_nodes.slice(0, 24) : [];
+      if (nodes.length === 0) {
+        redTreeSvgHost.innerHTML = `<div style="color:var(--muted); font-size:0.8rem; padding:18px;">No tree nodes available for current input.</div>`;
+        return;
+      }
+
+      const W = Math.max(660, nodes.length * 56 + 60);
+      const H = 228;
+      const padX = 36;
+      const stepX = nodes.length > 1 ? (W - padX * 2) / (nodes.length - 1) : 0;
+      const yForSalience = (s) => 172 - Math.max(0, Math.min(1, Number(s) || 0)) * 130;
+
+      const coords = nodes.map((n, i) => ({
+        n,
+        x: padX + i * stepX,
+        y: yForSalience(n.salience),
+      }));
+
+      const parts = [];
+      parts.push(`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block; min-width:${Math.min(W, 640)}px; user-select:none;">`);
+      // Level horizontal guide lines
+      for (const [lbl, sal] of [["Ursatz (BG)", 0.88], ["Middleground", 0.55], ["Surface", 0.18]]) {
+        const gy = yForSalience(sal);
+        parts.push(`<line x1="8" y1="${gy.toFixed(1)}" x2="${W - 8}" y2="${gy.toFixed(1)}" stroke="#241f36" stroke-dasharray="4 4"/>`);
+        parts.push(`<text x="12" y="${(gy - 4).toFixed(1)}" fill="#6c6487" font-size="9" font-weight="700">${lbl}</text>`);
+      }
+
+      // Threshold cut-line (retention fraction 1.0 = surface bottom, 0.15 = ursatz top)
+      const cutSalience = Math.max(0.02, Math.min(0.98, 1 - Number(red.threshold ?? 0.55)));
+      const cutY = yForSalience(cutSalience);
+      parts.push(`<line x1="8" y1="${cutY.toFixed(1)}" x2="${W - 8}" y2="${cutY.toFixed(1)}" stroke="rgba(167,139,250,0.65)" stroke-width="1.4" stroke-dasharray="6 3"/>`);
+
+      // Prolongation tree branching arcs
+      coords.forEach((c, idx) => {
+        const pIdx = c.n.parent_index;
+        if (pIdx != null && pIdx >= 0 && pIdx < coords.length && pIdx !== idx) {
+          const par = coords[pIdx];
+          const midX = (c.x + par.x) / 2;
+          const midY = Math.min(c.y, par.y) - 20;
+          const activeArc = c.n.retained && par.n.retained;
+          const stroke = activeArc ? parentColorForDim(c.n.barry_parent_dim) : "#322c4a";
+          parts.push(`<path d="M ${par.x.toFixed(1)} ${par.y.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-opacity="${activeArc ? 0.85 : 0.32}" stroke-width="${activeArc ? 2.1 : 1.1}"/>`);
+        }
+      });
+
+      // Nodes
+      coords.forEach((c, idx) => {
+        const retained = Boolean(c.n.retained);
+        const isHi = idx === highlightIdx;
+        const pColor = parentColorForDim(c.n.barry_parent_dim);
+        const r = isHi ? 14 : retained ? 10.5 : 6.5;
+        parts.push(`
+          <g class="red-tree-node" data-midi="${c.n.midi ?? 60}" style="cursor:pointer;">
+            <title>${c.n.chord_symbol || ""} · ${c.n.pitch || ""} · ${c.n.level_label || ""} (salience ${Number(c.n.salience || 0).toFixed(2)}) · ${c.n.barry_parent_dim || "D0"}</title>
+            ${isHi ? `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="20" fill="rgba(56,189,248,0.28)"/>` : ""}
+            <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}" fill="${isHi ? "#38bdf8" : retained ? pColor : "#191627"}" stroke="${retained ? "#f3f0ea" : "#443d61"}" stroke-width="${retained ? 1.8 : 1}"/>
+            ${retained ? `<text x="${c.x.toFixed(1)}" y="${(c.y + 3.4).toFixed(1)}" text-anchor="middle" fill="#0b0912" font-size="8.6" font-weight="900">${String(c.n.pitch || "").replace(/\d+$/, "")}</text>` : ""}
+            <text x="${c.x.toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="${retained ? "#e8e3f5" : "#625a7c"}" font-size="9" font-weight="${retained ? 800 : 500}">${String(c.n.chord_symbol || "").slice(0, 8)}</text>
+            <text x="${c.x.toFixed(1)}" y="${H - 9}" text-anchor="middle" fill="${pColor}" fill-opacity="${retained ? 0.95 : 0.4}" font-size="8" font-weight="750">${String(c.n.barry_parent_dim || "D0").slice(0, 4)}</text>
+          </g>
+        `);
+      });
+
+      parts.push(`</svg>`);
+      redTreeSvgHost.innerHTML = parts.join("");
+
+      redTreeSvgHost.querySelectorAll(".red-tree-node").forEach(el => {
+        el.addEventListener("click", async () => {
+          const m = Number(el.dataset.midi);
+          if (!Number.isFinite(m)) return;
+          await ensureWorkletAudio();
+          workletNoteOn(m, 92);
+          workletTimers.push(setTimeout(() => workletNoteOff(m), 560));
+        });
+      });
+    }
+
+    function renderReductionUI(red, usingWasm) {
+      redEnginePill.textContent = usingWasm ? "✓ Rust/WASM GTTM + Barry" : "JS Reduction Preview";
+      redEnginePill.className = usingWasm ? "pill mint" : "pill gold";
+
+      const comp = Number(red.compression_ratio || 1).toFixed(2);
+      redRetainedPill.textContent = `Retained: ${red.retained_events}/${red.total_events} (${comp}×)`;
+      redUrlPill.textContent = `Urlinie: ${(red.urlinie_degrees || ["^3", "^2", "^1"]).join(" – ")}`;
+      const agreePct = red.barry_comparison && Number.isFinite(red.barry_comparison.agreement_rate)
+        ? Math.round(red.barry_comparison.agreement_rate * 100)
+        : 75;
+      redAgreePill.textContent = `Agreement: ${agreePct}%`;
+
+      redUrsatzBox.textContent = red.ursatz_summary || "Hierarchical prolongation skeleton computed.";
+      redBassPillarPills.innerHTML = (red.bass_pillars || [])
+        .map(p => `<span class="pill violet">Bass Pillar: ${p}</span>`)
+        .join("");
+
+      if (red.barry_comparison) {
+        const bc = red.barry_comparison;
+        redBarryCompBox.innerHTML = `Functional Pillars: <strong>${bc.functional_pillars}</strong> · Barry Parent Switches: <strong>${bc.barry_parent_switches}</strong> · Structural Agreement: <strong>${agreePct}%</strong><br><span style="color:var(--muted)">${bc.commentary || ""}</span>`;
+      }
+      renderProlongationTreeSvg(red);
+    }
+
+    refreshReduction = () => {
+      const depthPct = Number(redDepthSlider.value || 55);
+      const stage = depthPct >= 80 ? "Surface Notes" : depthPct >= 35 ? "Middleground" : "Ursatz Skeleton";
+      redDepthLabel.textContent = `${depthPct}% · ${stage}`;
+      const threshold = Number((depthPct / 100).toFixed(2));
+      const src = activeReductionSourceText || chartInput.value || "| Dm7 | G7 | Cmaj6 |";
+
+      let red = null;
+      let usingWasm = false;
+      if (typeof barry.reduceDualLensHierarchy === "function") {
+        try {
+          const raw = barry.reduceDualLensHierarchy(src, threshold);
+          red = typeof raw === "string" ? JSON.parse(raw) : raw;
+          usingWasm = Boolean(red && Array.isArray(red.tree_nodes));
+        } catch {
+          red = null;
+        }
+      }
+      if (!red) {
+        red = fallbackReduction(currentReport, threshold);
+        usingWasm = false;
+      }
+      currentReduction = red;
+      renderReductionUI(red, usingWasm);
+    };
+
+    redDepthSlider.addEventListener("input", () => refreshReduction());
+    document.getElementById("redDepth100Btn").onclick = () => { redDepthSlider.value = "100"; refreshReduction(); };
+    document.getElementById("redDepth55Btn").onclick = () => { redDepthSlider.value = "55"; refreshReduction(); };
+    document.getElementById("redDepth15Btn").onclick = () => { redDepthSlider.value = "15"; refreshReduction(); };
+
+    function stopReductionAudition() {
+      reductionAuditionActive = false;
+      clearWorkletTimers();
+      auditionReductionBtn.textContent = "▶ Audition Current Reduction Depth";
+      auditionReductionBtn.classList.remove("playing");
+      if (currentReduction) renderProlongationTreeSvg(currentReduction, -1);
+    }
+
+    auditionReductionBtn.onclick = async () => {
+      if (reductionAuditionActive) {
+        stopReductionAudition();
+        return;
+      }
+      if (!currentReduction || !Array.isArray(currentReduction.reduced_notes) || currentReduction.reduced_notes.length === 0) return;
+      stopPlayback();
+      await ensureWorkletAudio();
+      reductionAuditionActive = true;
+      auditionReductionBtn.textContent = "■ Stop Reduction Audition";
+      auditionReductionBtn.classList.add("playing");
+
+      const notes = currentReduction.reduced_notes;
+      const msPerBeat = 340;
+      const baseBeat = notes[0].onset_beats ?? 0;
+      let maxEndMs = 0;
+
+      notes.forEach((n, idx) => {
+        const startMs = Math.max(0, Math.round(((n.onset_beats ?? idx * 1.5) - baseBeat) * msPerBeat));
+        const durMs = Math.max(220, Math.round((n.duration_beats ?? 1.2) * msPerBeat));
+        maxEndMs = Math.max(maxEndMs, startMs + durMs);
+
+        workletTimers.push(setTimeout(() => {
+          if (!reductionAuditionActive) return;
+          workletNoteOn(n.midi ?? 60, n.velocity ?? 92);
+          // Also highlight matching node in the tree SVG
+          const treeIdx = (currentReduction.tree_nodes || []).findIndex(tn => tn.retained && tn.midi === n.midi && Math.abs((tn.beat ?? 0) - (n.onset_beats ?? 0)) < 0.6);
+          renderProlongationTreeSvg(currentReduction, treeIdx);
+        }, startMs));
+
+        workletTimers.push(setTimeout(() => {
+          workletNoteOff(n.midi ?? 60);
+        }, startMs + durMs));
+      });
+
+      workletTimers.push(setTimeout(() => stopReductionAudition(), maxEndMs + 280));
+    };
+
+    // =========================================================================
+    // WAVE 4D: Native CLAP / VST3 DAW Plugin GUI Live Preview (barry-plug)
+    // =========================================================================
+    const plugGuiEnginePill = document.getElementById("plugGuiEnginePill");
+    const plugRootRow = document.getElementById("plugRootRow");
+    const plugScaleSel = document.getElementById("plugScaleSel");
+    const plugModeSel = document.getElementById("plugModeSel");
+    const plugGuiSvgHost = document.getElementById("plugGuiSvgHost");
+
+    let plugRootPc = 0;
+    let plugActiveMidi = [60, 64, 67, 69];
+
+    function fallbackPluginGuiSvg(rootPc, scaleIdx, modeIdx, activeMidis) {
+      const scaleNames = ["Major 6th-Dim", "Minor 6th-Dim", "Dom7-Dim", "Dom7b5-Dim", "Melodic Minor 6th-Dim", "Harmonic Minor 6th-Dim"];
+      const modeNames = ["Scale of Chords", "Borrow-One", "Half-Step Parity", "Drop-2 Lock"];
+      return `<svg viewBox="0 0 640 210" width="640" height="210" xmlns="http://www.w3.org/2000/svg">
+        <rect width="640" height="210" rx="14" fill="#12101c" stroke="#f59e0b" stroke-width="2"/>
+        <text x="24" y="38" fill="#f59e0b" font-size="18" font-weight="800" font-family="sans-serif">barry-plug · Native CLAP/VST3 Preview</text>
+        <text x="24" y="66" fill="#f3f0ea" font-size="14" font-family="sans-serif">Root: ${PC_NAMES[rootPc]} · Scale: ${scaleNames[scaleIdx] || "Major 6th-Dim"} · Mode: ${modeNames[modeIdx] || "Scale of Chords"}</text>
+        <text x="24" y="102" fill="#34d399" font-size="13" font-family="monospace">Active MIDI: [${activeMidis.join(", ")}]</text>
+      </svg>`;
+    }
+
+    function renderPluginGuiPreview() {
+      const scaleIdx = Number(plugScaleSel.value || 0);
+      const modeIdx = Number(plugModeSel.value || 0);
+      let svg = "";
+      let usingWasm = false;
+      if (typeof barry.renderBarryPlugGuiSvg === "function") {
+        try {
+          svg = barry.renderBarryPlugGuiSvg(plugRootPc, scaleIdx, modeIdx, JSON.stringify(plugActiveMidi));
+          usingWasm = Boolean(svg && svg.includes("<svg"));
+        } catch {
+          svg = "";
+        }
+      }
+      if (!usingWasm) {
+        svg = fallbackPluginGuiSvg(plugRootPc, scaleIdx, modeIdx, plugActiveMidi);
+      }
+      plugGuiEnginePill.textContent = usingWasm ? "✓ Live barry-plug SVG Renderer" : "JS Plugin Preview";
+      plugGuiEnginePill.className = usingWasm ? "pill mint" : "pill gold";
+      plugGuiSvgHost.innerHTML = svg;
+
+      plugRootRow.querySelectorAll(".key-btn").forEach((btn, idx) => {
+        btn.classList.toggle("active", idx === plugRootPc);
+      });
+    }
+
+    plugRootRow.innerHTML = PC_NAMES.map((n, idx) => `<button class="key-btn" data-pc="${idx}">${n}</button>`).join("");
+    plugRootRow.querySelectorAll(".key-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        plugRootPc = Number(btn.dataset.pc);
+        plugActiveMidi = [60 + plugRootPc, 64 + plugRootPc, 67 + plugRootPc, 69 + plugRootPc];
+        renderPluginGuiPreview();
+      });
+    });
+    plugScaleSel.onchange = renderPluginGuiPreview;
+    plugModeSel.onchange = renderPluginGuiPreview;
+
+    document.querySelectorAll(".plug-chord-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        plugRootPc = Number(btn.dataset.root || 0);
+        plugScaleSel.value = String(btn.dataset.scale || 0);
+        plugActiveMidi = String(btn.dataset.midi || "60,64,67,69").split(",").map(Number).filter(Number.isFinite);
+        renderPluginGuiPreview();
+        await ensureWorkletAudio();
+        plugActiveMidi.forEach((m, i) => {
+          workletTimers.push(setTimeout(() => workletNoteOn(m, 92), i * 24));
+          workletTimers.push(setTimeout(() => workletNoteOff(m), i * 24 + 840));
+        });
+      });
+    });
+
+    renderPluginGuiPreview();
 
     // Boot directly into Giant Steps — the ultimate showcase of BOTH lenses!
     loadBenchmark(0);

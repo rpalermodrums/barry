@@ -571,6 +571,24 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Dual-Lens GTTM / Schenkerian vs. Barry 3-Parent hierarchical structural reduction
+    Reduce {
+        /// Standard slug, Dual-Lens benchmark slug, or chord chart text
+        input: String,
+        /// Retention depth threshold (`1.0` = all surface notes, `0.55` = middleground, `0.15` = Ursatz)
+        #[arg(long, default_value_t = 0.55)]
+        threshold: f64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Import `.abc` (with repeat/volta unrolling) or `.mei` 5.0 score into Dual-Lens & GTTM reduction
+    ImportAbc {
+        file: PathBuf,
+        #[arg(long, default_value_t = 0.55)]
+        threshold: f64,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn main() {
@@ -1699,6 +1717,88 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(badge) = &slice.active_motif_badge {
                     println!("  MotifMemory: {} — {}", badge.transform_label, badge.description);
                 }
+            }
+        }
+        Command::Reduce {
+            input,
+            threshold,
+            json,
+        } => {
+            let report = barry_core::reduce_dual_lens_hierarchy(&input, threshold)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!("Dual-Lens Structural Reduction: {} ({})", report.title, report.key_label);
+                println!("  {}", report.ursatz_summary);
+                println!(
+                    "  Urlinie: {}  |  Classical Pillars: {}  |  Barry D0/D1/D2 Switches: {}  |  Agreement: {:.0}%",
+                    report.urlinie_degrees.join("-"),
+                    report.barry_comparison.functional_pillars,
+                    report.barry_comparison.barry_parent_switches,
+                    report.barry_comparison.agreement_rate * 100.0
+                );
+                println!("  {}", report.barry_comparison.commentary);
+                for n in report.tree_nodes.iter().filter(|n| n.retained) {
+                    println!(
+                        "    [b.{:>4.1}] {:<8} {:<4} sal={:.2} {:<20} ({:<18}) | Barry {} ({})",
+                        n.beat + 1.0,
+                        n.chord_symbol,
+                        n.pitch,
+                        n.salience,
+                        n.level_label,
+                        n.branch_kind,
+                        n.barry_parent_dim,
+                        n.barry_role
+                    );
+                }
+            }
+        }
+        Command::ImportAbc {
+            file,
+            threshold,
+            json,
+        } => {
+            let text = std::fs::read_to_string(&file)?;
+            let ext = file
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let (title, key, meter, unrolled_measures, ptl) = if ext == "mei" || text.contains("<mei") {
+                let dec = amadeus_io::decode_mei(&text)?;
+                let unrolled = dec.score.unroll_repeats();
+                let um = unrolled.parts.first().map(|p| p.measures.len()).unwrap_or(0);
+                let tl = unrolled.to_timeline().map_values(|sn| sn.pitch);
+                let ptl = if tl.is_empty() {
+                    dec.timeline.map_values(|n| n.pitch)
+                } else {
+                    tl
+                };
+                let k = amadeus_core::Key::new(
+                    SpelledPitchClass::from_fifths(dec.key_fifths.clamp(-7, 7)),
+                    amadeus_core::KeyMode::Major,
+                );
+                (dec.title, k, dec.meter, um, ptl)
+            } else {
+                let dec = amadeus_io::decode_abc(&text)?;
+                let um = dec.unrolled_score.parts.first().map(|p| p.measures.len()).unwrap_or(0);
+                let tl = dec.unrolled_score.to_timeline().map_values(|sn| sn.pitch);
+                let ptl = if tl.is_empty() {
+                    dec.timeline.map_values(|n| n.pitch)
+                } else {
+                    tl
+                };
+                (dec.title, dec.key, dec.meter, um, ptl)
+            };
+            let report = barry_core::reduce_dual_lens_timeline(&title, &ptl, &key, meter, threshold);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "Imported `{}` ({}) · {} unrolled measures · {}",
+                    title, key, unrolled_measures, report.ursatz_summary
+                );
+                println!("  {}", report.barry_comparison.commentary);
             }
         }
     }

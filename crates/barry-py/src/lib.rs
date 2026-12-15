@@ -1055,6 +1055,73 @@ fn generate_jam_bar_slice_json(
     serde_json::to_string(&slice).map_err(to_py_err)
 }
 
+#[pyfunction]
+#[pyo3(signature = (input_text, threshold=0.55))]
+fn reduce_dual_lens_hierarchy_json(input_text: &str, threshold: f64) -> PyResult<String> {
+    let report = barry_core::reduce_dual_lens_hierarchy(input_text, threshold).map_err(to_py_err)?;
+    serde_json::to_string(&report).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (content, format_hint=None))]
+fn parse_abc_or_mei_to_dual_lens_json(
+    content: &str,
+    format_hint: Option<&str>,
+) -> PyResult<String> {
+    let trimmed = content.trim();
+    let hint = format_hint.unwrap_or("").to_ascii_lowercase();
+    let is_mei = hint == "mei" || trimmed.contains("<mei");
+    let (fmt, title, key, meter, unrolled_measures, ptl) = if is_mei {
+        let dec = amadeus_io::decode_mei(trimmed).map_err(to_py_err)?;
+        let unrolled = dec.score.unroll_repeats();
+        let um = unrolled.parts.first().map(|p| p.measures.len()).unwrap_or(0);
+        let tl = unrolled.to_timeline().map_values(|sn| sn.pitch);
+        let ptl = if tl.is_empty() {
+            dec.timeline.map_values(|n| n.pitch)
+        } else {
+            tl
+        };
+        let k = amadeus_core::Key::new(
+            SpelledPitchClass::from_fifths(dec.key_fifths.clamp(-7, 7)),
+            amadeus_core::KeyMode::Major,
+        );
+        ("mei", dec.title, k, dec.meter, um, ptl)
+    } else {
+        let dec = amadeus_io::decode_abc(trimmed).map_err(to_py_err)?;
+        let um = dec.unrolled_score.parts.first().map(|p| p.measures.len()).unwrap_or(0);
+        let tl = dec.unrolled_score.to_timeline().map_values(|sn| sn.pitch);
+        let ptl = if tl.is_empty() {
+            dec.timeline.map_values(|n| n.pitch)
+        } else {
+            tl
+        };
+        ("abc", dec.title, dec.key, dec.meter, um, ptl)
+    };
+    let dl = compare_notes_dual_lens(&title, fmt, &ptl, Rational::from_int(2), None);
+    let reduction = barry_core::reduce_dual_lens_timeline(&title, &ptl, &key, meter, 0.55);
+    let payload = serde_json::json!({
+        "format": fmt,
+        "title": title,
+        "key_label": key.to_string(),
+        "unrolled_measures": unrolled_measures,
+        "dual_lens": dl,
+        "reduction": reduction,
+    });
+    serde_json::to_string(&payload).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (root_pc=0, scale_idx=0, mode_idx=0, active_midi=vec![]))]
+fn render_barry_plug_gui_svg(
+    root_pc: u8,
+    scale_idx: u8,
+    mode_idx: u8,
+    active_midi: Vec<u8>,
+) -> String {
+    let snap = barry_core::barry_plug_gui_snapshot(root_pc, scale_idx, mode_idx, &active_midi, None);
+    barry_core::render_barry_plug_gui_svg(&snap)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -1120,5 +1187,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(export_jam_midi2_bytes, m)?)?;
     m.add_function(wrap_pyfunction!(xray_polyphonic_voicing_json, m)?)?;
     m.add_function(wrap_pyfunction!(generate_jam_bar_slice_json, m)?)?;
+    m.add_function(wrap_pyfunction!(reduce_dual_lens_hierarchy_json, m)?)?;
+    m.add_function(wrap_pyfunction!(parse_abc_or_mei_to_dual_lens_json, m)?)?;
+    m.add_function(wrap_pyfunction!(render_barry_plug_gui_svg, m)?)?;
     Ok(())
 }

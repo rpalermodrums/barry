@@ -20,19 +20,19 @@ flowchart TD
     PLUG["Native DAW Plugins\n(amadeus-plug & barry-plug · nih-plug CLAP+VST3)"]
   end
 
-  subgraph Barry["barry Workspace v0.4.0 (MIT OR Apache-2.0)"]
-    BC["barry-core (33 modules)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad/Rubato · Guitar · SM-2 · Benchmark\nDual-Geometry · Adaptive Swing · Voicing X-Ray · Piano Masters · MotifMemory"]
-    BW["barry-wasm (113 exports · 1,769 KB)\nwasm-bindgen + generateJamBarSlice + opt-in sf2 + MIDI 2.0"]
+  subgraph Barry["barry Workspace v0.5.0 (MIT OR Apache-2.0)"]
+    BC["barry-core (35 modules)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad · Guitar · SM-2 · Benchmark · Dual-Geometry\nVoicing X-Ray · Piano Masters · MotifMemory · Prolongation · Plug GUI"]
+    BW["barry-wasm (116 exports · 1,892 KB)\nwasm-bindgen + GTTM + ABC/MEI + Plug GUI + Bar-Slice + SF2 + MIDI 2.0"]
   end
 
-  subgraph Amadeus["amadeus Workspace v0.4.0 (MIT OR Apache-2.0)"]
-    AC["amadeus-core\nSL2(Z) Pitch · Rational Time · PS13s1 · 224 Forte/ToneRow\nFux 1st-5th Florid · Chew Spiral Array · VoSA · Dialect · Tuning"]
+  subgraph Amadeus["amadeus Workspace v0.5.0 (MIT OR Apache-2.0)"]
+    AC["amadeus-core\nSL2(Z) Pitch · Rational Time · GTTM/Schenker Reduction · PS13s1 · 224 Forte\nFux 1st-5th Florid · Chew Spiral Array · VoSA · Dialect · Tuning"]
     AX["amadeus-xenharmonic (ADR-005)\n128-bit EdoSet · Erv Wilson MOS · CPS · Regular Temperaments"]
-    AS["amadeus-score (ADR-001)\nHierarchical Score→Part→Measure→Voice DOM"]
-    AIO["amadeus-io\nMIDI/MPE · MIDI 2.0 UMP .midi2 · MTS .syx · OSC 1.0 · MXML 4 · .rntxt · **kern"]
+    AS["amadeus-score v2 (ADR-001 · Wave 4C)\nScore→Part→Measure DOM + unroll_repeats · Tuplets · Slurs · Hairpins"]
+    AIO["amadeus-io\nMIDI/MPE · MIDI 2.0 .midi2 · MTS .syx · OSC · MXML 4 · .abc · .mei 5 · .rntxt · **kern"]
     AA["amadeus-audio\nZero-Asset Rhodes/Piano + opt-in rustysynth SF2"]
     AWK["amadeus-worklet v2 (ADR-002 · Wave 4A)\n49.8 KB 6-Bus 32-Voice 512-Slot C-ABI WASM Synth"]
-    AW["amadeus-wasm (937 KB)\nwasm-bindgen"]
+    AW["amadeus-wasm (1,156 KB)\nwasm-bindgen"]
   end
 
   WEB --> BW
@@ -220,4 +220,17 @@ Horizon 3 completes all 14 ADRs while preserving a zero-weight deterministic Rus
 3. **Long-Range Multi-Chorus `MotifMemory` (`barry-core/src/motif_memory.rs`)**:
    - Extracts a 4–6 note `MotifSeed` in Chorus 1 / Bar 0 and evolves it across bars and choruses via `ExactCallback`, `SixthDimTranspose`, `RhythmicDisplacement`, `MelodicInversion`, and `ShoutDiminutionClimax`, surfacing live `active_motif_badge` callouts in `radio.html`.
 
-- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for Waves 4C–4D & Horizon 5, and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.4.0` publishing.
+## 10. Horizon 4 Waves 4C & 4D (`v0.5.0`) Subsystems: GTTM/Schenker, Score v2, ABC/MEI & Visual DAW Plugins
+
+1. **GTTM / Schenkerian vs. Barry 3-Parent Structural Reduction (`amadeus-core/src/reduction.rs` + `barry-core/src/prolongation.rs`)**:
+   - Deterministic `analyze_gttm_reduction` / `analyze_gttm_chord_reduction` scores every event by metric strength, duration, harmonic stability, and contour salience (`0.0..=1.0`), classifying `ReductionLevel` (`Foreground` → `Middleground` → `Background`), `ProlongationBranch`, Schenkerian *Urlinie* (`^5..^1`/`^3..^1`), and *Bassbrechung* (`I–V–I`).
+   - `barry-core::prolongation` overlays Barry Harris Diminished Parent ($D_0/D_1/D_2$) continuity onto each GTTM tree node via `reduceDualLensHierarchy(inputText, threshold)`, enabling `dual-lens.html` to zoom continuously (`100%` → `15%`) and audition the stripped-down prolongation live on `amadeus_worklet.wasm`.
+2. **`amadeus-score` v2 + Zero-Dep `.abc` & `.mei` 5.0 Codecs (`crates/amadeus-score/src/lib.rs`, `amadeus-io/src/{abc,mei}.rs`)**:
+   - `Score::unroll_repeats()` expands `RepeatStart`/`RepeatEnd`, 1st/2nd voltas, `DaCapo`, `DalSegno`, `Segno`, `ToCoda`, `Coda`, and `Fine` into linear performance timelines while preserving `TupletSpec`, `SlurMark`, `Hairpin`, `lyric`, and `ChordSymbolItem` across MusicXML 4.0 round-trips.
+   - Zero-dep WASM-safe ABC 2.1 (`decode_abc`/`encode_abc`) and MEI 5.0 XML (`decode_mei`/`encode_mei_score`) plug directly into `dual-lens.html` (`parseAbcOrMeiToDualLens`), `lab.html` (LAB 7), CLIs (`amadeus convert`, `barry import-abc`), and PyO3.
+3. **Lock-Free 60 FPS `nih-plug` `Editor` GUIs, Runtime `MTS-ESP` IPC & Cross-OS CI (`amadeus-plug/src/{gui,mts_master}.rs`, `barry-core/src/plug_gui.rs`, `barry-plug/src/gui.rs`, `.github/workflows/plugins.yml`)**:
+   - Both plugins implement `nih_plug::editor::Editor` over lock-free atomic state snapshots (`GuiState` / `BarryGuiState`) with zero audio-thread allocations and zero external GUI dependencies, sharing pure-Rust software RGBA rasterizers (`render_*_plug_gui_rgba`) and vector SVG renderers (`render_*_plug_gui_svg`, previewed live in `lab.html` LAB 8 and `dual-lens.html`).
+   - `amadeus-plug::mts_master` dynamically loads ODDSound `libMTS.dylib`/`libMTS.so` via `libc::dlopen`/`dlsym` to broadcast live microtonal tables DAW-wide with graceful `Standby` mode when `libMTS` is absent.
+   - `.github/workflows/plugins.yml` in both repos automates macOS Universal (`aarch64`+`x86_64`), Linux `x86_64`, and Windows `x86_64` `.clap` + `.vst3` releases.
+
+- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for Horizon 5 (`v0.6.0`–`v1.0.0`), and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.5.0` publishing.

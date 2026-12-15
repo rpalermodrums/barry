@@ -6,17 +6,19 @@ use amadeus_audio::{
     render_timeline, render_timeline_sf2, AuditionConfig, DrumGroove, SynthPatch,
 };
 use amadeus_core::{
-    Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
+    Chord, EqualTemperament, Key, KeyMode, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent,
+    Timeline,
 };
 use amadeus_io::{
-    decode_midi_pitched, decode_musicxml, encode_midi2_clip_bytes, encode_midi_bytes,
-    encode_musicxml_score, Midi2Options, MidiOptions, NoteEvent,
+    decode_abc, decode_mei, decode_midi_pitched, decode_musicxml, encode_midi2_clip_bytes,
+    encode_midi_bytes, encode_musicxml_score, Midi2Options, MidiOptions, NoteEvent,
 };
 use amadeus_score::{Score, ScoreNote};
 use barry_core::{
     all_5432_phrases, all_borrows, analyze_chorus_weimar, analyze_progression, analyze_solo_weimar,
     arrange_solo_piano, augmented_three_majors, augmented_three_minors, barry_chromatic_scale,
-    bipolar_morph, build_trio_arrangement, builtin_bebop_cells, builtin_chart_templates,
+    barry_plug_gui_snapshot, bipolar_morph, build_trio_arrangement, builtin_bebop_cells,
+    builtin_chart_templates,
     builtin_dual_lens_benchmarks, builtin_jazz_grammars, builtin_solo_pieces, builtin_standards,
     chromatic_scale_rule, classical_rosetta_catalog, collapse_ii_v_to_dominant,
     compare_chart_dual_lens, compare_notes_dual_lens, compute_reactive_comping,
@@ -33,7 +35,8 @@ use barry_core::{
     map_chord_to_scales, midi_channel_for_voice, modal_rosetta_catalog, monk_voicing_corpus,
     move_under_melody, parse_custom_chart, parse_improvisor_ls, parse_ireal_url,
     pretty_chord_waterfall, put_minor_in_front_of_dominants, realize_cell_over_chord,
-    reharmonize_progression, respond_to_player_fours, rhythm_before_notes_demo,
+    reduce_dual_lens_hierarchy, reduce_dual_lens_timeline, reharmonize_progression,
+    render_barry_plug_gui_svg, respond_to_player_fours, rhythm_before_notes_demo,
     run_dual_lens_corpus_benchmark, sixth_dim_triads, sixth_dim_two_voice,
     solve_barry_guitar_voicings, voice_lead_progression_style, xray_polyphonic_voicing,
     AugmentedParent, BarryDrill, BassFeelMode, BebopScaleFamily, BipolarMove, ChromaticSkipStyle,
@@ -5175,4 +5178,176 @@ pub fn xray_polyphonic_voicing_js(
         next_chord.as_deref(),
     );
     serde_json::to_string(&report).map_err(to_js_err)
+}
+
+// ============================================================================
+// Horizon 4 Wave 4C + 4D (v0.5.0): Dual-Lens GTTM Reduction, ABC/MEI & BarryPlug GUI SVG
+// ============================================================================
+
+/// Dual-Lens Hierarchical Reduction comparing Classical GTTM / Schenkerian prolongation pillars
+/// against Barry Harris 3-Parent (`D0`/`D1`/`D2`) genesis stability at retention `threshold` (`0.05..=1.0`).
+#[wasm_bindgen(js_name = "reduceDualLensHierarchy")]
+pub fn reduce_dual_lens_hierarchy_js(
+    input_text: &str,
+    threshold: f64,
+) -> Result<String, JsValue> {
+    let report = reduce_dual_lens_hierarchy(input_text, threshold).map_err(to_js_err)?;
+    serde_json::to_string(&report).map_err(to_js_err)
+}
+
+fn key_from_fifths(fifths: i16) -> Key {
+    let spc = SpelledPitchClass::from_fifths(fifths.clamp(-7, 7));
+    Key::new(spc, KeyMode::Major)
+}
+
+/// Auto-detect and parse `.abc` (ABC Notation with repeats/voltas), `.mei` (MEI 5.0 XML), or
+/// `.musicxml`, unroll all repeats/voltas via `Score::unroll_repeats`, and return synchronized
+/// Dual-Lens analysis, GTTM vs. Barry hierarchical reduction, and MusicXML 4.0 engraving XML.
+#[wasm_bindgen(js_name = "parseAbcOrMeiToDualLens")]
+pub fn parse_abc_or_mei_to_dual_lens_js(
+    content: &str,
+    format_hint: Option<String>,
+) -> Result<String, JsValue> {
+    let trimmed = content.trim();
+    if trimmed.is_empty() {
+        return Err(JsValue::from_str("Empty score content"));
+    }
+    let hint = format_hint
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    let lower_head: String = trimmed.chars().take(240).collect::<String>().to_ascii_lowercase();
+    let fmt = if hint == "mei" || lower_head.contains("<mei") {
+        "mei"
+    } else if hint == "musicxml"
+        || hint == "xml"
+        || lower_head.contains("<score-partwise")
+        || lower_head.contains("<score-timewise")
+    {
+        "musicxml"
+    } else {
+        "abc"
+    };
+
+    let (title, key, meter, unrolled_score, pitch_tl, explicit_chords): (
+        String,
+        Key,
+        Meter,
+        Score,
+        Timeline<Pitch>,
+        Vec<String>,
+    ) = match fmt {
+        "mei" => {
+            let dec = decode_mei(trimmed).map_err(to_js_err)?;
+            let unrolled = dec.score.unroll_repeats();
+            let tl_from_unrolled = unrolled.to_timeline().map_values(|sn| sn.pitch);
+            let ptl = if tl_from_unrolled.is_empty() {
+                dec.timeline.map_values(|n| n.pitch)
+            } else {
+                tl_from_unrolled
+            };
+            (
+                dec.title,
+                key_from_fifths(dec.key_fifths),
+                dec.meter,
+                unrolled,
+                ptl,
+                Vec::new(),
+            )
+        }
+        "musicxml" => {
+            let dec = decode_musicxml(trimmed).map_err(to_js_err)?;
+            let ptl = dec.timeline.map_values(|n| n.pitch);
+            let score = Score::from_timeline(
+                &dec.title,
+                &dec.timeline.map_values(|n| ScoreNote::new(n.pitch, n.velocity)),
+                dec.meter,
+                dec.key_fifths,
+                120.0,
+            );
+            (
+                dec.title,
+                key_from_fifths(dec.key_fifths),
+                dec.meter,
+                score,
+                ptl,
+                Vec::new(),
+            )
+        }
+        _ => {
+            let dec = decode_abc(trimmed).map_err(to_js_err)?;
+            let unrolled = dec.unrolled_score.clone();
+            let tl_from_unrolled = unrolled.to_timeline().map_values(|sn| sn.pitch);
+            let ptl = if tl_from_unrolled.is_empty() {
+                dec.timeline.map_values(|n| n.pitch)
+            } else {
+                tl_from_unrolled
+            };
+            let chs: Vec<String> = dec.chord_symbols.into_iter().map(|(_, s)| s).collect();
+            (dec.title, dec.key, dec.meter, unrolled, ptl, chs)
+        }
+    };
+
+    let unrolled_measures = unrolled_score
+        .parts
+        .first()
+        .map(|p| p.measures.len())
+        .unwrap_or(0);
+    let win = Rational::from_int(2);
+    let dl = compare_notes_dual_lens(&title, fmt, &pitch_tl, win, None);
+    let chord_chart = if !explicit_chords.is_empty() {
+        explicit_chords.join(" | ")
+    } else {
+        dl.bars
+            .iter()
+            .map(|b| b.chord_symbol.as_str())
+            .collect::<Vec<_>>()
+            .join(" | ")
+    };
+    let reduction = reduce_dual_lens_timeline(&title, &pitch_tl, &key, meter, 0.55);
+    let dual_lens_json = serde_json::to_string(&dl).map_err(to_js_err)?;
+    let reduction_json = serde_json::to_string(&reduction).map_err(to_js_err)?;
+    let musicxml = encode_musicxml_score(&unrolled_score);
+
+    #[derive(serde::Serialize)]
+    struct Out {
+        format: String,
+        title: String,
+        key_label: String,
+        unrolled_measures: usize,
+        chord_chart: String,
+        dual_lens_json: String,
+        reduction_json: String,
+        musicxml: String,
+    }
+    serde_json::to_string(&Out {
+        format: fmt.to_string(),
+        title,
+        key_label: key.to_string(),
+        unrolled_measures,
+        chord_chart,
+        dual_lens_json,
+        reduction_json,
+        musicxml,
+    })
+    .map_err(to_js_err)
+}
+
+/// Render the live interactive `barry-plug` CLAP/VST3 DAW Plugin GUI vector SVG showing the
+/// 4D `Q4` Diminished Hypercube, 8-degree 6th-Dim scale pills, and 2-octave incoming → harmonized keyboard.
+#[wasm_bindgen(js_name = "renderBarryPlugGuiSvg")]
+pub fn render_barry_plug_gui_svg_js(
+    root_pc: u8,
+    scale_idx: u8,
+    mode_idx: u8,
+    active_midi_json: &str,
+) -> String {
+    let active_midi: Vec<u8> = if active_midi_json.trim().is_empty() {
+        Vec::new()
+    } else {
+        serde_json::from_str(active_midi_json).unwrap_or_default()
+    };
+    let snap = barry_plug_gui_snapshot(root_pc, scale_idx, mode_idx, &active_midi, None);
+    render_barry_plug_gui_svg(&snap)
 }

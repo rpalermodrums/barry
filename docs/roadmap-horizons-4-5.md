@@ -1,6 +1,6 @@
 # Next-Generation Roadmap: Horizon 4 & Horizon 5 (`v0.4.0` → `v1.0.0`)
 
-> **Current Milestone (`v0.4.0` Lockstep — Wave 4A + Wave 4B Complete):** Horizons 1–3 + Horizon 4 Waves 4A & 4B delivered all **14 / 14 locked ADRs** ([`decisions.md`](./decisions.md)), **133 / 133 Rust tests** (`83` `amadeus` + `50` `barry`) + **6 / 6 `@barry-jazz/strudel`**, **`0` clippy/rustdoc warnings**, **11 live web studios + `v0.4.0` Offline PWA**, **`49.8 KB` 6-Bus 32-Voice `amadeus_worklet.wasm` v2** (`512`-slot scheduler, `0` imports), **6-Stem Live Console Mixer + Sub-10ms Streaming Jam** (`radio.html`), **Polyphonic CQT Voicing X-Ray Coach** (`poly-chord-mic.js` + `voicing_xray.rs`, `100%` 8-chord accuracy), **2-Hand Piano Masters & Conversational Bass** (`piano_masters.rs`), **Multi-Chorus `MotifMemory`** (`motif_memory.rs`), **`amadeus-xenharmonic`**, **MIDI 2.0 UMP `.midi2`**, **2 headless `nih-plug` CLAP/VST3 MIDI-FX plugins**, and **6 Open Educator Curriculum Kits**.
+> **Current Milestone (`v0.5.0` Lockstep — ALL of Horizon 4 Complete!):** Horizons 1–4 (Waves 4A–4D) delivered all **14 / 14 locked ADRs** ([`decisions.md`](./decisions.md)), **143 / 143 Rust tests** (`90` `amadeus` + `53` `barry`) + **6 / 6 `@barry-jazz/strudel`**, **`0` clippy/rustdoc warnings**, **11 live web studios + `v0.5.0` Offline PWA**, **GTTM / Schenkerian vs. Barry 3-Parent Structural Reduction** (`reduction.rs` + `prolongation.rs`), **`amadeus-score` v2 (`unroll_repeats`, tuplets, slurs, hairpins) + zero-dep `.abc` & `.mei` 5.0 codecs**, **60 FPS lock-free native `nih-plug` `Editor` GUIs (RGBA + SVG) + runtime `dlopen` `MTS-ESP` Master IPC + cross-OS `plugins.yml` CI**, **`49.8 KB` 6-Bus 32-Voice `amadeus_worklet.wasm` v2**, **Polyphonic CQT Voicing X-Ray Coach**, **2-Hand Piano Masters & `MotifMemory`**, **`amadeus-xenharmonic`**, **MIDI 2.0 UMP `.midi2`**, and **6 Open Educator Curriculum Kits**. **Next up: Horizon 5 (`v0.6.0` → `v1.0.0`)!**
 
 Stepping back from `v0.3.0`, a clear structural boundary emerges between what we have already solved (**local/chorus-level algebraic theory, deterministic synthesis, and browser/plugin foundations**) and the two leaps required to turn `amadeus` + `barry` into a **generational standard for musicians, DAW producers, musicologists, and AI systems**:
 
@@ -45,26 +45,26 @@ flowchart LR
 - [x] **Long-Range Thematic Motif Development (`motif_memory.rs`)**:
   - Extracts a 4–6 note `MotifSeed` in Chorus 1 / Bar 0 and develops it across bars & choruses via `ExactCallback`, `SixthDimTranspose`, `RhythmicDisplacement`, `MelodicInversion`, and `ShoutDiminutionClimax` with a live **MotifMemory HUD** in `radio.html`.
 
-### [ ] Wave 4C — Hierarchical Tonal Reduction (GTTM / Schenker) & Full-Score Notation Codecs (`amadeus`) *(NEXT)*
-**The Gap Today:** `amadeus` excels at local chord/key/Spiral-Array windows and species counterpoint, while `amadeus-score` covers single-pass measures without repeat topologies, tuplets, ABC, or MEI.
+### [x] Wave 4C — Hierarchical Tonal Reduction (GTTM / Schenker) & Full-Score Notation Codecs (`amadeus` + `barry`) *(SHIPPED in `v0.5.0`)*
+**Shipped:** Deterministic GTTM/Schenkerian reducer (`amadeus-core/src/reduction.rs`) paired with Barry 3-Parent Dual-Lens prolongation (`barry-core/src/prolongation.rs`), `amadeus-score` v2 (`Score::unroll_repeats`, `TupletSpec`, `SlurMark`, `Hairpin`, `NavigationMark`, `ChordSymbolItem`), and zero-dep `.abc` + `.mei` 5.0 codecs (`amadeus-io/src/{abc,mei}.rs`) wired into `dual-lens.html` and `lab.html` (LAB 7).
 
-- **Hierarchical Structural Reduction (`amadeus-core::reduction`)**:
-  - Implement a deterministic **GTTM Time-Span & Prolongational Tree** reducer + **Schenkerian Structural Skeleton (*Urlinie* / *Bassbrechung*)** solver over `amadeus-score` and `Timeline<NoteEvent>`.
-  - Integrate into `dual-lens.html` as a **Zoomable Structural Reduction Slider** (drag from `100%` surface notes → middleground prolongations → `10%` background harmonic pillars, comparing classical prolongation against Barry's 3-parent genesis!).
-- **`amadeus-score` v2 + ABC Notation & MEI Codecs (`amadeus-io`)**:
-  - Add repeat structure unrolling (`1st/2nd` volta endings, `D.C.` / `D.S. al Coda`), arbitrary nested tuplets (`3:2`, `5:4`, `7:4`), slurs, hairpins, lyrics, and chord-symbol staff items.
-  - Add zero-dependency **ABC Notation** (`.abc` — unlocking tens of thousands of public-domain folk & lead-sheet tunes) and **MEI (Music Encoding Initiative)** import/export.
+- [x] **Hierarchical Structural Reduction (`amadeus-core::reduction` + `barry-core::prolongation`)**:
+  - Deterministic `analyze_gttm_reduction`, `analyze_gttm_chord_reduction`, and `reduce_at_threshold` computing metric/duration/harmonic/contour salience, `ReductionLevel`, `ProlongationBranch`, Schenkerian *Urlinie* (`^5..^1` / `^3..^1`) and *Bassbrechung* (`I–V–I`).
+  - Integrated into `dual-lens.html` as a **Zoomable Structural Reduction Slider** (`100%` Surface → `55%` Middleground → `15%` *Ursatz*) with live **Prolongation Tree SVG** + **▶ Audition Current Reduction Depth** via `amadeus_worklet.wasm`.
+- [x] **`amadeus-score` v2 + ABC Notation & MEI 5.0 Codecs (`amadeus-io`)**:
+  - `Score::unroll_repeats()` (RepeatStart/RepeatEnd, voltas, `DaCapo`, `DalSegno`, `Segno`, `ToCoda`, `Coda`, `Fine`), tuplets, slurs, hairpins, lyrics, and chord symbols preserved across MusicXML 4.0 round-trips.
+  - Zero-dependency WASM-safe `decode_abc`/`encode_abc` (ABC 2.1 with repeats/voltas) and `decode_mei`/`encode_mei_score` (MEI 5.0 XML) wired into `dual-lens.html`, `lab.html`, CLIs, and PyO3.
 
-### Wave 4D — 60 FPS Native DAW Plugin GUIs, Live `MTS-ESP` Master & Cross-Platform Plugin Matrix
-**The Gap Today:** `amadeus-plug` and `barry-plug` run as parameter-only headless CLAP/VST3 plugins, and MTS tuning exports `.syx` files / tables rather than driving an active session-wide IPC bus.
+### [x] Wave 4D — 60 FPS Native DAW Plugin GUIs, Live `MTS-ESP` Master & Cross-Platform Plugin Matrix *(SHIPPED in `v0.5.0`)*
+**Shipped:** Lock-free atomic `nih_plug::editor::Editor` implementations with software RGBA framebuffers and crisp SVG previews in both `amadeus-plug` and `barry-plug` (zero external GUI crates, zero audio-thread allocations), runtime `dlopen` `MtsEspMaster` (`libMTS.dylib`/`libMTS.so` with safe `Standby` fallback), and cross-OS `.github/workflows/plugins.yml` in both repos.
 
-- **Embedded 60 FPS Vector Plugin GUIs (`nih_plug_vizia` / `nih_plug_egui`)**:
-  - **`barry-plug` UI**: Live 4D $Q_4$ Diminished Hypercube widget, interactive 8-degree 6th-Dim keyboard strip highlighting incoming MIDI → harmonized Barry Drop-2 / Borrow / 5-Horn Supersax notes, and scale/borrow pads.
-  - **`amadeus-plug` UI**: Live Neo-Riemannian Tonnetz + Chew Spiral Array tension meter + tuning/temperament selector.
-- **Live ODDSound `MTS-ESP` Master Broadcaster (`amadeus-plug`)**:
-  - Optional runtime dynamic loader for `libMTS` master IPC so dropping `amadeus-plug` onto one DAW track retunes every MTS-ESP-compatible synth across the entire project instantaneously.
-- **Automated Cross-Platform Plugin Release Matrix**:
-  - GitHub Actions workflow building & archiving macOS Universal (`x86_64` + `aarch64`), Linux, and Windows `.clap` + `.vst3` bundles on every tagged release.
+- [x] **Embedded 60 FPS Vector/RGBA Plugin GUIs (`amadeus-plug::gui` & `barry-core::plug_gui` / `barry-plug::gui`)**:
+  - **`barry-plug` UI**: Live 4D $Q_4$ Diminished Hypercube, 8-degree 6th-Dim scale pills, 2-octave incoming → harmonized keyboard strip, and live `renderBarryPlugGuiSvg` preview inside `dual-lens.html`.
+  - **`amadeus-plug` UI**: Live Neo-Riemannian Tonnetz + Chew 3D Spiral Array tensile strain + active tuning & `MTS-ESP` status, plus live `renderAmadeusPlugGuiSvg` preview in `lab.html` (LAB 8).
+- [x] **Live ODDSound `MTS-ESP` Master Broadcaster (`amadeus-plug/src/mts_master.rs`)**:
+  - Runtime `libc::dlopen`/`dlsym` loader for `libMTS` master IPC with graceful `Standby` mode when `libMTS` is absent.
+- [x] **Automated Cross-Platform Plugin Release Matrix (`.github/workflows/plugins.yml`)**:
+  - GitHub Actions workflows in both repos building & archiving macOS Universal (`aarch64` + `x86_64`), Linux `x86_64`, and Windows `x86_64` `.clap` + `.vst3` bundles via `scripts/bundle-plugins.sh`.
 
 ---
 
@@ -113,6 +113,6 @@ flowchart LR
 | Order | Milestone | Target Version | High-Impact Reason to Build Next |
 |---:|---|---|---|
 | **1** | **✓ [DONE] Wave 4A + 4B** — 6-Bus Real-Time Ensemble `AudioWorklet` (`49.8 KB`), Beat-Lookahead Streaming Jam, 6-Stem Mixer, Polyphonic CQT Chord Coach, 2-Hand Piano Masters & Multi-Chorus `MotifMemory` | **`v0.4.0`** | **Shipped & Verified (`133/133` tests)** — `radio.html` & `practice.html` now stream live on every beat with polyphonic CQT X-Ray. |
-| **2** | **Wave 4C + 4D** — GTTM/Schenker Structural Reduction, ABC/MEI + Repeats/Tuplets (`amadeus-score` v2), 60 FPS Plugin GUIs & Live `MTS-ESP` Master | **`v0.5.0`** | **Next up** — completes whole-piece musicological depth in `amadeus` and elevates `amadeus-plug` / `barry-plug` into flagship visual DAW plugins. |
-| **3** | **Wave 5A + 5B** — `amadeus-mcp` & `barry-mcp` AI Agent Servers + Optional `Candle`/ONNX/WebGPU Audio-to-Score & Groove Sidecars | **`v0.6.0`–`v0.7.0`** | Positions `amadeus` + `barry` as the definitive symbolic music engine for the AI ecosystem + local audio transcription X-Ray. |
+| **2** | **✓ [DONE] Wave 4C + 4D** — GTTM/Schenker Structural Reduction, ABC/MEI + Repeats/Tuplets (`amadeus-score` v2), 60 FPS Native Plugin GUIs, Live `MTS-ESP` IPC & Cross-OS `plugins.yml` | **`v0.5.0`** | **Shipped & Verified (`143/143` tests)** — completes ALL of Horizon 4! |
+| **3** | **Wave 5A + 5B** — `amadeus-mcp` & `barry-mcp` AI Agent Servers + Optional `Candle`/ONNX/WebGPU Audio-to-Score & Groove Sidecars | **`v0.6.0`–`v0.7.0`** | **Next up** — positions `amadeus` + `barry` as the definitive symbolic music engine for the AI ecosystem + local audio transcription X-Ray. |
 | **4** | **Wave 5C + 5D + 5E** — WebRTC Collaborative Jam Room, 1,000-Work Corpus Monograph, Parser Fuzzing, Tauri App & Lockstep `1.0` | **`v0.8.0` → `v1.0.0`** | Multi-player social musicianship, landmark empirical publication, and rock-solid `1.0` public launch. |
