@@ -185,7 +185,30 @@
             <option value="1.0" selected>Standard Tempo (1.00×)</option>
           </select>
         </label>
+        <button id="togglePracticeChartBtn" style="margin-left:auto; border-color:rgba(245,158,11,0.45); color:#fde68a;" title="Paste any Real Book chart, irealb:// URL, or Impro-Visor .ls leadsheet and trade 4s with Barry Harris X-Ray!">📝 Paste Chart / irealb:// / .ls</button>
       </div>
+    </section>
+
+    <!-- Custom Chart / iReal Pro / Impro-Visor .ls Practice Studio (Q11-A "iReal Pro with a Brain") -->
+    <section class="card" id="practiceChartPanel" style="display:none; border-color:rgba(245,158,11,0.42);">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <strong style="font-size:0.92rem; color:var(--gold)">📝 Practice Over ANY Chart · Real Book · <code>irealb://</code> · Impro-Visor <code>.ls</code></strong>
+          <span style="font-size:0.75rem; color:var(--muted); margin-left:6px;">Auto-detects format &amp; builds instant Barry 6th-Dim X-Ray</span>
+        </div>
+        <div class="row" style="gap:6px;">
+          <button id="loadSampleIrealBtn" style="font-size:0.74rem; padding:5px 10px;">🔗 Sample irealb://</button>
+          <button id="loadSampleLsBtn" style="font-size:0.74rem; padding:5px 10px;">📄 Sample .ls</button>
+          <button id="usePracticeChartBtn" class="btn-primary" style="font-size:0.78rem; padding:6px 12px;">▶ Trade 4s on This Chart</button>
+          <button id="closePracticeChartBtn" style="font-size:0.74rem; padding:5px 9px;">✕</button>
+        </div>
+      </div>
+      <textarea id="practiceChartInput" spellcheck="false" style="width:100%; min-height:82px; border-radius:9px; border:1px solid var(--border); background:#090b10; color:var(--text); padding:9px 11px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.8rem; resize:vertical;" placeholder="Paste chord chart (| Dm7 | G7 | Cmaj7 | A7alt |), irealb:// URL, or Impro-Visor .ls leadsheet..."></textarea>
+      <div class="row" style="justify-content:space-between; font-size:0.76rem;">
+        <span id="practiceChartStatus" style="color:var(--mint); font-weight:650;">Ready — paste any chart or click Sample irealb://</span>
+        <span style="color:var(--muted)">Live Trading-4s + Weimar Fingerprint + Barry 6th-Dim Coach work on custom charts!</span>
+      </div>
+      <div id="practiceXrayStrip" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:6px;"></div>
     </section>
 
     <!-- Live Spotlight Stage -->
@@ -264,8 +287,13 @@
 
   <script type="module">
     import init, {
+      chartTemplates,
+      exportImprovisorLs,
+      exportIrealUrl,
       jamCatalog,
+      parseCustomChart,
       previewJamChorus,
+      setJamCustomChart,
       setJamFrontline,
       setJamSoloStretch,
       setJamSoloTaste,
@@ -304,6 +332,16 @@
     const answerBarsList = document.getElementById("answerBarsList");
     const chordStrip = document.getElementById("chordStrip");
     const bandStatusLbl = document.getElementById("bandStatusLbl");
+    const togglePracticeChartBtn = document.getElementById("togglePracticeChartBtn");
+    const practiceChartPanel = document.getElementById("practiceChartPanel");
+    const practiceChartInput = document.getElementById("practiceChartInput");
+    const practiceChartStatus = document.getElementById("practiceChartStatus");
+    const practiceXrayStrip = document.getElementById("practiceXrayStrip");
+    const loadSampleIrealBtn = document.getElementById("loadSampleIrealBtn");
+    const loadSampleLsBtn = document.getElementById("loadSampleLsBtn");
+    const usePracticeChartBtn = document.getElementById("usePracticeChartBtn");
+    const closePracticeChartBtn = document.getElementById("closePracticeChartBtn");
+    let activeCustomChart = "";
 
     for (const s of catalog.songs) {
       const opt = document.createElement("option");
@@ -545,7 +583,7 @@
       const userStartBar = blockIdx * 4;
       const resp = tradeFoursRespond(
         cur.data.songSlug,
-        "",
+        cur.data.songSlug === "__custom__" ? activeCustomChart : "",
         notes,
         userStartBar,
         4,
@@ -589,6 +627,7 @@
       setJamSoloStretch("inside");
       setJamSoloTaste("storyteller");
       setJamFrontline("single");
+      setJamCustomChart(songSel.value === "__custom__" ? activeCustomChart : "");
       currentPreview = previewJamChorus(songSel.value, compSel.value, "comp", 1, seed, 0, Number(tempoSel.value));
       renderChordRibbon(currentPreview);
       if (currentPreview.progressionBars && currentPreview.progressionBars[0]) {
@@ -596,6 +635,80 @@
         spotScale.textContent = `6th-Dim Scale: ${currentPreview.progressionBars[0].scale_name}`;
       }
     }
+
+    // Custom Chart / iReal Pro / Impro-Visor .ls live X-Ray + Load into Trading 4s!
+    function renderPracticeXray(text) {
+      if (!text || !text.trim()) {
+        practiceChartStatus.textContent = "Paste any Real Book chart, irealb:// URL, or Impro-Visor .ls leadsheet.";
+        practiceChartStatus.style.color = "var(--muted)";
+        practiceXrayStrip.innerHTML = "";
+        return null;
+      }
+      try {
+        const parsed = parseCustomChart(text);
+        const fmt = text.trim().toLowerCase().startsWith("ireal")
+          ? "iReal Pro URL"
+          : (text.trim().startsWith("(") ? "Impro-Visor .ls" : "Chord Chart");
+        practiceChartStatus.textContent = `✓ ${fmt}: "${parsed.title}" (${parsed.key_label} · ${parsed.total_bars} bars · ${Math.round(parsed.default_bpm)} BPM)`;
+        practiceChartStatus.style.color = "var(--mint)";
+        practiceXrayStrip.innerHTML = (parsed.bars || []).slice(0, 16).map(b => `
+          <div style="padding:6px 8px; border-radius:8px; background:var(--soft); border:1px solid var(--border); font-size:0.74rem;">
+            <div style="display:flex; justify-content:space-between; color:var(--gold); font-weight:750;">
+              <span>Bar ${b.bar_index + 1} · ${b.chord_symbol}</span>
+              <span style="color:var(--violet)">${b.parent_dim}</span>
+            </div>
+            <div style="color:var(--sky); margin-top:2px;">${b.scale_name}</div>
+            <div style="color:var(--muted); font-size:0.69rem; margin-top:2px;">${b.movement_hint}</div>
+          </div>
+        `).join("");
+        return parsed;
+      } catch (err) {
+        practiceChartStatus.textContent = `Parse error: ${err}`;
+        practiceChartStatus.style.color = "var(--rose)";
+        practiceXrayStrip.innerHTML = "";
+        return null;
+      }
+    }
+
+    const practiceTemplates = chartTemplates();
+    const blueBossaTpl = practiceTemplates.find(t => t.slug === "blue-bossa") || practiceTemplates[0];
+    practiceChartInput.value = blueBossaTpl ? blueBossaTpl.chart_text : "| Dm7 | G7 | Cmaj7 | A7alt |";
+
+    togglePracticeChartBtn.onclick = () => {
+      const show = practiceChartPanel.style.display === "none";
+      practiceChartPanel.style.display = show ? "flex" : "none";
+      if (show) renderPracticeXray(practiceChartInput.value);
+    };
+    closePracticeChartBtn.onclick = () => { practiceChartPanel.style.display = "none"; };
+    practiceChartInput.addEventListener("input", () => renderPracticeXray(practiceChartInput.value));
+
+    loadSampleIrealBtn.onclick = () => {
+      const sampleText = blueBossaTpl ? blueBossaTpl.chart_text : "| Dm7 | G7 | Cmaj7 | A7alt |";
+      practiceChartInput.value = exportIrealUrl(sampleText, "Barry Practice");
+      renderPracticeXray(practiceChartInput.value);
+    };
+    loadSampleLsBtn.onclick = () => {
+      const sampleText = blueBossaTpl ? blueBossaTpl.chart_text : "| Dm7 | G7 | Cmaj7 | A7alt |";
+      practiceChartInput.value = exportImprovisorLs(sampleText, "Barry Practice");
+      renderPracticeXray(practiceChartInput.value);
+    };
+
+    usePracticeChartBtn.onclick = () => {
+      const parsed = renderPracticeXray(practiceChartInput.value);
+      if (!parsed) return;
+      activeCustomChart = practiceChartInput.value;
+      setJamCustomChart(activeCustomChart);
+      let opt = [...songSel.options].find(o => o.value === "__custom__");
+      if (!opt) {
+        opt = document.createElement("option");
+        opt.value = "__custom__";
+        songSel.insertBefore(opt, songSel.firstChild);
+      }
+      opt.textContent = `📝 Custom: ${parsed.title} (${parsed.total_bars} bars · ${Math.round(parsed.default_bpm)} BPM)`;
+      songSel.value = "__custom__";
+      refreshPreview();
+      if (playing) { stopPractice(); startPractice(); }
+    };
 
     async function pumpBacking(gen) {
       if (!playing || gen !== sessionGen || workerBusy) return;
@@ -624,6 +737,7 @@
           bassEnabled: true,
           compEnabled: true,
           soloEnabled: false,
+          customChart: songSel.value === "__custom__" ? activeCustomChart : "",
         });
         if (!playing || gen !== sessionGen) { workerBusy = false; return; }
         const src = audioCtx.createBufferSource();
@@ -752,7 +866,17 @@
         { onset_beat: 12.0, duration_beats: 2.0, midi: 67, velocity: 92 },
       ];
       const bpm = currentPreview ? currentPreview.bpm : 148;
-      const resp = tradeFoursRespond(songSel.value, "", simNotes, 0, 4, bpm, 0.62, instSel.value, (seed += 19));
+      const resp = tradeFoursRespond(
+        songSel.value,
+        songSel.value === "__custom__" ? activeCustomChart : "",
+        simNotes,
+        0,
+        4,
+        bpm,
+        0.62,
+        instSel.value,
+        (seed += 19)
+      );
       renderCoachUI(resp);
       takeCounterPill.textContent = `Simulated 4-bar call (${simNotes.length} notes) → Barry answered!`;
       spotlight.classList.remove("your-turn");

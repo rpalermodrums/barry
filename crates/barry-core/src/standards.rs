@@ -13,6 +13,8 @@ pub struct JazzStandard {
     pub start_solo_pitch: Pitch,
     pub progression: Timeline<Chord>,
     pub melody: Option<Timeline<Pitch>>,
+    #[serde(default)]
+    pub provenance: String,
 }
 
 fn prog_from_pairs(pairs: &[(&str, i64)]) -> Timeline<Chord> {
@@ -62,28 +64,30 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Gm7", 2), ("C7", 2), ("Fm7", 2), ("Bb7", 2),
                 ("Am7b5", 4), ("D7alt", 4), ("Gm6", 8),
             ]),
+            // Original CC0 pedagogical Barry Harris guide-tone contrafact (3rds <-> 7ths + 6th-dim steps, 128 beats)
             melody: Some(mel_from_pairs(&[
-                // A1 (32 beats)
-                ("Eb5", 4, 1), ("D5", 2, 1), ("C5", 2, 1),
-                ("D5", 4, 1), ("C5", 2, 1), ("Bb4", 2, 1),
-                ("C5", 4, 1), ("Bb4", 2, 1), ("A4", 2, 1),
+                // A1 (32 beats): G4 -> Bb4 -> A4 -> G4 -> F4 -> G4 -> A4 -> Bb4 -> A4 -> G4
+                ("G4", 2, 1), ("Bb4", 2, 1), ("A4", 2, 1), ("C5", 2, 1),
+                ("D5", 2, 1), ("Bb4", 2, 1), ("G4", 4, 1),
+                ("G4", 2, 1), ("Eb5", 2, 1), ("C5", 2, 1), ("F#4", 2, 1),
+                ("A4", 4, 1), ("G4", 4, 1),
+                // A2 (32 beats): contrafact variation climbing through 6th-dim degrees
+                ("Bb4", 2, 1), ("D5", 2, 1), ("C5", 2, 1), ("A4", 2, 1),
+                ("D5", 4, 1), ("Bb4", 2, 1), ("G4", 2, 1),
+                ("C5", 2, 1), ("G4", 2, 1), ("Ab4", 2, 1), ("F#4", 2, 1),
+                ("G4", 4, 1), ("Bb4", 4, 1),
+                // B (32 beats): guide-tone pivot bridge
+                ("C5", 2, 1), ("G4", 2, 1), ("F#4", 2, 1), ("C5", 2, 1),
                 ("Bb4", 4, 1), ("G4", 4, 1),
-                // A2 (32 beats)
-                ("Eb5", 4, 1), ("D5", 2, 1), ("C5", 2, 1),
-                ("D5", 4, 1), ("C5", 2, 1), ("Bb4", 2, 1),
-                ("C5", 4, 1), ("Bb4", 2, 1), ("A4", 2, 1),
-                ("G4", 6, 1), ("A4", 2, 1),
-                // B (32 beats)
-                ("A4", 4, 1), ("F#4", 2, 1), ("A4", 2, 1),
-                ("G4", 6, 1), ("Bb4", 2, 1),
-                ("C5", 4, 1), ("C5", 2, 1), ("A4", 2, 1),
-                ("D5", 6, 1), ("D5", 2, 1),
-                // C (32 beats)
-                ("Eb5", 4, 1), ("D5", 2, 1), ("C5", 2, 1),
-                ("Bb4", 2, 1), ("A4", 2, 1), ("Ab4", 2, 1), ("G4", 2, 1),
-                ("C5", 4, 1), ("Bb4", 2, 1), ("A4", 2, 1),
-                ("G4", 8, 1),
+                ("Eb5", 2, 1), ("Bb4", 2, 1), ("A4", 2, 1), ("C5", 2, 1),
+                ("D5", 4, 1), ("F4", 4, 1),
+                // C (32 beats): descending chromatic turnaround contrafact home to Gm6
+                ("G4", 2, 1), ("C5", 2, 1), ("F#4", 2, 1), ("A4", 2, 1),
+                ("Bb4", 2, 1), ("E4", 2, 1), ("Ab4", 2, 1), ("D4", 2, 1),
+                ("G4", 2, 1), ("Eb5", 2, 1), ("C5", 2, 1), ("F#4", 2, 1),
+                ("A4", 4, 1), ("G4", 4, 1),
             ])),
+            provenance: "Changes: uncopyrightable standard jazz progression · Melody: Original CC0 Barry Harris guide-tone contrafact".into(),
         },
 
         // 2. RHYTHM CHANGES — Full 32-Bar AABA Form (128 beats)
@@ -113,6 +117,7 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Cm7", 2),    ("F7", 2), ("Bb6", 2), ("F7", 2),
             ]),
             melody: None,
+            provenance: "Changes: uncopyrightable standard jazz progression · No melody bundled (BYO or generative Barry solo)".into(),
         },
 
         // 3. ALL THE THINGS YOU ARE — Full 36-Bar AABA' Form (144 beats)
@@ -137,21 +142,31 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Dbmaj7", 4), ("Dbm6", 4), ("Cm7", 4), ("Bdim7", 4),
                 ("Bbm7", 4), ("Eb7", 4), ("Ab6", 4), ("Gm7b5", 2), ("C7alt", 2),
             ]),
+            // Original CC0 pedagogical Barry Harris 3rd-7th contrafact (144 beats)
             melody: Some(mel_from_pairs(&[
                 // A1 (32 beats)
-                ("Ab4", 4, 1), ("Db5", 4, 1), ("C5", 2, 1), ("Bb4", 2, 1), ("C5", 4, 1),
-                ("F4", 4, 1),  ("B4", 2, 1),  ("A4", 2, 1), ("G4", 8, 1),
+                ("C5", 2, 1), ("Eb5", 2, 1), ("Db5", 2, 1), ("Ab4", 2, 1),
+                ("G4", 2, 1), ("Bb4", 2, 1), ("C5", 4, 1),
+                ("C5", 2, 1), ("F4", 2, 1), ("F4", 2, 1), ("B4", 2, 1),
+                ("E5", 4, 1), ("G4", 4, 1),
                 // A2 (32 beats)
-                ("Eb5", 4, 1), ("Ab5", 4, 1), ("G5", 2, 1), ("F5", 2, 1), ("G5", 4, 1),
-                ("C5", 4, 1),  ("F#5", 2, 1), ("E5", 2, 1), ("D5", 8, 1),
+                ("G4", 2, 1), ("Bb4", 2, 1), ("Ab4", 2, 1), ("Eb5", 2, 1),
+                ("D5", 2, 1), ("F4", 2, 1), ("G4", 4, 1),
+                ("G4", 2, 1), ("C5", 2, 1), ("F#4", 2, 1), ("C5", 2, 1),
+                ("B4", 4, 1), ("D5", 4, 1),
                 // B Bridge (32 beats)
-                ("C5", 4, 1), ("D5", 2, 1), ("C5", 2, 1), ("B4", 8, 1),
-                ("A4", 4, 1), ("B4", 2, 1), ("A4", 2, 1), ("G#4", 4, 1), ("G4", 4, 1),
+                ("G4", 2, 1), ("C5", 2, 1), ("F#4", 2, 1), ("A4", 2, 1),
+                ("B4", 4, 1), ("D5", 4, 1),
+                ("E4", 2, 1), ("A4", 2, 1), ("D#4", 2, 1), ("A4", 2, 1),
+                ("G#4", 4, 1), ("Bb4", 4, 1),
                 // A3 Extended (48 beats)
-                ("Ab4", 4, 1), ("Db5", 4, 1), ("C5", 2, 1), ("Bb4", 2, 1), ("C5", 4, 1),
-                ("F5", 4, 1),  ("E5", 4, 1),  ("Eb5", 4, 1), ("D5", 4, 1),
-                ("Db5", 4, 1), ("C5", 2, 1),  ("Bb4", 2, 1), ("Ab4", 8, 1),
+                ("C5", 2, 1), ("Eb5", 2, 1), ("Db5", 2, 1), ("Ab4", 2, 1),
+                ("G4", 2, 1), ("Db5", 2, 1), ("C5", 4, 1),
+                ("F4", 4, 1), ("E4", 4, 1), ("G4", 4, 1), ("Ab4", 4, 1),
+                ("Ab4", 2, 1), ("Db5", 2, 1), ("G4", 2, 1), ("Db5", 2, 1),
+                ("C5", 4, 1), ("Bb4", 2, 1), ("E4", 2, 1),
             ])),
+            provenance: "Changes: uncopyrightable standard jazz progression · Melody: Original CC0 Barry Harris guide-tone contrafact".into(),
         },
 
         // 4. BB BEBOP BLUES — Full 12-Bar Form (48 beats)
@@ -176,6 +191,7 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Cm7", 2), ("F7", 2),
             ]),
             melody: None,
+            provenance: "Changes: uncopyrightable 12-bar blues progression · No melody bundled (BYO or generative Barry solo)".into(),
         },
 
         // 5. CHEROKEE — Full 64-Bar AABA Form (256 beats)
@@ -208,6 +224,7 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Bb6", 8),    ("Cm7", 4), ("F7", 4),
             ]),
             melody: None,
+            provenance: "Changes: uncopyrightable standard jazz progression · No melody bundled (BYO or generative Barry solo)".into(),
         },
 
         // 6. BLUE BOSSA — Full 16-Bar Form (64 beats)
@@ -228,6 +245,7 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Cm6", 4),   ("G7alt", 4),
             ]),
             melody: None,
+            provenance: "Changes: uncopyrightable standard jazz progression · No melody bundled (BYO or generative Barry solo)".into(),
         },
 
         // 7. SO WHAT / IMPRESSIONS — Full 32-Bar AABA Modal Form with Dorian II-III Sway (128 beats)
@@ -252,6 +270,7 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Dm7", 8), ("Em7", 4), ("Dm7", 4),
             ]),
             melody: None,
+            provenance: "Changes: uncopyrightable modal Dorian vamp · No melody bundled (BYO or generative Barry solo)".into(),
         },
 
         // 8. GIANT STEPS / THREE-PARENT MATRIX — Full 16-Bar Form (64 beats)
@@ -282,6 +301,7 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("C#m7", 2),   ("F#7", 2),
             ]),
             melody: None,
+            provenance: "Changes: uncopyrightable major-3rd symmetric cycle · No melody bundled (BYO or generative Barry solo)".into(),
         },
 
         // 9. MIDNIGHT C MINOR BLUES — Full 12-Bar Form (48 beats)
@@ -306,6 +326,7 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Dm7b5", 2), ("G7alt", 2),
             ]),
             melody: None,
+            provenance: "Changes: uncopyrightable 12-bar minor blues · No melody bundled (BYO or generative Barry solo)".into(),
         },
 
         // 10. MIDNIGHT CRATE-DIG SUITE — Full 16-Bar AB Form (64 beats)
@@ -324,6 +345,7 @@ pub fn builtin_standards() -> Vec<JazzStandard> {
                 ("Fm7b5", 4), ("Bb7alt", 4), ("Ebm6", 4), ("Fm7b5", 2), ("Bb7alt", 2),
             ]),
             melody: None,
+            provenance: "Original CC0 harmonic progression · No melody bundled (generative Barry solo)".into(),
         },
     ]
 }

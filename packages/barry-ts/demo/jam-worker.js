@@ -1,19 +1,31 @@
 import init, {
+  clearJamSoundFont,
   renderJamChorus,
   setJamCustomChart,
   setJamFrontline,
   setJamSoloInstrument,
   setJamSoloStretch,
   setJamSoloTaste,
+  setJamSoundFont,
   setJamSwingOverride,
 } from "../pkg/barry_wasm.js";
 
 const ready = init();
 
 self.onmessage = async (ev) => {
-  const { id, spec } = ev.data;
+  const { id, type, spec, bytes, program } = ev.data;
   try {
     await ready;
+    if (type === "setSf2") {
+      const info = setJamSoundFont(new Uint8Array(bytes), Number(program || 0));
+      self.postMessage({ id, ok: true, data: info });
+      return;
+    }
+    if (type === "clearSf2") {
+      clearJamSoundFont();
+      self.postMessage({ id, ok: true, data: { loaded: false } });
+      return;
+    }
     const t0 = performance.now();
     setJamSwingOverride(Number(spec.swingOverride || 0));
     setJamSoloStretch(spec.soloStretch || "auto");

@@ -2,7 +2,9 @@
 
 use std::cell::{Cell, RefCell};
 
-use amadeus_audio::{render_timeline, AuditionConfig, DrumGroove, SynthPatch};
+use amadeus_audio::{
+    render_timeline, render_timeline_sf2, AuditionConfig, DrumGroove, SynthPatch,
+};
 use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
@@ -21,7 +23,8 @@ use barry_core::{
     generate_pcfg_solo, generate_phrased_bebop_line, guitar_drop_cycle,
     harmonize_line_locked_hands, improvise_barry_solo_with_taste, insert_diminished_bridges,
     learn_grammar_from_notes, lookup_solo_piece, lookup_standard, map_chord_to_scales,
-    modal_rosetta_catalog, monk_voicing_corpus, move_under_melody, parse_custom_chart,
+    midi_channel_for_voice, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
+    parse_custom_chart,
     parse_improvisor_ls, parse_ireal_url, pretty_chord_waterfall, put_minor_in_front_of_dominants,
     realize_cell_over_chord, reharmonize_progression, respond_to_player_fours,
     rhythm_before_notes_demo, sixth_dim_triads, sixth_dim_two_voice, voice_lead_progression_style,
@@ -2781,6 +2784,49 @@ fn current_jam_frontline() -> FrontlineMode {
 
 thread_local! {
     static JAM_CUSTOM_CHART: RefCell<Option<String>> = const { RefCell::new(None) };
+    static JAM_SOUNDFONT: RefCell<Option<(Vec<u8>, i32)>> = const { RefCell::new(None) };
+}
+
+/// Load an opt-in local SoundFont2 (`.sf2`) buffer into browser WASM memory for `renderJamChorus`
+/// auditioning (pure-Rust `rustysynth`). Zero-asset DSP remains the default when no `.sf2` is loaded.
+#[wasm_bindgen(js_name = "setJamSoundFont")]
+pub fn set_jam_soundfont_js(sf2_bytes: &[u8], program: i32) -> Result<JsValue, JsValue> {
+    if sf2_bytes.len() < 12 || &sf2_bytes[0..4] != b"RIFF" || &sf2_bytes[8..12] != b"sfbk" {
+        return Err(JsValue::from_str(
+            "invalid SoundFont2 file (expected RIFF/sfbk `.sf2` header)",
+        ));
+    }
+    let prog = program.clamp(0, 127);
+    // Validate SoundFont parses cleanly via `rustysynth` on a tiny empty timeline probe
+    let probe_tl: Timeline<NoteEvent> = Timeline::from_events(Vec::new());
+    let probe_cfg = AuditionConfig {
+        sample_rate: 22_050,
+        tail_seconds: 0.02,
+        ..Default::default()
+    };
+    render_timeline_sf2(&probe_tl, sf2_bytes, &probe_cfg, prog).map_err(to_js_err)?;
+
+    let byte_len = sf2_bytes.len();
+    JAM_SOUNDFONT.with(|sf| *sf.borrow_mut() = Some((sf2_bytes.to_vec(), prog)));
+
+    #[derive(serde::Serialize)]
+    struct Sf2Status {
+        loaded: bool,
+        bytes: usize,
+        program: i32,
+    }
+    serde_wasm_bindgen::to_value(&Sf2Status {
+        loaded: true,
+        bytes: byte_len,
+        program: prog,
+    })
+    .map_err(to_js_err)
+}
+
+/// Clear any loaded local `.sf2` SoundFont and immediately return to zero-asset Rust/WASM DSP!
+#[wasm_bindgen(js_name = "clearJamSoundFont")]
+pub fn clear_jam_soundfont_js() {
+    JAM_SOUNDFONT.with(|sf| *sf.borrow_mut() = None);
 }
 
 /// Set (or clear with empty string) the active user-authored custom chord chart for Jam Radio (`song_slug = "__custom__"`).
@@ -2829,9 +2875,10 @@ fn swing_warp_beat(beat: f64, swing_ratio: f64) -> f64 {
     }
 }
 
-/// Pack multi-channel live MIDI events as a flat stride-5 `Vec<f64>`:
+/// Pack 10-channel Pro Mode live MIDI events as a flat stride-5 `Vec<f64>`:
 /// `[start_sec, duration_sec, channel_0_15, midi_note, velocity, ...]`.
-/// Channels: `0` Bass, `1` Comp, `2` Lead H1, `3` Counter H2, `4` Horn 3, `9` GM Jazz Drums.
+/// Channels: `0` Bass, `1` Comp, `2` Lead H1, `3` Counter H2, `4` Horn 3, `5` Horn 4,
+/// `6` Bari Sax / Horn 5, `7` Guide-Tone Shell Pad, `8` Sampler Chops, `9` GM Jazz Drums.
 fn build_live_midi_events(
     chorus: &JamChorus,
     bpm: f64,
@@ -2839,18 +2886,10 @@ fn build_live_midi_events(
     drums_enabled: bool,
 ) -> Vec<f64> {
     let spb = 60.0 / bpm;
-    let mut events: Vec<(f64, f64, u8, u8, u8)> = Vec::with_capacity(chorus.notes.len() + 256);
+    let mut events: Vec<(f64, f64, u8, u8, u8)> = Vec::with_capacity(chorus.notes.len() + 320);
 
     for n in &chorus.notes {
-        let ch: u8 = match n.voice_index {
-            0 => 0,
-            1..=4 => 1,
-            5 => 2,
-            6 => 3,
-            7 => 4,
-            8 => 5,
-            _ => 6,
-        };
+        let ch: u8 = midi_channel_for_voice(n.voice_index, chorus.solo_mode);
         let b0 = n.onset.to_f64();
         let b1 = (n.onset + n.duration).to_f64();
         let s0 = swing_warp_beat(b0, swing_ratio) * spb;
@@ -2858,6 +2897,18 @@ fn build_live_midi_events(
         let dur = (s1 - s0).max(0.035);
         let midi = (n.pitch.semitones() as i32 + 12).clamp(21, 108) as u8;
         events.push((s0, dur, ch, midi, n.velocity.clamp(1, 127)));
+    }
+
+    // Ch8 (`7`): Sustained Guide-Tone Shell Pad (3rd & 7th of each chord span) for lush DAW pads!
+    for bar in &chorus.progression_bars {
+        if let Ok(chord) = bar.chord_symbol.parse::<Chord>() {
+            let s0 = bar.start_beat * spb;
+            let dur = (bar.duration_beats * spb - 0.04).max(0.15);
+            for gt in chord.guide_tones().into_iter().take(2) {
+                let midi = (gt.in_octave(3).semitones() as i32 + 12).clamp(48, 72) as u8;
+                events.push((s0, dur, 7, midi, 58));
+            }
+        }
     }
 
     if drums_enabled {
@@ -3194,21 +3245,12 @@ pub fn render_jam_chorus_js(
     };
     let groove = resolve_groove(&chorus.groove_name);
 
-    // Multi-channel DAW-ready MIDI routing:
-    // ch 0 = Upright Bass, ch 1 = Piano/Rhodes Comp, ch 2 = Lead Horn (v5), ch 3 = Counter/Harmony Horn (v6), ch 4 = Horn 3 (v7)
+    // 10-Channel Pro Mode DAW-ready MIDI routing via canonical `midi_channel_for_voice`
     let evs: Vec<TimedEvent<NoteEvent>> = chorus
         .notes
         .iter()
         .map(|n| {
-            let midi_ch = match n.voice_index {
-                0 => 0,
-                1..=4 => 1,
-                5 => 2,
-                6 => 3,
-                7 => 4,
-                8 => 5,
-                _ => 6,
-            };
+            let midi_ch = midi_channel_for_voice(n.voice_index, chorus.solo_mode);
             TimedEvent::new(
                 n.onset,
                 n.duration,
@@ -3239,7 +3281,15 @@ pub fn render_jam_chorus_js(
         ..Default::default()
     };
 
-    let buf = render_timeline(&tl, &cfg, &EqualTemperament::default());
+    // Opt-in local SoundFont2 (`.sf2`) rendering when loaded; zero-asset DSP stays the instant default!
+    let sf2_buf = JAM_SOUNDFONT.with(|sf| {
+        sf.borrow()
+            .as_ref()
+            .and_then(|(bytes, prog)| render_timeline_sf2(&tl, bytes, &cfg, *prog).ok())
+    });
+    let used_sf2 = sf2_buf.is_some();
+    let buf = sf2_buf.unwrap_or_else(|| render_timeline(&tl, &cfg, &EqualTemperament::default()));
+    let _ = used_sf2;
     let musical_duration_sec = chorus.total_beats * spb;
 
     let midi_bytes = encode_midi_bytes(
@@ -4323,6 +4373,36 @@ pub fn list_bebop_cells_js() -> Result<JsValue, JsValue> {
     serde_wasm_bindgen::to_value(&builtin_bebop_cells()).map_err(to_js_err)
 }
 
+#[derive(serde::Serialize)]
+struct SoloistNoteJs {
+    onset_beat: f64,
+    duration_beats: f64,
+    pitch: String,
+    midi: u8,
+    velocity: u8,
+    device: String,
+    detail: String,
+    period_role: String,
+    extension_tag: String,
+}
+
+fn to_soloist_notes_js(notes: Vec<barry_core::SoloistNote>) -> Vec<SoloistNoteJs> {
+    notes
+        .into_iter()
+        .map(|n| SoloistNoteJs {
+            onset_beat: n.onset.to_f64(),
+            duration_beats: n.duration.to_f64(),
+            pitch: n.pitch.to_string(),
+            midi: (n.pitch.semitones() as i32 + 12).clamp(21, 108) as u8,
+            velocity: n.velocity,
+            device: n.device,
+            detail: n.detail,
+            period_role: n.period_role,
+            extension_tag: n.extension_tag,
+        })
+        .collect()
+}
+
 /// Generate a deterministic PCFG solo over `chords` using a named built-in jazz grammar.
 #[wasm_bindgen(js_name = "generatePcfgSolo")]
 pub fn generate_pcfg_solo_js(
@@ -4348,7 +4428,7 @@ pub fn generate_pcfg_solo_js(
     let prog = Timeline::from_events(evs);
     let start: Pitch = start_pitch.parse().map_err(to_js_err)?;
     let notes = generate_pcfg_solo(&grammar, &prog, start, seed as u64).map_err(to_js_err)?;
-    serde_wasm_bindgen::to_value(&notes).map_err(to_js_err)
+    serde_wasm_bindgen::to_value(&to_soloist_notes_js(notes)).map_err(to_js_err)
 }
 
 /// Realize a named Bebop Cell (`id`) over any chord symbol & anchor pitch.
@@ -4365,7 +4445,7 @@ pub fn realize_bebop_cell_js(
     let chord: Chord = chord_symbol.parse().map_err(to_js_err)?;
     let anchor: Pitch = anchor_pitch.parse().map_err(to_js_err)?;
     let notes = realize_cell_over_chord(&cell, &chord, anchor);
-    serde_wasm_bindgen::to_value(&notes).map_err(to_js_err)
+    serde_wasm_bindgen::to_value(&to_soloist_notes_js(notes)).map_err(to_js_err)
 }
 
 /// Learn an empirical PCFG `JazzGrammar` from a player's live MIDI take over `chords`.
@@ -4417,7 +4497,31 @@ pub fn voice_lead_progression_js(
         low_midi.unwrap_or(48),
         high_midi.unwrap_or(76),
     );
-    serde_wasm_bindgen::to_value(&slices).map_err(to_js_err)
+    #[derive(serde::Serialize)]
+    struct VoicedSliceJs {
+        onset_beat: f64,
+        duration_beats: f64,
+        chord_symbol: String,
+        style_used: String,
+        pitches: Vec<String>,
+        guide_tones: Vec<String>,
+        vl_l1_from_prev: u32,
+        barry_scale_hint: String,
+    }
+    let rows: Vec<VoicedSliceJs> = slices
+        .into_iter()
+        .map(|s| VoicedSliceJs {
+            onset_beat: s.onset.to_f64(),
+            duration_beats: s.duration.to_f64(),
+            chord_symbol: s.chord_symbol,
+            style_used: s.style_used,
+            pitches: s.pitches.into_iter().map(|p| p.to_string()).collect(),
+            guide_tones: s.guide_tones.into_iter().map(|p| p.to_string()).collect(),
+            vl_l1_from_prev: s.vl_l1_from_prev,
+            barry_scale_hint: s.barry_scale_hint,
+        })
+        .collect();
+    serde_wasm_bindgen::to_value(&rows).map_err(to_js_err)
 }
 
 /// Evaluate a Strudel/Alda-inspired Barry Movement Mini-DSL pattern into rational-timed voicings.

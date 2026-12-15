@@ -1909,3 +1909,82 @@ fn barry_movement_mini_dsl_rational_subdivision_proof() {
         "c(+1,-1) must widen voicing span in contrary motion"
     );
 }
+
+#[test]
+fn cc0_provenance_and_ten_channel_midi_pro_mode_proof() {
+    use barry_core::{
+        builtin_standards, harmonize_melody, midi_channel_for_voice, HarmonizeConfig, SoloMode,
+    };
+
+    // 1. Clean-Room CC0 Contrafact & Provenance Audit across all 10 built-in standards
+    let standards = builtin_standards();
+    assert_eq!(standards.len(), 10);
+    for std in &standards {
+        assert!(
+            !std.provenance.trim().is_empty(),
+            "standard `{}` must carry explicit provenance metadata",
+            std.slug
+        );
+        if let Some(ref mel) = std.melody {
+            assert!(
+                std.provenance.contains("CC0"),
+                "standard `{}` bundles a melody and MUST declare Original CC0 contrafact provenance: {}",
+                std.slug,
+                std.provenance
+            );
+            let res = harmonize_melody(mel, &std.progression, &HarmonizeConfig::default()).unwrap();
+            assert_eq!(res.timeline.len(), mel.len());
+        }
+    }
+
+    // 2. 10-Channel Pro Mode MIDI Voice -> Channel Map (`0..=8` + GM Drums on `9`)
+    assert_eq!(midi_channel_for_voice(0, SoloMode::BebopSolo), 0); // Ch1 Bass
+    for v in 1..=4 {
+        assert_eq!(midi_channel_for_voice(v, SoloMode::BebopSolo), 1); // Ch2 Comp
+    }
+    assert_eq!(midi_channel_for_voice(5, SoloMode::BebopSolo), 2); // Ch3 Lead H1
+    assert_eq!(midi_channel_for_voice(6, SoloMode::BebopSolo), 3); // Ch4 Counter/H2
+    assert_eq!(midi_channel_for_voice(7, SoloMode::BebopSolo), 4); // Ch5 Horn 3
+    assert_eq!(midi_channel_for_voice(8, SoloMode::BebopSolo), 5); // Ch6 Horn 4
+    assert_eq!(midi_channel_for_voice(9, SoloMode::BebopSolo), 6); // Ch7 Bari / H5
+    assert_eq!(midi_channel_for_voice(10, SoloMode::BebopSolo), 7); // Ch8 Guide-Tone Pad
+    assert_eq!(midi_channel_for_voice(11, SoloMode::BebopSolo), 8); // Ch9 Sampler Chops
+    assert_eq!(midi_channel_for_voice(2, SoloMode::SamplerChop), 8); // Ch9 Sampler Chops in MPC mode
+}
+
+#[test]
+fn ireal_custom_chart_trading_fours_and_weimar_proof() {
+    use barry_core::{
+        builtin_chart_templates, export_ireal_url, parse_custom_chart, respond_to_player_fours,
+        PlayerNote,
+    };
+
+    // Export Blue Bossa to an `irealb://` URL, auto-parse via `parse_custom_chart`, and Trade 4s!
+    let tpl = builtin_chart_templates()
+        .into_iter()
+        .find(|t| t.slug == "blue-bossa")
+        .unwrap();
+    let orig = parse_custom_chart(&tpl.chart_text).unwrap();
+    let url = export_ireal_url(&orig, "Practice User");
+    assert!(url.starts_with("irealb://"));
+
+    let parsed = parse_custom_chart(&url).unwrap();
+    assert_eq!(parsed.total_bars, 16);
+
+    // 4-bar player take over Bars 1–4 (`Cm6 | Cm6 | Fm7 | Fm7`)
+    let take = vec![
+        PlayerNote { onset_beat: 0.0, duration_beats: 1.0, midi: 63, velocity: 96 }, // Eb4 (b3 of Cm6)
+        PlayerNote { onset_beat: 1.5, duration_beats: 0.5, midi: 67, velocity: 100 }, // G4
+        PlayerNote { onset_beat: 2.0, duration_beats: 1.5, midi: 69, velocity: 98 }, // A4 (6 of Cm6)
+        PlayerNote { onset_beat: 8.0, duration_beats: 1.0, midi: 68, velocity: 96 }, // Ab4 (b3 of Fm7)
+        PlayerNote { onset_beat: 9.5, duration_beats: 0.5, midi: 65, velocity: 94 }, // F4
+        PlayerNote { onset_beat: 10.0, duration_beats: 2.0, midi: 63, velocity: 96 }, // Eb4 (b7 of Fm7)
+    ];
+
+    let resp = respond_to_player_fours(&take, &parsed.progression, 0, 4, 23);
+    assert_eq!(resp.audit.note_count, take.len());
+    assert!(resp.audit.downbeat_chord_tone_pct >= 75.0);
+    assert!(resp.answer_notes.len() >= 8);
+    assert_eq!(resp.weimar_profile.note_count, take.len());
+    assert!(!resp.weimar_profile.closest_archetypes.is_empty());
+}

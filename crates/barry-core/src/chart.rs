@@ -72,6 +72,7 @@ impl CustomChart {
             start_solo_pitch: self.start_solo_pitch,
             progression: self.progression.clone(),
             melody: None,
+            provenance: "User-supplied BYO chord chart · No melody bundled".into(),
         }
     }
 }

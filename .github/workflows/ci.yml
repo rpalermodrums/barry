@@ -1,4 +1,4 @@
-name: CI
+name: CI (Tri-Target Lockstep)
 
 on:
   push:
@@ -6,7 +6,31 @@ on:
   pull_request:
 
 jobs:
-  rust-and-wasm:
+  rust:
+    name: Rust Core, CLI & Mathematical Proofs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: barry
+      - uses: actions/checkout@v4
+        with:
+          repository: rpalermodrums/amadeus
+          path: amadeus
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux ALSA headers for rodio/cpal
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Check workspace targets (0 warnings)
+        working-directory: barry
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo check --workspace --all-targets
+      - name: Run full workspace test suite & proofs
+        working-directory: barry
+        run: cargo test --workspace
+
+  wasm-ts:
+    name: WASM (with SF2) & TypeScript Bridge
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,11 +43,34 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+      - uses: jetli/wasm-pack-action@v0.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build barry-wasm package (wasm32 + rustysynth SF2)
+        working-directory: barry
+        run: wasm-pack build crates/barry-wasm --target web --out-dir packages/barry-ts/pkg
+      - name: Type-check barry-ts & Strudel bridge
+        working-directory: barry/packages/barry-ts
+        run: npx -y typescript@5 tsc --noEmit
+
+  python:
+    name: Python PyO3 Superset Bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: barry
+      - uses: actions/checkout@v4
+        with:
+          repository: rpalermodrums/amadeus
+          path: amadeus
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Install Linux ALSA headers for rodio/cpal
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
-      - name: Test barry workspace & mathematical proofs
+      - name: Check barry-py extension crate
         working-directory: barry
-        run: cargo test --workspace
-      - name: Verify WASM target
-        working-directory: barry
-        run: cargo check --target wasm32-unknown-unknown -p barry-wasm
+        run: PYO3_PYTHON=$(which python3) cargo check --manifest-path crates/barry-py/Cargo.toml

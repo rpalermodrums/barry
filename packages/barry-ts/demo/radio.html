@@ -645,8 +645,9 @@
       <button id="togglePlayBtn" class="btn-primary">▶ Start Endless Jam</button>
       <button id="skipNowBtn" class="btn-sec">⏭ Next Tune</button>
       <button id="flipSeedBtn" class="btn-sec">🎲 New Solo Idea</button>
-      <button id="saveMidiBtn" class="btn-sec" title="Exports 5-channel Standard MIDI: Ch1 Bass · Ch2 Comp · Ch3 Horn 1 · Ch4 Horn 2 · Ch5 Horn 3">↓ Multi-Ch MIDI</button>
-      <button id="toggleChartDrawerBtn" class="btn-sec" title="Paste ANY jazz progression (Real Book or iReal Pro) and jam with Barry's full ensemble + Harmonic X-Ray!">📝 Custom Chart</button>
+      <button id="saveMidiBtn" class="btn-sec" title="Exports 10-channel Pro Mode Standard MIDI: Ch1 Bass · Ch2 Comp · Ch3-7 5-Horn Supersax · Ch8 Pad · Ch9 Chops · Ch10 Drums">↓ 10-Ch MIDI</button>
+      <button id="copyStrudelBtn" class="btn-sec" title="Copy the current tune's voice-led Barry Harris progression as a ready-to-paste @strudel/core mini-notation pattern!">📋 Copy Strudel Pattern</button>
+      <button id="toggleChartDrawerBtn" class="btn-sec" title="Paste ANY jazz progression (Real Book, irealb:// URL, or Impro-Visor .ls) and jam with Barry's full ensemble + Harmonic X-Ray!">📝 Custom Chart</button>
       <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; color:var(--mint); font-weight:650; cursor:pointer; padding:4px 8px; border-radius:8px; background:var(--mint-soft); border:1px solid rgba(52,211,153,0.35);">
         <input type="checkbox" id="liveApplyChk" checked /> ⚡ Instant Apply
       </label>
@@ -739,21 +740,30 @@
       <span style="margin-left:auto; font-size:0.73rem; color:var(--violet); font-weight:700;" id="ensembleMini">Stereo L/R + Multi-Ch MIDI</span>
     </section>
 
-    <!-- Live Multi-Channel Web MIDI Out (DAW / Hardware Synth Bridge) -->
+    <!-- Live 10-Channel Pro Mode Web MIDI Out + Opt-In Local .sf2 SoundFont -->
     <section class="midi-bar" id="midiOutBar">
-      <span class="sp-lbl" style="color:var(--mint)">🎹 Live MIDI Out (DAW):</span>
+      <span class="sp-lbl" style="color:var(--mint)">🎹 10-Ch Web MIDI Pro:</span>
       <button id="connectMidiBtn" class="btn-sec" style="padding:5px 10px; font-size:0.76rem;">🔌 Connect Web MIDI</button>
       <select id="midiPortSel" disabled><option value="">No MIDI Output Connected</option></select>
       <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; color:var(--gold); font-weight:650; cursor:pointer;">
-        <input type="checkbox" id="dawOnlyChk" /> DAW Only (Mute Synth)
+        <input type="checkbox" id="dawOnlyChk" /> DAW Only
       </label>
       <button class="midi-ch-pill on" data-mch="0" title="MIDI Ch 1: Upright Bass">Ch1 Bass</button>
       <button class="midi-ch-pill on" data-mch="1" title="MIDI Ch 2: Piano/Rhodes Comp">Ch2 Comp</button>
       <button class="midi-ch-pill on" data-mch="2" title="MIDI Ch 3: Lead Horn 1">Ch3 Lead</button>
       <button class="midi-ch-pill on" data-mch="3" title="MIDI Ch 4: Counter/Harmony Horn 2">Ch4 H2</button>
-      <button class="midi-ch-pill on" data-mch="4" title="MIDI Ch 5: Horn 3 Shout">Ch5 H3</button>
+      <button class="midi-ch-pill on" data-mch="4" title="MIDI Ch 5: Horn 3">Ch5 H3</button>
+      <button class="midi-ch-pill on" data-mch="5" title="MIDI Ch 6: Horn 4 (5-Horn Supersax)">Ch6 H4</button>
+      <button class="midi-ch-pill on" data-mch="6" title="MIDI Ch 7: Baritone Sax / Horn 5 (-8va)">Ch7 Bari</button>
+      <button class="midi-ch-pill on" data-mch="7" title="MIDI Ch 8: Guide-Tone Shell Pad">Ch8 Pad</button>
+      <button class="midi-ch-pill on" data-mch="8" title="MIDI Ch 9: MPC Sampler Chops">Ch9 Chops</button>
       <button class="midi-ch-pill on" data-mch="9" title="MIDI Ch 10: GM Jazz Drum Kit">Ch10 Drums</button>
-      <span class="midi-tx" id="midiTxStatus">Standby · Stream to Ableton / Logic / IAC</span>
+      <span style="border-left:1px solid var(--border); height:18px; margin:0 2px;"></span>
+      <button id="loadSf2Btn" class="btn-sec" style="padding:5px 10px; font-size:0.74rem;" title="Optional: load any local SoundFont2 (.sf2) file in browser memory via Rust rustysynth (zero-asset DSP is default)">🎼 Load Local .sf2</button>
+      <input type="file" id="sf2FileInput" accept=".sf2,.SF2" style="display:none" />
+      <button id="clearSf2Btn" class="btn-sec" style="padding:5px 8px; font-size:0.72rem; display:none;" title="Revert to zero-asset Rust/WASM DSP">✕ DSP Default</button>
+      <span class="midi-tx" id="sf2StatusLbl" style="color:var(--sky)">Audio: Zero-Asset DSP</span>
+      <span class="midi-tx" id="midiTxStatus">Standby · 10-Ch DAW Stream</span>
     </section>
 
     <!-- Custom Chord Chart Studio (Real Book / iReal Pro Parser + Instant Barry Harmonic X-Ray) -->
@@ -1070,6 +1080,7 @@
   <script type="module">
     import init, {
       chartTemplates,
+      clearJamSoundFont,
       jamCatalog,
       parseCustomChart,
       previewJamChorus,
@@ -1079,7 +1090,9 @@
       setJamSoloInstrument,
       setJamSoloStretch,
       setJamSoloTaste,
+      setJamSoundFont,
       setJamSwingOverride,
+      voiceLeadProgression,
     } from "../pkg/barry_wasm.js";
 
     await init();
@@ -1489,11 +1502,11 @@
     let rafId = null;
     let lastCueKey = "";
 
-    // Live Multi-Channel Web MIDI Out State
+    // Live 10-Channel Pro Mode Web MIDI Out State
     const midiOutState = {
       access: null,
       port: null,
-      enabledChannels: new Set([0, 1, 2, 3, 4, 9]),
+      enabledChannels: new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
       dawOnly: false,
       txCount: 0,
     };
@@ -2449,6 +2462,82 @@
         }
       };
     });
+
+    // -------------------------------------------------------------------------
+    // Opt-In Local SoundFont2 (.sf2) Loader (ADR-009) + Strudel Bridge Copy (ADR-003)
+    // -------------------------------------------------------------------------
+    const loadSf2Btn = document.getElementById("loadSf2Btn");
+    const sf2FileInput = document.getElementById("sf2FileInput");
+    const clearSf2Btn = document.getElementById("clearSf2Btn");
+    const sf2StatusLbl = document.getElementById("sf2StatusLbl");
+    const copyStrudelBtn = document.getElementById("copyStrudelBtn");
+
+    function sendWorkerControl(msg) {
+      return new Promise((resolve, reject) => {
+        const id = ++workerReqId;
+        workerPending.set(id, { resolve, reject });
+        jamWorker.postMessage({ id, ...msg });
+      });
+    }
+
+    loadSf2Btn.onclick = () => sf2FileInput.click();
+    sf2FileInput.onchange = async () => {
+      const file = sf2FileInput.files && sf2FileInput.files[0];
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        setJamSoundFont(bytes, 0);
+        await sendWorkerControl({ type: "setSf2", bytes: bytes.slice().buffer, program: 0 });
+        sf2StatusLbl.textContent = `SF2: ${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
+        sf2StatusLbl.style.color = "var(--mint)";
+        clearSf2Btn.style.display = "inline-flex";
+        if (state.playing && liveApplyChk.checked) applyNowIfPlaying();
+      } catch (err) {
+        sf2StatusLbl.textContent = `SF2 err: ${String(err).slice(0, 48)}`;
+        sf2StatusLbl.style.color = "var(--rose)";
+      } finally {
+        sf2FileInput.value = "";
+      }
+    };
+    clearSf2Btn.onclick = async () => {
+      clearJamSoundFont();
+      await sendWorkerControl({ type: "clearSf2" });
+      sf2StatusLbl.textContent = "Audio: Zero-Asset DSP";
+      sf2StatusLbl.style.color = "var(--sky)";
+      clearSf2Btn.style.display = "none";
+      if (state.playing && liveApplyChk.checked) applyNowIfPlaying();
+    };
+
+    function buildActiveStrudelPattern() {
+      const data = previewSpec(computeNextSpec(false));
+      const bars = (data && data.progressionBars) || [];
+      const chords = bars.slice(0, 16).map(b => b.chord_symbol).filter(Boolean);
+      const useChords = chords.length > 0 ? chords : ["Dm7", "G7", "Cmaj7", "A7alt"];
+      const slices = voiceLeadProgression(useChords, "barry-drop2", 4, 48, 74);
+      const tokens = slices.map(sl => {
+        const ps = (sl.pitches || []).map(p => String(p).replace(/♭/g, "b").replace(/♯/g, "#").toLowerCase());
+        return ps.length > 1 ? `[${ps.join(",")}]` : (ps[0] || "~");
+      });
+      const bpm = (data && data.bpm) || 136;
+      const cpm = (bpm / 4).toFixed(1);
+      return `// Barry Harris 6th-Dim (@strudel/core) — ${data ? data.songTitle : "Progression"}\nnote("<${tokens.join(" ")}>").s("gm_epiano1").cpm(${cpm})`;
+    }
+
+    copyStrudelBtn.onclick = async () => {
+      try {
+        const pattern = buildActiveStrudelPattern();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(pattern);
+        }
+        const prev = copyStrudelBtn.textContent;
+        copyStrudelBtn.textContent = "✓ Copied Strudel!";
+        clockInfo.textContent = pattern.split("\n")[1] || pattern;
+        setTimeout(() => { copyStrudelBtn.textContent = prev; }, 1800);
+      } catch (err) {
+        clockInfo.textContent = `Strudel copy error: ${err}`;
+      }
+    };
 
     // -------------------------------------------------------------------------
     // Custom Chord Chart Studio & Instant Barry Harris Harmonic X-Ray

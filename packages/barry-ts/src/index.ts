@@ -6,6 +6,7 @@ import init, {
   bipolarMorph,
   borrowCards,
   chartTemplates,
+  clearJamSoundFont,
   compareChartDualLens,
   compareMidiDualLens,
   compareMusicXmlDualLens,
@@ -62,6 +63,7 @@ import init, {
   setJamSoloInstrument,
   setJamSoloStretch,
   setJamSoloTaste,
+  setJamSoundFont,
   setJamSwingOverride,
   setStoryPlaybackOptions,
   storyChapter1Genesis,
@@ -168,14 +170,15 @@ export async function playStandardTrio(
 }
 
 /**
- * Sample-accurate Web MIDI output bridge for streaming Barry's 5-channel ensemble + GM Drums
- * (`Ch 1` Bass, `Ch 2` Comp, `Ch 3` Lead H1, `Ch 4` Counter H2, `Ch 5` Horn 3, `Ch 10` Drums)
- * straight into Ableton Live, Logic, or hardware synths via IAC Driver / USB MIDI.
+ * Sample-accurate 10-Channel Pro Mode Web MIDI output bridge for streaming Barry's full ensemble:
+ * `Ch 1` (0) Bass, `Ch 2` (1) Comp, `Ch 3` (2) Lead H1, `Ch 4` (3) Counter H2, `Ch 5` (4) Horn 3,
+ * `Ch 6` (5) Horn 4, `Ch 7` (6) Bari Sax / Horn 5, `Ch 8` (7) Guide-Tone Pad, `Ch 9` (8) Sampler Chops,
+ * `Ch 10` (9) GM Drums — straight into Ableton Live, Logic, or hardware synths via IAC Driver / USB MIDI.
  */
 export class BarryWebMidiOut {
   private access: MIDIAccess | null = null;
   public output: MIDIOutput | null = null;
-  public enabledChannels = new Set<number>([0, 1, 2, 3, 4, 9]);
+  public enabledChannels = new Set<number>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
   async connect(): Promise<MIDIOutput[]> {
     const nav = navigator as Navigator & { requestMIDIAccess?: () => Promise<MIDIAccess> };
@@ -246,6 +249,7 @@ export {
   bipolarMorph,
   borrowCards,
   chartTemplates,
+  clearJamSoundFont,
   compareChartDualLens,
   compareMidiDualLens,
   compareMusicXmlDualLens,
@@ -302,6 +306,7 @@ export {
   setJamSoloInstrument,
   setJamSoloStretch,
   setJamSoloTaste,
+  setJamSoundFont,
   setJamSwingOverride,
   setStoryPlaybackOptions,
   storyChapter1Genesis,
@@ -331,3 +336,17 @@ export {
   workshopHarmonicTransform,
   workshopMetricStart,
 };
+
+export {
+  movementDslToStrudel,
+  pitchToStrudel,
+  progressionToStrudel,
+  sixthDimScaleToStrudel,
+  voicingSequenceToStrudel,
+  voicingToStrudelChord,
+} from "./strudel-bridge.js";
+export type {
+  BarryScaleKind,
+  BarrySpreadKind,
+  StrudelRenderOptions,
+} from "./strudel-bridge.js";

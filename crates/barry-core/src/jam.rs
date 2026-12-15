@@ -85,6 +85,34 @@ pub enum SoloMode {
     SamplerChop,
 }
 
+/// Canonical 10-Channel Web MIDI Pro Mode channel assignment (`0`-indexed MIDI channels `0..=9`):
+/// - `Ch1` (`0`): Upright Bass (`voice_index = 0`)
+/// - `Ch2` (`1`): Piano / Rhodes Comp (`voice_index = 1..=4`, except SamplerChop -> `Ch9`)
+/// - `Ch3` (`2`): Lead Horn 1 (`voice_index = 5`, except SamplerChop -> `Ch9`)
+/// - `Ch4` (`3`): Counter / Harmony Horn 2 (`voice_index = 6`)
+/// - `Ch5` (`4`): Horn 3 (`voice_index = 7`)
+/// - `Ch6` (`5`): Horn 4 (`voice_index = 8`)
+/// - `Ch7` (`6`): Baritone Sax / Horn 5 (`voice_index = 9`)
+/// - `Ch8` (`7`): Guide-Tone Shell Pad (`voice_index = 10`)
+/// - `Ch9` (`8`): MPC Sampler Chops (`voice_index = 11` or `SoloMode::SamplerChop` voices `>= 1`)
+/// - `Ch10` (`9`): GM Jazz Drums (emitted by drum lane)
+pub fn midi_channel_for_voice(voice_index: usize, solo_mode: SoloMode) -> u8 {
+    if solo_mode == SoloMode::SamplerChop && voice_index >= 1 {
+        return 8;
+    }
+    match voice_index {
+        0 => 0,
+        1..=4 => 1,
+        5 => 2,
+        6 => 3,
+        7 => 4,
+        8 => 5,
+        9 => 6,
+        10 => 7,
+        _ => 8,
+    }
+}
+
 impl SoloMode {
     pub fn from_str_loose(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().replace(['_', ' '], "-").as_str() {

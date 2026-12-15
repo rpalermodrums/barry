@@ -76,8 +76,8 @@ pub use grammar::{
     GrammarSymbol, JazzGrammar, Slope,
 };
 pub use jam::{
-    generate_jam_chorus, generate_jam_chorus_for_standard, CompingStyle, JamChorus, JamCue,
-    JamNote, JamRequest, ProgressionBarInfo, SamplerPadInfo, SoloMode,
+    generate_jam_chorus, generate_jam_chorus_for_standard, midi_channel_for_voice, CompingStyle,
+    JamChorus, JamCue, JamNote, JamRequest, ProgressionBarInfo, SamplerPadInfo, SoloMode,
 };
 pub use lattice::{
     cross_parent_hops, dominant_eight_triads, dominant_four_minors, DiminishedTriad,
