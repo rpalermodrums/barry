@@ -1,7 +1,7 @@
 {
-  "name": "barry · Barry Harris Jazz Theory & Practice Studio",
+  "name": "barry · Barry Harris Jazz Theory & Collaborative Studio (v1.0.0)",
   "short_name": "barry Studio",
-  "description": "Offline-capable interactive Barry Harris 6th-Diminished & Amadeus Dual-Geometry jazz rehearsal, ear-training, guitar neck, and Trading-4s studio.",
+  "description": "Offline-capable 12-studio Barry Harris 6th-Diminished & Amadeus Dual-Geometry suite: WebRTC Symbolic Jam Room, Trading-4s, Voicing X-Ray Coach, SM-2 Trainer, and Alan Kingstone Guitar Neck.",
   "start_url": "./practice.html",
   "scope": "./",
   "display": "standalone",

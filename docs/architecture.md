@@ -12,8 +12,8 @@ Both repositories share one strict rule: **`amadeus` never depends on `barry`**,
 
 ```mermaid
 flowchart TD
-  subgraph Targets["Delivery Targets & Interactive Studios"]
-    WEB["11 Web Studios + Offline PWA\n(barry-ts 9 pages + amadeus-ts 2 pages)"]
+  subgraph Targets["Delivery Targets & Interactive Studios (v1.0.0 GA)"]
+    WEB["12 Web Studios + Offline PWA + Tauri v2\n(barry-ts 10 pages incl. jam.html + amadeus-ts 2 pages)"]
     MCP["Official MCP AI Agent Servers (Wave 5A)\n(amadeus-mcp & barry-mcp · 20 Tools · stdio/WASM)"]
     STRUDEL["@barry-jazz/strudel (ADR-003)\nOfficial Strudel Combinators"]
     CLI["CLIs\n(amadeus-cli & barry-cli)"]
@@ -21,21 +21,21 @@ flowchart TD
     PLUG["Native DAW Plugins\n(amadeus-plug & barry-plug · nih-plug CLAP+VST3)"]
   end
 
-  subgraph Barry["barry Workspace v0.7.0 (7 Crates · MIT OR Apache-2.0)"]
-    BC["barry-core (35 modules · Weight-Free)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad · Guitar · SM-2 · Benchmark · Dual-Geometry\nVoicing X-Ray · Piano Masters · MotifMemory · Prolongation · Plug GUI"]
-    BMCP["barry-mcp (10 Tools + Resources + Prompts)\n+ barry-ml (<32 KB Hard-Masked Sidecar & HTTP :9124)"]
-    BW["barry-wasm (120 exports · 2,140 KB)\nwasm-bindgen + MCP + Sidecar + WAV Transcribe + GTTM + SF2 + MIDI 2.0"]
+  subgraph Barry["barry Workspace v1.0.0 GA (7 Crates · 70 Tests · 9 Fuzz Suites)"]
+    BC["barry-core (37 modules · Weight-Free)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad · Guitar · SM-2 · Dual-Geometry · Voicing X-Ray\nPiano Masters · MotifMemory · Prolongation · Plug GUI · Jam Room · Monograph"]
+    BMCP["barry-mcp (10 Tools + Group MusicXML)\n+ barry-ml (<32 KB Hard-Masked Sidecar & HTTP :9124)"]
+    BW["barry-wasm (2,239 KB)\nwasm-bindgen + Jam Room + Monograph + MCP + Sidecar + WAV + GTTM + SF2"]
   end
 
-  subgraph Amadeus["amadeus Workspace v0.7.0 (12 Crates · MIT OR Apache-2.0)"]
+  subgraph Amadeus["amadeus Workspace v1.0.0 GA (13 Crates · 105 Tests · 8 Fuzz Suites)"]
     AC["amadeus-core (Weight-Free)\nSL2(Z) Pitch · Rational Time · GTTM/Schenker Reduction · PS13s1 · 224 Forte\nFux 1st-5th Florid · Chew Spiral Array · VoSA · Dialect · Tuning"]
-    AMCP["amadeus-mcp (10 Tools + Resources + Prompts)\n+ amadeus-ml (CQT/Klapuri Polyphonic .wav → Score)"]
+    AMCP["amadeus-mcp (10 Tools + Resources + Prompts)\n+ amadeus-ml (CQT/Klapuri .wav → Score) + amadeus-corpus (32 Works · 4 Eras)"]
     AX["amadeus-xenharmonic (ADR-005)\n128-bit EdoSet · Erv Wilson MOS · CPS · Regular Temperaments"]
     AS["amadeus-score v2 (ADR-001 · Wave 4C)\nScore→Part→Measure DOM + unroll_repeats · Tuplets · Slurs · Hairpins"]
-    AIO["amadeus-io\nMIDI/MPE · MIDI 2.0 .midi2 · MTS .syx · OSC · MXML 4 · .abc · .mei 5 · .rntxt · **kern"]
+    AIO["amadeus-io\n<64B jam_packet · MIDI/MPE · MIDI 2.0 .midi2 · MTS .syx · OSC · MXML 4 · .abc · .mei 5 · .rntxt · **kern"]
     AA["amadeus-audio\nZero-Asset Rhodes/Piano + opt-in rustysynth SF2"]
     AWK["amadeus-worklet v2 (ADR-002 · Wave 4A)\n49.8 KB 6-Bus 32-Voice 512-Slot C-ABI WASM Synth"]
-    AW["amadeus-wasm (1,413 KB)\nwasm-bindgen + MCP + WAV/PCM Transcriber"]
+    AW["amadeus-wasm (1,473 KB)\nwasm-bindgen + Corpus + Jam Packet + MCP + WAV/PCM Transcriber"]
   end
 
   WEB --> BW
@@ -260,4 +260,15 @@ See **[`docs/mcp-and-sidecars.md`](./mcp-and-sidecars.md)** for full tool catalo
    - Compact `<32 KB` factored Markov-attention co-pilot (`ConstrainedMarkovSidecar` implementing `barry_core::ExpressiveEngine` + `propose_constrained_sidecar_phrase`), **hard-masked at every token step** by `barry-core`'s 6th-Dim scale lattice and `validate_sidecar_output` (`guard_verified: true`, live `hard_mask_rejections` counter).
    - Ships with zero-dep `barry-ml-sidecar` (`std::net::TcpListener` on `127.0.0.1:9124`, CORS `*`, serving `GET /health`, `POST /v1/expressive`, `POST /v1/propose`, and `POST /v1/mcp`).
 
-- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for Horizon 5 Waves 5C–5E (`v0.8.0`–`v1.0.0`), and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.7.0` publishing.
+## 12. Horizon 5 Waves 5C–5E (`v1.0.0` GA) Subsystems: WebRTC Jam Room, Four-Century Corpus, Fuzzing & Tauri Companion
+
+1. **WebRTC Collaborative Symbolic Jam Room (`amadeus-io::jam_packet`, `barry-core::jam_room`, `demo/{jam.html,webrtc-jam.js}`, `tools/jam-signaling-relay.mjs`)**:
+   - Sub-2 KB/s symbolic wire packets (`<64 B` binary `JamWirePacket` with `20 B` `NoteUmp` MIDI 2.0 Pitch 7.25 + NTP 4-timestamp `estimate_clock_offset_ms`) transport multi-player performance over zero-server `BroadcastChannel`, serverless copy/paste WebRTC `RTCDataChannel`, or the opt-in zero-dep Node RFC 6455 room relay (`ws://127.0.0.1:9125`, passive/standby on load).
+   - Shared-seed `jamRoomBarFrame` orchestrates 4-seat Trading-4s with local 6-Bus `amadeus_worklet.wasm` v2 rendering, virtual bandmate peers, mini Tonnetz/$Q_4$/Spiral HUD, and multi-part `exportJamRoomMusicXml` (MusicXML 4.0).
+2. **Four-Century Multi-Era Corpus & *Theory of Theories* Monograph (`crates/amadeus-corpus`, `barry-core/src/monograph.rs`, [`docs/theory-of-theories-monograph.md`](./theory-of-theories-monograph.md))**:
+   - Evaluates 32 clean-room works (`1550–1975`, `8` × `4` eras) plus optional local BYO directories (`.krn`, `.rntxt`, `.abc`, `.mei`, `.musicxml`, `.json`, `.csv`) across 5 simultaneous lenses (`amadeus corpus-summary`, `barry monograph`, `corpusMonographJson`/`Markdown`).
+3. **Adversarial `proptest` Parser Fuzzing Gate & `<15 MB` Tauri v2 Companion (`desktop-tauri/`)**:
+   - **17 randomized `proptest!` fuzz campaigns** (`amadeus-io/tests/fuzz_parsers.rs`, `amadeus-core/tests/fuzz_theory.rs`, `barry-core/tests/fuzz_barry.rs`, `barry-mcp/tests/fuzz_mcp.rs`) hammer every binary, text, and JSON-RPC parser with arbitrary inputs (`0` panics, `0` hangs).
+   - `desktop-tauri/` packages all 12 offline studios into a `<15 MB` native desktop/iPad companion (excluded from default workspace for self-contained `--offline` builds) with CSP pre-wired for local bridges (`127.0.0.1:{9123,9124,9125}`).
+
+- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for the completed Horizon 1–5 ledger, and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v1.0.0` GA publishing.

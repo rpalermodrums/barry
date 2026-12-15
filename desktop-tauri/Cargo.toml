@@ -1,0 +1,20 @@
+[package]
+name = "barry-amadeus-desktop"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Ryan Palermo <ryan@ryanpalermo.dev>"]
+description = "Lightweight (<15 MB) Tauri v2 native desktop & iPad companion shell for Barry + Amadeus Studio"
+
+# Note: Excluded from root workspace Cargo.toml so offline core builds require zero Tauri downloads.
+# Build online with: `cd desktop-tauri && cargo tauri build`
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+barry-core = { path = "../crates/barry-core" }
+barry-mcp = { path = "../crates/barry-mcp" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }

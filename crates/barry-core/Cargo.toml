@@ -12,7 +12,9 @@ description = "Pure-Rust Barry Harris harmonic and melodic superset core"
 
 [dependencies]
 amadeus-core.workspace = true
+amadeus-corpus.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

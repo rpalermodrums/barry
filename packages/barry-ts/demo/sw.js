@@ -1,13 +1,14 @@
-// barry Horizon 5 (v0.7.0) Offline-Capable Studio Service Worker
-// Caches all 11 interactive studios, JS modules, and Rust/WASM binaries for offline rehearsal.
+// barry v1.0.0 GA Offline-Capable 12-Studio Service Worker
+// Caches all 12 interactive studios, JS modules, and Rust/WASM binaries for offline rehearsal.
 // Uses network-first for fresh updates with automatic cache fallback when offline.
 
-const CACHE_NAME = "barry-studio-v0.7.0";
+const CACHE_NAME = "barry-studio-v1.0.0";
 
 const CORE_ASSETS = [
   "./index.html",
   "./radio.html",
   "./practice.html",
+  "./jam.html",
   "./geometry.html",
   "./dual-lens.html",
   "./rosetta.html",
@@ -18,6 +19,7 @@ const CORE_ASSETS = [
   "./pwa-register.js",
   "./mic-pitch.js",
   "./poly-chord-mic.js",
+  "./webrtc-jam.js",
   "./guitar-fretboard.js",
   "./sync-bridge.js",
   "./rhodes-worklet.js",

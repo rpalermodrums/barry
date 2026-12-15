@@ -1,6 +1,6 @@
 {
   "name": "@barry-jazz/strudel",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "description": "Official Barry Harris 6th-Diminished, Borrowing, 5-Horn Supersax & Neo-Riemannian Tonnetz live-coding combinators for Strudel",
   "type": "module",
   "main": "./dist/index.js",

@@ -35,8 +35,8 @@ if [[ "${OS}" == "Darwin" ]]; then
   <key>CFBundleIdentifier</key><string>dev.ryanpalermo.barry-plug.clap</string>
   <key>CFBundleName</key><string>Barry Harris MIDI-FX</string>
   <key>CFBundlePackageType</key><string>BNDL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
-  <key>CFBundleVersion</key><string>0.2.0</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1.0.0</string>
 </dict></plist>
 EOF
 
@@ -53,8 +53,8 @@ EOF
   <key>CFBundleIdentifier</key><string>dev.ryanpalermo.barry-plug.vst3</string>
   <key>CFBundleName</key><string>Barry Harris MIDI-FX</string>
   <key>CFBundlePackageType</key><string>BNDL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
-  <key>CFBundleVersion</key><string>0.2.0</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1.0.0</string>
 </dict></plist>
 EOF
   echo "==> Bundled macOS plugins:"

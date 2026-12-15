@@ -2693,3 +2693,90 @@ fn dual_lens_hierarchical_reduction_and_plug_gui_proof() {
     assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>"));
     assert!(svg.contains("5-Horn Supersax"));
 }
+
+#[test]
+fn collaborative_jam_room_director_and_trading_fours_proof() {
+    use barry_core::{jam_room_bar_frame, JamRoomPeer};
+
+    let peers = vec![
+        JamRoomPeer {
+            id: "local-piano".into(),
+            name: "Ryan (Rhodes)".into(),
+            bus: 0,
+            is_ai: false,
+        },
+        JamRoomPeer {
+            id: "peer-guitar".into(),
+            name: "Wes (Guitar)".into(),
+            bus: 4,
+            is_ai: false,
+        },
+    ];
+
+    // 1. Determinism: identical (seed, chart, bar, bpm, trade_bars, peers) => bit-identical frame
+    let f0_a = jam_room_bar_frame(2026, "autumn-leaves", 0, 144.0, 4, &peers).unwrap();
+    let f0_b = jam_room_bar_frame(2026, "autumn-leaves", 0, 144.0, 4, &peers).unwrap();
+    assert_eq!(f0_a, f0_b);
+    assert_eq!(f0_a.active_peer_id, "local-piano");
+    assert!(!f0_a.is_barry_turn);
+    assert!(f0_a.barry_solo_events.is_empty());
+    assert!(!f0_a.backing_events.is_empty());
+    assert!(f0_a.backing_events.iter().all(|e| e.bus <= 4));
+    assert!(matches!(f0_a.q4_parent_dim.as_str(), "D0" | "D1" | "D2"));
+    assert!(f0_a.spiral_strain.is_finite());
+
+    // 2. Round-robin Trading-4s rotates cleanly: Bars 0..3 -> local, 4..7 -> peer-guitar, 8..11 -> barry-ai!
+    let f4 = jam_room_bar_frame(2026, "autumn-leaves", 4, 144.0, 4, &peers).unwrap();
+    assert_eq!(f4.active_peer_id, "peer-guitar");
+    assert!(!f4.is_barry_turn);
+
+    let f8 = jam_room_bar_frame(2026, "autumn-leaves", 8, 144.0, 4, &peers).unwrap();
+    assert_eq!(f8.active_peer_id, "barry-ai");
+    assert!(f8.is_barry_turn);
+    assert!(f8.barry_solo_events.iter().all(|e| e.bus == 5));
+}
+
+#[test]
+fn four_century_32_work_theory_of_theories_monograph_proof() {
+    use barry_core::{
+        parse_byo_corpus_works, run_four_century_monograph, run_monograph_with_extra,
+    };
+
+    let rep = run_four_century_monograph().unwrap();
+    assert_eq!(rep.total_works, 32);
+    assert_eq!(rep.builtin_works, 32);
+    assert_eq!(rep.extra_byo_works, 0);
+    assert_eq!(rep.era_summaries.len(), 4);
+    assert_eq!(rep.works.len(), 32);
+
+    for era in &rep.era_summaries {
+        assert_eq!(era.work_count, 8);
+        assert!(era.mean_tensile_strain.is_finite() && era.mean_tensile_strain > 0.0);
+        assert!(era.mean_plr_cost.is_finite() && era.mean_plr_cost > 0.0);
+        assert!(era.mean_gttm_50_ratio >= 1.5);
+        assert!(era.mean_barry_parents >= 1.0 && era.mean_barry_parents <= 3.0);
+        assert!(era.mean_drop2_l1.is_finite() && era.mean_drop2_l1 > 0.0);
+        assert!(era.mean_weimar_mlu_entropy.is_finite());
+    }
+
+    // Empirical four-century sanity: Post-Bop/Modal Chew tensile strain > Renaissance/Baroque!
+    assert!(
+        rep.era_summaries[3].mean_tensile_strain > rep.era_summaries[0].mean_tensile_strain,
+        "Post-Bop/Modal strain ({}) must exceed Renaissance/Baroque ({})",
+        rep.era_summaries[3].mean_tensile_strain,
+        rep.era_summaries[0].mean_tensile_strain
+    );
+
+    let md = rep.to_markdown();
+    assert!(md.contains("4-Era × 5-Lens Empirical Summary Table"));
+    assert!(md.contains("Complete 32-Work Multi-Lens Ledger"));
+    assert!(md.contains("Three-Tonic Major-Third Matrix"));
+
+    // BYO CSV & JSON ingestion append cleanly on top of the 32 canonical works
+    let byo_csv = "title,era,key,chords\nMy Blues,swing-bebop,F major,F7|Bb7|F7|Cm7|F7|Bb7|Bdim7|F7|Gm7|C7|F7|C7\n";
+    let extra = parse_byo_corpus_works(byo_csv).unwrap();
+    assert_eq!(extra.len(), 1);
+    let rep_plus = run_monograph_with_extra(&extra).unwrap();
+    assert_eq!(rep_plus.total_works, 33);
+    assert_eq!(rep_plus.extra_byo_works, 1);
+}

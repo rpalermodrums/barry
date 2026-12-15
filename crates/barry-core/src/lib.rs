@@ -1,6 +1,6 @@
 //! `barry-core` — Pure-Rust Barry Harris harmonic and melodic superset built atop `amadeus-core`.
 //!
-//! Covers both harmonic and melodic pillars in tandem across 35 public modules:
+//! Covers both harmonic and melodic pillars in tandem across 37 public modules:
 //! - Harmonic: Chromatic Genesis, 3 Diminished Parents, 16-vertex Q4 Hypercube,
 //!   Full Bipolar `{-1, 0, +1}^4` Lattice, Monk Retained-Borrow Universal Voicing X-Ray,
 //!   Four Brothers, 4 Scales of Chords, 4 Minors & 8 Upper-Structure Triads of a Dominant,
@@ -30,8 +30,10 @@ pub mod geometry;
 pub mod grammar;
 pub mod guitar;
 pub mod jam;
+pub mod jam_room;
 pub mod lattice;
 pub mod melody;
+pub mod monograph;
 pub mod motif_memory;
 pub mod movement;
 pub mod piano_masters;
@@ -111,6 +113,7 @@ pub use jam::{
     CompingStyle, ConcertArrangement, ConcertSection, ConcertSectionKind, JamBarSlice, JamChorus,
     JamCue, JamNote, JamRequest, MinorSixthDimFlavor, ProgressionBarInfo, SamplerPadInfo, SoloMode,
 };
+pub use jam_room::{jam_room_bar_frame, JamRoomBarFrame, JamRoomPeer, RecordedRoomNote};
 pub use lattice::{
     cross_parent_hops, dominant_eight_triads, dominant_four_minors, DiminishedTriad,
     DominantMinorColor, DominantMinorRole, ParentHopKind, ParentTransition, TriadDirection,
@@ -120,6 +123,10 @@ pub use melody::{
     descend_with_half_steps, diminished_arpeggio_on_dom, enclose, generate_bebop_line,
     pattern_5432, pivot_arpeggio, valid_half_step_rules, AnnotatedPitch, BebopLine, BebopPhrase,
     BebopScaleFamily, EnclosurePattern, HalfStepRuleSpec, ToneRole, TrioArrangement,
+};
+pub use monograph::{
+    analyze_monograph_work, parse_byo_corpus_works, run_four_century_monograph,
+    run_monograph_with_extra, CorpusMonographReport, MonographEraSummary, MonographWorkMetrics,
 };
 pub use motif_memory::{
     choose_motif_transform, develop_motif_over_chord, extract_motif_seed, step_motif_memory,

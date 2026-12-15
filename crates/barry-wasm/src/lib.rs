@@ -5402,3 +5402,76 @@ pub fn synthesize_demo_chord_progression_wav_js(
 ) -> Result<Vec<u8>, JsValue> {
     barry_mcp::synthesize_demo_chord_progression_wav(chart_text, bpm).map_err(to_js_err)
 }
+
+// ============================================================================
+// Horizon 5 Grand Finale (v1.0.0 GA — Waves 5C & 5D):
+// Collaborative Jam Room Director & 32-Work Four-Century Monograph
+// ============================================================================
+
+/// Compute a deterministic, shared-seed collaborative Jam Room bar frame (`Wave 5C.2`).
+///
+/// Coordinates shared-seed backing tracks (`buses 0..=4`), round-robin Trading-4s/8s spotlights
+/// across connected peers + Barry AI (`bus 5`), and synchronized Tonnetz / Chew Spiral / `Q4` HUD metadata.
+#[wasm_bindgen(js_name = "jamRoomBarFrame")]
+pub fn jam_room_bar_frame_js(
+    room_seed: u32,
+    chart_text: &str,
+    bar_index: u32,
+    tempo_bpm: f64,
+    trade_bars: u32,
+    peers_json: &str,
+) -> Result<String, JsValue> {
+    let peers: Vec<barry_core::JamRoomPeer> = if peers_json.trim().is_empty() {
+        Vec::new()
+    } else {
+        serde_json::from_str(peers_json).map_err(to_js_err)?
+    };
+    let frame = barry_core::jam_room_bar_frame(
+        room_seed, chart_text, bar_index, tempo_bpm, trade_bars, &peers,
+    )
+    .map_err(to_js_err)?;
+    serde_json::to_string(&frame).map_err(to_js_err)
+}
+
+/// Export a collaborative Jam Room session's recorded multi-peer symbolic notes + chart into
+/// a multi-part MusicXML 4.0 score (`Wave 5C.2`).
+#[wasm_bindgen(js_name = "exportJamRoomMusicXml")]
+pub fn export_jam_room_musicxml_js(
+    recorded_events_json: &str,
+    chart_text: &str,
+    tempo_bpm: f64,
+) -> Result<String, JsValue> {
+    barry_mcp::export_jam_room_musicxml(recorded_events_json, chart_text, tempo_bpm)
+        .map_err(to_js_err)
+}
+
+/// Run the 32-work Four-Century *Theory of Theories* Monograph across 5 simultaneous lenses
+/// (Functional Roman, Neo-Riemannian PLR, Chew 3D Spiral Array, GTTM 50%-Middleground, and
+/// Barry 6th-Dim / 3-Parent + Drop-2 L1 + Weimar MLU Entropy), returning structured JSON (`Wave 5D.2`).
+#[wasm_bindgen(js_name = "corpusMonographJson")]
+pub fn corpus_monograph_json_js(byo_works_json_or_csv: Option<String>) -> Result<String, JsValue> {
+    let extra = match byo_works_json_or_csv.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => {
+            barry_core::parse_byo_corpus_works(raw).map_err(to_js_err)?
+        }
+        _ => Vec::new(),
+    };
+    let report = barry_core::run_monograph_with_extra(&extra).map_err(to_js_err)?;
+    serde_json::to_string(&report).map_err(to_js_err)
+}
+
+/// Run the 32-work Four-Century *Theory of Theories* Monograph and render publication-ready
+/// 4-Era × 5-Lens Markdown tables (`Wave 5D.2`).
+#[wasm_bindgen(js_name = "corpusMonographMarkdown")]
+pub fn corpus_monograph_markdown_js(
+    byo_works_json_or_csv: Option<String>,
+) -> Result<String, JsValue> {
+    let extra = match byo_works_json_or_csv.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => {
+            barry_core::parse_byo_corpus_works(raw).map_err(to_js_err)?
+        }
+        _ => Vec::new(),
+    };
+    let report = barry_core::run_monograph_with_extra(&extra).map_err(to_js_err)?;
+    Ok(report.to_markdown())
+}

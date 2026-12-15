@@ -604,6 +604,14 @@ enum Command {
         #[arg(long, default_value = "{}")]
         args: String,
     },
+    /// Run the 32-Work Four-Century *Theory of Theories* Monograph across 5 simultaneous lenses (`markdown` or `json`)
+    Monograph {
+        #[arg(long, default_value = "markdown")]
+        format: String,
+        /// Optional path to Bring-Your-Own (BYO) JSON or CSV corpus works to append
+        #[arg(long)]
+        byo: Option<PathBuf>,
+    },
 }
 
 fn main() {
@@ -1859,6 +1867,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             };
             if let Some(reply) = barry_mcp::handle_barry_mcp_jsonrpc(&rpc) {
                 println!("{reply}");
+            }
+        }
+        Command::Monograph { format, byo } => {
+            let extra = if let Some(path) = byo {
+                let text = std::fs::read_to_string(&path)?;
+                barry_core::parse_byo_corpus_works(&text)?
+            } else {
+                Vec::new()
+            };
+            let report = barry_core::run_monograph_with_extra(&extra)?;
+            if format.eq_ignore_ascii_case("json") {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", report.to_markdown());
             }
         }
     }

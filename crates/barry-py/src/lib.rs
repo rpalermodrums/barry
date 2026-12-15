@@ -1159,6 +1159,65 @@ fn synthesize_demo_chord_progression_wav(chart_text: &str, bpm: f64) -> PyResult
     barry_mcp::synthesize_demo_chord_progression_wav(chart_text, bpm).map_err(to_py_err)
 }
 
+#[pyfunction]
+#[pyo3(signature = (room_seed=42, chart_text="autumn-leaves", bar_index=0, tempo_bpm=144.0, trade_bars=4, peers_json="[]"))]
+fn jam_room_bar_frame_json(
+    room_seed: u32,
+    chart_text: &str,
+    bar_index: u32,
+    tempo_bpm: f64,
+    trade_bars: u32,
+    peers_json: &str,
+) -> PyResult<String> {
+    let peers: Vec<barry_core::JamRoomPeer> = if peers_json.trim().is_empty() {
+        Vec::new()
+    } else {
+        serde_json::from_str(peers_json).map_err(to_py_err)?
+    };
+    let frame = barry_core::jam_room_bar_frame(
+        room_seed, chart_text, bar_index, tempo_bpm, trade_bars, &peers,
+    )
+    .map_err(to_py_err)?;
+    serde_json::to_string(&frame).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (recorded_events_json, chart_text="| Cm7 | F7 | Bbmaj7 | Ebmaj7 |", tempo_bpm=136.0))]
+fn export_jam_room_musicxml(
+    recorded_events_json: &str,
+    chart_text: &str,
+    tempo_bpm: f64,
+) -> PyResult<String> {
+    barry_mcp::export_jam_room_musicxml(recorded_events_json, chart_text, tempo_bpm)
+        .map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (byo_works=None))]
+fn corpus_monograph_json(byo_works: Option<&str>) -> PyResult<String> {
+    let extra = match byo_works {
+        Some(raw) if !raw.trim().is_empty() => {
+            barry_core::parse_byo_corpus_works(raw).map_err(to_py_err)?
+        }
+        _ => Vec::new(),
+    };
+    let report = barry_core::run_monograph_with_extra(&extra).map_err(to_py_err)?;
+    serde_json::to_string(&report).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (byo_works=None))]
+fn corpus_monograph_markdown(byo_works: Option<&str>) -> PyResult<String> {
+    let extra = match byo_works {
+        Some(raw) if !raw.trim().is_empty() => {
+            barry_core::parse_byo_corpus_works(raw).map_err(to_py_err)?
+        }
+        _ => Vec::new(),
+    };
+    let report = barry_core::run_monograph_with_extra(&extra).map_err(to_py_err)?;
+    Ok(report.to_markdown())
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -1231,5 +1290,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(propose_constrained_sidecar_phrase_json, m)?)?;
     m.add_function(wrap_pyfunction!(transcribe_wav_bytes_to_dual_lens_json, m)?)?;
     m.add_function(wrap_pyfunction!(synthesize_demo_chord_progression_wav, m)?)?;
+    m.add_function(wrap_pyfunction!(jam_room_bar_frame_json, m)?)?;
+    m.add_function(wrap_pyfunction!(export_jam_room_musicxml, m)?)?;
+    m.add_function(wrap_pyfunction!(corpus_monograph_json, m)?)?;
+    m.add_function(wrap_pyfunction!(corpus_monograph_markdown, m)?)?;
     Ok(())
 }

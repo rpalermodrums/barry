@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0c0b10" />
+  <title>barry · WebRTC Collaborative Symbolic Jam Room (6-Bus Live Bandstand)</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b10'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18'%3E%F0%9F%8E%B7%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0c0b10;
+      --soft: #14121c;
+      --card: #191625;
+      --card-hi: #221e33;
+      --border: #2e2842;
+      --text: #f3f0ea;
+      --muted: #9e97b3;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.15);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.16);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --sky: #38bdf8;
+      --sky-soft: rgba(56, 189, 248, 0.15);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.16);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 75% 45% at 15% 0%, rgba(245, 158, 11, 0.12), transparent 60%),
+        radial-gradient(ellipse 75% 45% at 85% 0%, rgba(52, 211, 153, 0.11), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px); background: rgba(12, 11, 16, 0.90);
+      border-bottom: 1px solid var(--border); padding: 10px 20px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 850; flex-wrap: wrap; }
+    .brand span.logo { color: var(--gold); font-size: 1.12rem; }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; }
+    nav a {
+      color: var(--muted); text-decoration: none; font-size: 0.79rem; font-weight: 600;
+      padding: 5px 10px; border-radius: 999px; border: 1px solid transparent;
+    }
+    nav a:hover { color: var(--text); border-color: var(--border); background: var(--card); }
+    nav a.active { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
+
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 18px 64px; display: flex; flex-direction: column; gap: 15px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 15px 17px; display: flex; flex-direction: column; gap: 11px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card-hi); color: var(--text); padding: 7px 12px; font-size: 0.82rem; font-weight: 650;
+      transition: 0.14s;
+    }
+    button:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, #34d399, #10b981); color: #061812; border-color: transparent; font-weight: 850; }
+    .btn-primary.playing { background: linear-gradient(135deg, #fb7185, #e11d48); color: #fff; }
+    .btn-gold { background: var(--gold-soft); border-color: var(--gold); color: #fde68a; }
+    .btn-sky { background: var(--sky-soft); border-color: var(--sky); color: #bae6fd; }
+    input[type="text"], input[type="number"], select, textarea {
+      background: var(--soft); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 9px; font-size: 0.82rem; font-family: inherit;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.73rem; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.mint { color: #a7f3d0; background: var(--mint-soft); border-color: rgba(52,211,153,0.45); }
+    .pill.rose { color: #fecdd3; background: var(--rose-soft); border-color: rgba(251,113,133,0.45); }
+    .pill.gold { color: #fde68a; background: var(--gold-soft); border-color: rgba(245,158,11,0.45); }
+    .pill.sky { color: #bae6fd; background: var(--sky-soft); border-color: rgba(56,189,248,0.45); }
+    .pill.violet { color: #ddd6fe; background: var(--violet-soft); border-color: rgba(167,139,250,0.45); }
+
+    /* 4-Seat Live Bandstand */
+    .bandstand-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 960px) { .bandstand-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .bandstand-grid { grid-template-columns: 1fr; } }
+    .seat-card {
+      background: var(--soft); border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 12px 13px; display: flex; flex-direction: column; gap: 7px; transition: 0.18s;
+    }
+    .seat-card.spotlight {
+      border-color: var(--gold);
+      background: linear-gradient(145deg, rgba(245,158,11,0.17), rgba(52,211,153,0.08));
+      box-shadow: 0 0 24px rgba(245,158,11,0.18);
+    }
+    .seat-card.empty { opacity: 0.58; border-style: dashed; }
+    .seat-name { font-size: 0.94rem; font-weight: 850; }
+    .meter-track { width: 100%; height: 6px; border-radius: 999px; background: #0c0a13; overflow: hidden; }
+    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--mint), var(--gold)); transition: width 0.08s linear; }
+
+    /* Stage HUD */
+    .stage-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+    @media (max-width: 920px) { .stage-grid { grid-template-columns: 1fr; } }
+    .beat-row { display: flex; gap: 6px; }
+    .b-dot {
+      width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+      font-weight: 850; font-size: 0.78rem; background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    }
+    .b-dot.on { background: var(--gold); color: #120d06; border-color: var(--gold); transform: scale(1.08); }
+    .vu-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    .vu-cell { background: var(--soft); border: 1px solid var(--border); border-radius: 8px; padding: 6px 7px; font-size: 0.7rem; }
+    .piano-wrap { background: var(--soft); border: 1px solid var(--border); border-radius: 12px; padding: 10px; overflow-x: auto; user-select: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">🎷 barry · WebRTC Symbolic Jam Room</span>
+      <span class="pill mint" id="workletPill">6-Bus Worklet Ready</span>
+      <span class="pill sky" id="directorPill">WASM Director</span>
+      <span class="pill gold" id="bwPill">0.0 KB/s (&lt;2 KB/s)</span>
+      <span class="pill" id="pwaPill">Offline PWA</span>
+    </div>
+    <nav>
+      <a href="./radio.html">📻 Radio</a>
+      <a href="./practice.html">🎹 Practice</a>
+      <a href="./jam.html" class="active">🎷 Jam Room</a>
+      <a href="./geometry.html">🔷 Dual Geometry</a>
+      <a href="./dual-lens.html">⚖️ Dual Lens</a>
+      <a href="./rosetta.html">🌌 Rosetta</a>
+      <a href="./story.html">✨ Guided Tour</a>
+      <a href="./index.html">🎛️ Pro Studio</a>
+      <a href="./vision.html">🔭 Vision</a>
+      <a href="./questions.html">🧭 ADRs</a>
+      <a href="../../../../amadeus/packages/amadeus-ts/demo/lab.html">🔬 amadeus Lab</a>
+      <a href="../../../../amadeus/packages/amadeus-ts/demo/index.html">Core Theory (amadeus)</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- Room Code, Transport, Peer Simulators & MusicXML Export -->
+    <section class="card">
+      <div class="row">
+        <button id="startJamBtn" class="btn-primary">▶ Start Jam Session</button>
+        <button id="addSimSaxBtn" class="btn-gold">🤖 + Add Simulated Sax Peer</button>
+        <button id="addSimGuitarBtn" class="btn-sky">🤖 + Add Simulated Guitar Peer</button>
+        <button id="exportXmlBtn" title="Export all recorded local + remote peer phrases & chart as MusicXML 4.0">↓ Export Group Session MusicXML 4.0</button>
+        <span class="pill violet" id="recordedPill" style="margin-left:auto;">Recorded: 0 notes</span>
+      </div>
+
+      <div class="row">
+        <label style="font-size:0.78rem; color:var(--muted);">Room:
+          <input id="roomCodeInput" type="text" value="BARRY-404" style="width:110px; font-weight:800; letter-spacing:0.04em;" />
+        </label>
+        <button id="joinRoomBtn">Join Room</button>
+        <button id="newRoomBtn" title="Generate a fresh room code">🎲 New</button>
+
+        <label style="font-size:0.78rem; color:var(--muted);">Name:
+          <input id="playerNameInput" type="text" value="You (Host)" style="width:114px;" />
+        </label>
+        <label style="font-size:0.78rem; color:var(--muted);">Your Bus:
+          <select id="playerBusSel">
+            <option value="0" selected>Bus 0 · Suitcase Rhodes</option>
+            <option value="1">Bus 1 · Grand Piano</option>
+            <option value="4">Bus 4 · Hollowbody Guitar</option>
+            <option value="5">Bus 5 · Horn / Sax</option>
+          </select>
+        </label>
+
+        <button id="relayToggleBtn" style="margin-left:auto;" title="Opt-in local Node signaling relay (ws://127.0.0.1:9125) — strictly passive on load">🔗 Connect Local Relay</button>
+        <button id="toggleWebRtcBtn">📡 Serverless WebRTC P2P</button>
+        <span class="pill sky" id="relayStatusPill">Multi-Tab + WebRTC Ready</span>
+      </div>
+
+      <div class="row">
+        <label style="font-size:0.78rem; color:var(--muted);">Chart:
+          <select id="chartPresetSel">
+            <option value="| Cm7 | F7 | Bbmaj7 | Ebmaj7 | Am7b5 | D7 | Gm6 | G7alt |" selected>Autumn Leaves (8 bars)</option>
+            <option value="| Bmaj7 | D7 | Gmaj7 | Bb7 | Ebmaj7 | Am7 | D7 | Gmaj7 |">Giant Steps (8 bars)</option>
+            <option value="| Bbmaj6 | G7 | Cm7 | F7 | Dm7 | G7 | Cm7 | F7 |">Rhythm Changes A (8 bars)</option>
+            <option value="| Cm6 | Cm6 | Fm6 | Fm6 | Cm6 | Ab7 | G7alt | Cm6 |">Minor Blues (8 bars)</option>
+            <option value="| Fm7 | Bbm7 | Eb7 | Abmaj7 | Dbmaj7 | G7 | Cmaj7 | Cmaj7 |">All The Things You Are (8 bars)</option>
+          </select>
+        </label>
+        <input id="chartTextInput" type="text" style="flex:1; min-width:220px; font-family:ui-monospace,monospace;" value="| Cm7 | F7 | Bbmaj7 | Ebmaj7 | Am7b5 | D7 | Gm6 | G7alt |" />
+        <label style="font-size:0.78rem; color:var(--muted);">BPM:
+          <input id="bpmInput" type="number" value="136" min="68" max="240" style="width:66px;" />
+        </label>
+        <label style="font-size:0.78rem; color:var(--muted);">Trade:
+          <select id="tradeBarsSel">
+            <option value="2">2-Bar Trades</option>
+            <option value="4" selected>4-Bar Trades</option>
+            <option value="8">8-Bar Choruses</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Optional Copy/Paste Serverless WebRTC P2P Handshake Panel -->
+      <div id="webrtcPanel" style="display:none; background:var(--soft); border:1px solid var(--border); border-radius:10px; padding:10px 12px; flex-direction:column; gap:8px;">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:0.84rem; color:var(--sky);">📡 Serverless WebRTC P2P Handshake (Zero Signaling Server Required)</strong>
+          <div class="row" style="gap:6px;">
+            <button id="rtcCreateOfferBtn" class="btn-sky" style="font-size:0.75rem;">1. Create Offer Token</button>
+            <button id="rtcAcceptOfferBtn" class="btn-gold" style="font-size:0.75rem;">2. Accept Offer → Answer</button>
+            <button id="rtcAcceptAnswerBtn" class="btn-primary" style="font-size:0.75rem;">3. Complete Answer</button>
+          </div>
+        </div>
+        <textarea id="rtcTokenBox" rows="3" style="width:100%; font-family:ui-monospace,monospace; font-size:0.74rem;" placeholder="Paste remote peer Offer/Answer token here, or click Create Offer Token to generate one to share…"></textarea>
+        <div style="font-size:0.74rem; color:var(--muted);" id="rtcHintLbl">Tip: Opening a second browser tab on this same page with the same Room Code also connects instantaneously via BroadcastChannel!</div>
+      </div>
+    </section>
+
+    <!-- 4-Seat Live Bandstand Roster -->
+    <section class="card">
+      <div class="row" style="justify-content:space-between;">
+        <strong style="font-size:0.95rem; color:var(--gold);">🎺 4-Seat Live Bandstand Roster (MIDI 2.0 Pitch 7.25 · NTP RTT Sync)</strong>
+        <span class="pill mint" id="turnSpotlightPill">Spotlight: Ready</span>
+      </div>
+      <div class="bandstand-grid" id="bandstandGrid"></div>
+    </section>
+
+    <!-- Live Stage: Trading-4s Chord + Mini Tonnetz / Q4 HUD + 6-Bus VU Meters -->
+    <section class="stage-grid">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <div style="font-size:0.74rem; color:var(--muted);" id="barMetaLbl">Bar 1 of 8 · Room Seed #404</div>
+            <div style="font-size:1.55rem; font-weight:900; color:var(--gold);" id="stageChordLbl">Cm7</div>
+          </div>
+          <div class="beat-row" id="beatRow">
+            <div class="b-dot" data-b="0">1</div>
+            <div class="b-dot" data-b="1">2</div>
+            <div class="b-dot" data-b="2">3</div>
+            <div class="b-dot" data-b="3">4</div>
+          </div>
+        </div>
+
+        <div class="row" style="gap:7px;">
+          <span class="pill sky" id="hudTonnetzPill">Tonnetz: —</span>
+          <span class="pill gold" id="hudQ4Pill">Q₄ Parent: —</span>
+          <span class="pill rose" id="hudStrainPill">Spiral Strain: 0.00</span>
+        </div>
+
+        <!-- 6-Bus Live amadeus_worklet.wasm v2 VU Strip -->
+        <div class="vu-grid" id="vuGrid">
+          <div class="vu-cell"><div>Bus 0 Rhodes</div><div class="meter-track"><div class="meter-fill" id="vu-0"></div></div></div>
+          <div class="vu-cell"><div>Bus 1 Piano</div><div class="meter-track"><div class="meter-fill" id="vu-1"></div></div></div>
+          <div class="vu-cell"><div>Bus 2 Bass</div><div class="meter-track"><div class="meter-fill" id="vu-2"></div></div></div>
+          <div class="vu-cell"><div>Bus 3 Drums</div><div class="meter-track"><div class="meter-fill" id="vu-3"></div></div></div>
+          <div class="vu-cell"><div>Bus 4 Guitar</div><div class="meter-track"><div class="meter-fill" id="vu-4"></div></div></div>
+          <div class="vu-cell"><div>Bus 5 Horns</div><div class="meter-track"><div class="meter-fill" id="vu-5"></div></div></div>
+        </div>
+      </div>
+
+      <!-- Live Input Controls: Web MIDI + Acoustic Mic + Playable Keyboard -->
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:0.92rem;">🎹 Live Instrument Input (Local 6-Bus + P2P Broadcast)</strong>
+          <span class="pill mint" id="inputStatusPill">QWERTY A–K + Click Ready</span>
+        </div>
+        <div class="row">
+          <button id="connectMidiBtn">🔌 Connect Web MIDI</button>
+          <button id="micToggleBtn">🎙️ Acoustic Mic (YIN)</button>
+          <select id="hornKeySel" title="Horn transposition for Acoustic Mic">
+            <option value="C" selected>C Concert</option>
+            <option value="Bb">Bb (+2)</option>
+            <option value="Eb">Eb (-3/+9)</option>
+          </select>
+        </div>
+        <div class="piano-wrap" id="jamPianoWrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import init, * as barry from "../pkg/barry_wasm.js";
+    import { createWebRtcJamMesh, midiToHz } from "./webrtc-jam.js";
+    import { createMicPitchEngine, midiToNoteName } from "./mic-pitch.js";
+    import { registerStudioPwa } from "./pwa-register.js";
+
+    await init();
+
+    // Register Offline-Capable Studio PWA (zero console errors on HTTP/localhost)
+    const pwaPill = document.getElementById("pwaPill");
+    registerStudioPwa({
+      onStatus: (st) => {
+        if (st.state === "registered" || st.state === "installed") {
+          pwaPill.textContent = "✓ Offline PWA Cached";
+          pwaPill.className = "pill mint";
+        }
+      },
+    });
+
+    const BUS_NAMES = ["Rhodes EP", "Grand Piano", "Upright Bass", "Jazz Drums", "Hollowbody Guitar", "5-Horn Brass"];
+    const ROOT_PC = {
+      C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6,
+      G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
+    };
+
+    // -------------------------------------------------------------------------
+    // 6-Bus amadeus_worklet.wasm v2 Engine (reusing ./rhodes-worklet.js)
+    // -------------------------------------------------------------------------
+    const workletPill = document.getElementById("workletPill");
+    const directorPill = document.getElementById("directorPill");
+    const bwPill = document.getElementById("bwPill");
+    const startJamBtn = document.getElementById("startJamBtn");
+    const addSimSaxBtn = document.getElementById("addSimSaxBtn");
+    const addSimGuitarBtn = document.getElementById("addSimGuitarBtn");
+    const exportXmlBtn = document.getElementById("exportXmlBtn");
+    const recordedPill = document.getElementById("recordedPill");
+    const roomCodeInput = document.getElementById("roomCodeInput");
+    const joinRoomBtn = document.getElementById("joinRoomBtn");
+    const newRoomBtn = document.getElementById("newRoomBtn");
+    const playerNameInput = document.getElementById("playerNameInput");
+    const playerBusSel = document.getElementById("playerBusSel");
+    const relayToggleBtn = document.getElementById("relayToggleBtn");
+    const toggleWebRtcBtn = document.getElementById("toggleWebRtcBtn");
+    const relayStatusPill = document.getElementById("relayStatusPill");
+    const webrtcPanel = document.getElementById("webrtcPanel");
+    const rtcTokenBox = document.getElementById("rtcTokenBox");
+    const rtcHintLbl = document.getElementById("rtcHintLbl");
+    const chartPresetSel = document.getElementById("chartPresetSel");
+    const chartTextInput = document.getElementById("chartTextInput");
+    const bpmInput = document.getElementById("bpmInput");
+    const tradeBarsSel = document.getElementById("tradeBarsSel");
+    const bandstandGrid = document.getElementById("bandstandGrid");
+    const turnSpotlightPill = document.getElementById("turnSpotlightPill");
+    const barMetaLbl = document.getElementById("barMetaLbl");
+    const stageChordLbl = document.getElementById("stageChordLbl");
+    const hudTonnetzPill = document.getElementById("hudTonnetzPill");
+    const hudQ4Pill = document.getElementById("hudQ4Pill");
+    const hudStrainPill = document.getElementById("hudStrainPill");
+    const beatDots = [...document.querySelectorAll("#beatRow .b-dot")];
+    const inputStatusPill = document.getElementById("inputStatusPill");
+    const connectMidiBtn = document.getElementById("connectMidiBtn");
+    const micToggleBtn = document.getElementById("micToggleBtn");
+    const hornKeySel = document.getElementById("hornKeySel");
+    const jamPianoWrap = document.getElementById("jamPianoWrap");
+    const vuEls = [0, 1, 2, 3, 4, 5].map(i => document.getElementById(`vu-${i}`));
+
+    let audioCtx = null;
+    let workletNode = null;
+    let workletReady = false;
+    let workletInitPromise = null;
+    const WORKLET_WASM_URL = "../../../../amadeus/packages/amadeus-ts/pkg/amadeus_worklet.wasm";
+
+    async function initWorkletGraph() {
+      if (workletInitPromise) return workletInitPromise;
+      workletInitPromise = (async () => {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+        }
+        if (audioCtx.audioWorklet && !workletNode) {
+          try {
+            await audioCtx.audioWorklet.addModule("./rhodes-worklet.js");
+            workletNode = new AudioWorkletNode(audioCtx, "rhodes-worklet-processor", {
+              numberOfInputs: 0,
+              numberOfOutputs: 1,
+              outputChannelCount: [2],
+            });
+            workletNode.connect(audioCtx.destination);
+            workletReady = true;
+            workletNode.port.onmessage = (ev) => {
+              const msg = ev.data || {};
+              if (msg.type === "wasmReady" && msg.ok) {
+                workletPill.textContent = msg.v2 ? "✓ 6-Bus WASM v2 Live" : "✓ WASM Rhodes Live";
+              } else if (msg.type === "busPeaks" && Array.isArray(msg.peaks)) {
+                msg.peaks.forEach((p, idx) => {
+                  if (vuEls[idx]) vuEls[idx].style.width = `${Math.min(100, Math.round(p * 320))}%`;
+                });
+              }
+            };
+            try {
+              const res = await fetch(WORKLET_WASM_URL);
+              if (res.ok) {
+                const wasmBytes = await res.arrayBuffer();
+                workletNode.port.postMessage({ type: "loadWasm", wasmBytes }, [wasmBytes]);
+              }
+            } catch {}
+          } catch {
+            workletPill.textContent = "WebAudio Fallback";
+          }
+        }
+      })();
+      return workletInitPromise;
+    }
+
+    async function ensureAudio() {
+      await initWorkletGraph();
+      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+    }
+
+    function busNoteOn(bus, midi, velocity = 94, hz = null) {
+      if (!workletReady || !workletNode) return;
+      if (hz && Number.isFinite(hz)) {
+        workletNode.port.postMessage({ type: "busNoteOnHz", bus: bus | 0, tag: midi | 0, hz, velocity });
+      } else {
+        workletNode.port.postMessage({ type: "busNoteOn", bus: bus | 0, midi: midi | 0, velocity });
+      }
+    }
+
+    function busNoteOff(bus, midi) {
+      if (!workletReady || !workletNode) return;
+      workletNode.port.postMessage({ type: "busNoteOff", bus: bus | 0, tag: midi | 0 });
+    }
+
+    function scheduleWorkletEvents(events, bpm) {
+      if (!workletReady || !workletNode || !Array.isArray(events) || events.length === 0) return;
+      const sr = audioCtx ? audioCtx.sampleRate : 44100;
+      const secPerBeat = 60.0 / Math.max(50, bpm || 136);
+      const mapped = events.map(e => ({
+        bus: e.bus ?? 0,
+        tag: e.midi ?? 60,
+        hz: e.hz ?? midiToHz(e.midi ?? 60),
+        velocity: e.velocity ?? 84,
+        delayFrames: Math.max(0, Math.round((e.onset_beats ?? 0) * secPerBeat * sr)),
+        durationFrames: Math.max(256, Math.round((e.duration_beats ?? 0.5) * secPerBeat * sr)),
+      }));
+      workletNode.port.postMessage({ type: "scheduleEvents", events: mapped });
+    }
+
+    initWorkletGraph();
+
+    // -------------------------------------------------------------------------
+    // Session Recorder & WebRTC Jam Mesh
+    // -------------------------------------------------------------------------
+    const recordedEvents = []; // { peer_id, peer_name, bus, midi, onset_beats, duration_beats, velocity }
+    const peerMeters = new Map(); // peerId -> { level, noteName }
+    let activeSpotlightPeerId = null;
+    let activeIsBarryTurn = false;
+    let playing = false;
+    let barCounter = 0;
+    let beatTimer = null;
+    let beatInBar = 0;
+    let sessionStartMs = 0;
+    const virtualTimers = [];
+
+    function recordSessionNote(peerId, peerName, bus, midi, velocity, onsetBeats = null, durBeats = 0.5) {
+      const bpm = Number(bpmInput.value || 136);
+      const computedBeat = onsetBeats != null
+        ? onsetBeats
+        : (playing ? Math.max(0, ((performance.now() - sessionStartMs) / 60000) * bpm) : recordedEvents.length * 0.5);
+      recordedEvents.push({
+        peer_id: peerId,
+        peer_name: peerName,
+        bus: bus | 0,
+        midi: midi | 0,
+        onset_beats: Number(computedBeat.toFixed(3)),
+        duration_beats: Number(durBeats),
+        velocity: velocity | 0,
+      });
+      recordedPill.textContent = `Recorded: ${recordedEvents.length} notes`;
+    }
+
+    function flashPeerMeter(peerId, midi) {
+      peerMeters.set(peerId, { level: 92, noteName: midiToNoteName(midi) });
+      renderBandstand(jamMesh.getPeers());
+      setTimeout(() => {
+        const cur = peerMeters.get(peerId);
+        if (cur) { cur.level = 16; renderBandstand(jamMesh.getPeers()); }
+      }, 280);
+    }
+
+    const jamMesh = createWebRtcJamMesh({
+      room: roomCodeInput.value,
+      name: playerNameInput.value,
+      bus: Number(playerBusSel.value),
+      onPeersChange: (peers) => renderBandstand(peers),
+      onRemoteNote: (ev) => {
+        ensureAudio().then(() => {
+          if (ev.on) {
+            busNoteOn(ev.bus, ev.midi, ev.velocity, ev.hz);
+            flashPeerMeter(ev.peerId, ev.midi);
+            recordSessionNote(ev.peerId, ev.peerName, ev.bus, ev.midi, ev.velocity);
+          } else {
+            busNoteOff(ev.bus, ev.midi);
+          }
+        });
+      },
+      onChordSync: (pkt) => {
+        if (pkt.chord) stageChordLbl.textContent = pkt.chord;
+      },
+      onStatus: (st) => {
+        relayStatusPill.textContent = st.detail;
+        if (st.relayState === "connected") {
+          relayToggleBtn.textContent = "🔌 Disconnect Relay";
+          relayStatusPill.className = "pill mint";
+        } else if (st.relayState === "offline") {
+          relayToggleBtn.textContent = "🔗 Connect Local Relay";
+          relayStatusPill.className = "pill rose";
+        } else {
+          relayToggleBtn.textContent = "🔗 Connect Local Relay";
+          relayStatusPill.className = "pill sky";
+        }
+      },
+      onBandwidth: ({ kbps }) => {
+        bwPill.textContent = `${kbps.toFixed(2)} KB/s (<2 KB/s)`;
+      },
+    });
+
+    function renderBandstand(peers) {
+      const cards = [];
+      for (let i = 0; i < 4; i++) {
+        const p = peers[i];
+        if (!p) {
+          cards.push(`
+            <div class="seat-card empty">
+              <div class="row" style="justify-content:space-between;">
+                <span class="seat-name">Seat ${i + 1} · Open</span>
+                <span class="pill">Invite / Sim</span>
+              </div>
+              <div style="font-size:0.75rem; color:var(--muted);">Open another tab with Room <strong>${jamMesh.room}</strong>, paste a WebRTC token, or add a Simulated Peer.</div>
+            </div>
+          `);
+          continue;
+        }
+        const isSpot = p.peerId === activeSpotlightPeerId;
+        const meter = peerMeters.get(p.peerId) || { level: 0, noteName: "—" };
+        const kindBadge = p.kind === "local" ? "LOCAL" : p.kind === "virtual" ? "SIM PEER" : p.kind.toUpperCase();
+        cards.push(`
+          <div class="seat-card ${isSpot ? "spotlight" : ""}">
+            <div class="row" style="justify-content:space-between;">
+              <span class="seat-name">${p.name}</span>
+              <span class="pill ${isSpot ? "gold" : "sky"}">${isSpot ? "★ SOLO TURN" : kindBadge}</span>
+            </div>
+            <div class="row" style="justify-content:space-between; font-size:0.74rem;">
+              <span class="pill mint">Bus ${p.bus} · ${BUS_NAMES[p.bus] || "Synth"}</span>
+              <span class="pill">${p.rttMs} ms RTT</span>
+            </div>
+            <div class="row" style="justify-content:space-between; font-size:0.73rem; color:var(--muted);">
+              <span>Last Note: <strong style="color:var(--text);">${meter.noteName}</strong></span>
+              ${p.kind === "virtual" ? `<button class="rm-peer-btn" data-id="${p.peerId}" style="padding:2px 7px; font-size:0.7rem;">✕ Leave</button>` : ""}
+            </div>
+            <div class="meter-track"><div class="meter-fill" style="width:${meter.level}%;"></div></div>
+          </div>
+        `);
+      }
+      bandstandGrid.innerHTML = cards.join("");
+      bandstandGrid.querySelectorAll(".rm-peer-btn").forEach(btn => {
+        btn.addEventListener("click", () => jamMesh.removeVirtualPeer(btn.dataset.id));
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // WASM Jam Room Director (`jamRoomBarFrame`) + Fallback
+    // -------------------------------------------------------------------------
+    function parseChartSymbols(text) {
+      const syms = String(text || "").split(/[|\n]+/).map(s => s.trim()).filter(Boolean);
+      return syms.length ? syms : ["Cm7", "F7", "Bbmaj7", "Ebmaj7"];
+    }
+
+    function roomSeedFromCode(code) {
+      let h = 2166136261;
+      for (const ch of String(code || "BARRY")) {
+        h ^= ch.charCodeAt(0);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0) || 404;
+    }
+
+    function computeFallbackBarFrame(chartText, barIdx, tradeBars, peers) {
+      const syms = parseChartSymbols(chartText);
+      const chord = syms[barIdx % syms.length];
+      const m = chord.match(/^([A-G][#b]?)/);
+      const rootPc = ROOT_PC[m ? m[1] : "C"] ?? 0;
+      const totalSlots = peers.length + 1; // +1 for Barry AI bandleader turn
+      const slot = Math.floor(barIdx / tradeBars) % totalSlots;
+      const isBarryTurn = slot === peers.length;
+      const activePeer = isBarryTurn ? null : peers[slot];
+      const bassBase = 36 + rootPc;
+
+      const backing = [
+        // Walking bass (Bus 2)
+        { bus: 2, midi: bassBase, onset_beats: 0, duration_beats: 0.9, velocity: 88 },
+        { bus: 2, midi: bassBase + 4, onset_beats: 1, duration_beats: 0.9, velocity: 82 },
+        { bus: 2, midi: bassBase + 7, onset_beats: 2, duration_beats: 0.9, velocity: 84 },
+        { bus: 2, midi: bassBase + 5, onset_beats: 3, duration_beats: 0.9, velocity: 80 },
+        // Ride & hi-hat swing (Bus 3)
+        { bus: 3, midi: 51, onset_beats: 0, duration_beats: 0.3, velocity: 78 },
+        { bus: 3, midi: 51, onset_beats: 1, duration_beats: 0.3, velocity: 72 },
+        { bus: 3, midi: 44, onset_beats: 1, duration_beats: 0.2, velocity: 68 },
+        { bus: 3, midi: 51, onset_beats: 1.64, duration_beats: 0.25, velocity: 64 },
+        { bus: 3, midi: 51, onset_beats: 2, duration_beats: 0.3, velocity: 76 },
+        { bus: 3, midi: 51, onset_beats: 3, duration_beats: 0.3, velocity: 72 },
+        { bus: 3, midi: 44, onset_beats: 3, duration_beats: 0.2, velocity: 68 },
+        { bus: 3, midi: 51, onset_beats: 3.64, duration_beats: 0.25, velocity: 64 },
+        // Comping piano shell (Bus 1)
+        { bus: 1, midi: 52 + rootPc, onset_beats: 0.64, duration_beats: 0.6, velocity: 68 },
+        { bus: 1, midi: 58 + rootPc, onset_beats: 0.64, duration_beats: 0.6, velocity: 66 },
+      ];
+
+      const barrySolo = isBarryTurn
+        ? [0, 0.64, 1.0, 2.0, 2.64, 3.0].map((ob, i) => ({
+            bus: 5,
+            midi: 64 + ((rootPc + [0, 2, 4, 7, 9, 7][i]) % 12),
+            onset_beats: ob,
+            duration_beats: 0.48,
+            velocity: 90,
+          }))
+        : [];
+
+      return {
+        bar_index: barIdx,
+        total_bars: syms.length,
+        chord_symbol: chord,
+        active_peer_id: isBarryTurn ? "barry-ai" : activePeer.peerId,
+        active_peer_name: isBarryTurn ? "Barry AI Bandleader" : activePeer.name,
+        is_barry_turn: isBarryTurn,
+        backing_events: backing,
+        barry_solo_events: barrySolo,
+        q4_parent_dim: `D${rootPc % 3}`,
+        tonnetz_triad: chord,
+        spiral_strain: 0.55 + (barIdx % 4) * 0.14,
+      };
+    }
+
+    function queryBarFrame(barIdx) {
+      const peers = jamMesh.getPeers();
+      const peersPayload = peers.map(p => ({ id: p.peerId, name: p.name, bus: p.bus }));
+      const seed = roomSeedFromCode(jamMesh.room);
+      const chart = chartTextInput.value.trim() || "| Cm7 | F7 | Bbmaj7 | Ebmaj7 |";
+      const bpm = Number(bpmInput.value || 136);
+      const tradeBars = Number(tradeBarsSel.value || 4);
+
+      if (typeof barry.jamRoomBarFrame === "function") {
+        try {
+          const raw = barry.jamRoomBarFrame(seed, chart, barIdx, bpm, tradeBars, JSON.stringify(peersPayload));
+          const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (parsed && parsed.chord_symbol) {
+            directorPill.textContent = "✓ Rust/WASM Jam Director";
+            directorPill.className = "pill mint";
+            return parsed;
+          }
+        } catch {}
+      }
+      directorPill.textContent = "JS Director Preview";
+      directorPill.className = "pill gold";
+      return computeFallbackBarFrame(chart, barIdx, tradeBars, peers);
+    }
+
+    function clearVirtualTimers() {
+      for (const t of virtualTimers) clearTimeout(t);
+      virtualTimers.length = 0;
+    }
+
+    function runBarStep() {
+      if (!playing) return;
+      const bpm = Math.max(60, Math.min(240, Number(bpmInput.value || 136)));
+      const frame = queryBarFrame(barCounter);
+
+      activeSpotlightPeerId = frame.active_peer_id;
+      activeIsBarryTurn = Boolean(frame.is_barry_turn);
+      barMetaLbl.textContent = `Bar ${(frame.bar_index % Math.max(1, frame.total_bars)) + 1} of ${frame.total_bars} · Room ${jamMesh.room} · ${bpm} BPM`;
+      stageChordLbl.textContent = frame.chord_symbol;
+      hudTonnetzPill.textContent = `Tonnetz: ${frame.tonnetz_triad || frame.chord_symbol}`;
+      hudQ4Pill.textContent = `Q₄ Parent: ${frame.q4_parent_dim || "D0"}`;
+      hudStrainPill.textContent = `Spiral Strain: ${Number(frame.spiral_strain || 0).toFixed(2)}`;
+      turnSpotlightPill.textContent = frame.is_barry_turn
+        ? "★ Spotlight: Barry AI Bandleader"
+        : `★ Spotlight: ${frame.active_peer_name || "You"}`;
+      turnSpotlightPill.className = frame.is_barry_turn ? "pill rose" : "pill gold";
+      renderBandstand(jamMesh.getPeers());
+
+      // Schedule backing rhythm section + Barry AI solo directly into 6-bus amadeus_worklet.wasm v2!
+      scheduleWorkletEvents(frame.backing_events || [], bpm);
+      if (frame.is_barry_turn && Array.isArray(frame.barry_solo_events)) {
+        scheduleWorkletEvents(frame.barry_solo_events, bpm);
+      }
+
+      // Trigger simulated peer notes if the spotlight is on a virtual peer!
+      const activePeer = jamMesh.getPeers().find(p => p.peerId === frame.active_peer_id);
+      if (activePeer && activePeer.kind === "virtual") {
+        const m = String(frame.chord_symbol || "C").match(/^([A-G][#b]?)/);
+        const rootPc = ROOT_PC[m ? m[1] : "C"] ?? 0;
+        const simNotes = jamMesh.triggerVirtualPeerBar(activePeer.peerId, rootPc, bpm, barCounter);
+        for (const sn of simNotes) {
+          virtualTimers.push(setTimeout(() => {
+            if (!playing) return;
+            busNoteOn(sn.bus, sn.midi, sn.velocity, sn.hz);
+            flashPeerMeter(sn.peerId, sn.midi);
+            recordSessionNote(sn.peerId, sn.peerName, sn.bus, sn.midi, sn.velocity, barCounter * 4 + sn.onsetBeats, sn.durationBeats);
+          }, sn.delayMs));
+          virtualTimers.push(setTimeout(() => {
+            busNoteOff(sn.bus, sn.midi);
+          }, sn.delayMs + sn.durationMs));
+        }
+      }
+
+      jamMesh.sendChordSync(frame.chord_symbol, barCounter, bpm);
+      barCounter += 1;
+    }
+
+    function stopJam() {
+      playing = false;
+      if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
+      clearVirtualTimers();
+      if (workletReady && workletNode) {
+        workletNode.port.postMessage({ type: "clearSchedule" });
+        workletNode.port.postMessage({ type: "panic" });
+      }
+      beatDots.forEach(d => d.classList.remove("on"));
+      startJamBtn.textContent = "▶ Start Jam Session";
+      startJamBtn.classList.remove("playing");
+      turnSpotlightPill.textContent = "Spotlight: Stopped";
+      turnSpotlightPill.className = "pill";
+    }
+
+    async function startJam() {
+      await ensureAudio();
+      stopJam();
+      playing = true;
+      barCounter = 0;
+      beatInBar = 0;
+      sessionStartMs = performance.now();
+      startJamBtn.textContent = "■ Stop Jam Session";
+      startJamBtn.classList.add("playing");
+
+      const bpm = Math.max(60, Math.min(240, Number(bpmInput.value || 136)));
+      const beatMs = Math.round(60000 / bpm);
+
+      const onBeat = () => {
+        if (!playing) return;
+        beatDots.forEach((d, i) => d.classList.toggle("on", i === beatInBar));
+        if (beatInBar === 0) runBarStep();
+        beatInBar = (beatInBar + 1) % 4;
+      };
+      onBeat();
+      beatTimer = setInterval(onBeat, beatMs);
+    }
+
+    startJamBtn.onclick = () => (playing ? stopJam() : startJam());
+
+    // -------------------------------------------------------------------------
+    // Playable 2-Octave Keyboard + Web MIDI + Acoustic Mic
+    // -------------------------------------------------------------------------
+    const isBlack = pc => [1, 3, 6, 8, 10].includes(pc);
+    const keyEls = new Map();
+    const activeMidis = new Set();
+
+    function handleLocalNoteOn(midi, vel = 96) {
+      activeMidis.add(midi);
+      repaintPiano();
+      const bus = Number(playerBusSel.value || 0);
+      busNoteOn(bus, midi, vel);
+      jamMesh.sendNoteOn(midi, vel, bus, barCounter * 4 + beatInBar);
+      flashPeerMeter(jamMesh.peerId, midi);
+      recordSessionNote(jamMesh.peerId, jamMesh.name, bus, midi, vel);
+    }
+
+    function handleLocalNoteOff(midi) {
+      activeMidis.delete(midi);
+      repaintPiano();
+      const bus = Number(playerBusSel.value || 0);
+      busNoteOff(bus, midi);
+      jamMesh.sendNoteOff(midi, bus);
+    }
+
+    function repaintPiano() {
+      for (const [m, el] of keyEls.entries()) {
+        const black = el.dataset.b === "1";
+        el.setAttribute("fill", activeMidis.has(m) ? "#34d399" : (black ? "#181622" : "#e6e2dc"));
+      }
+    }
+
+    (function buildPiano() {
+      const wW = 28, wH = 82, bW = 17, bH = 48;
+      let wx = 0;
+      const whites = [], blacks = [];
+      for (let m = 48; m <= 72; m++) {
+        if (!isBlack(m % 12)) {
+          whites.push(`<rect id="jk-${m}" data-b="0" x="${wx}" y="0" width="${wW - 1}" height="${wH}" rx="3" fill="#e6e2dc" stroke="#0c0b10" style="cursor:pointer"/>`);
+          wx += wW;
+        } else {
+          blacks.push(`<rect id="jk-${m}" data-b="1" x="${wx - bW / 2}" y="0" width="${bW}" height="${bH}" rx="2.5" fill="#181622" stroke="#0c0b10" style="cursor:pointer"/>`);
+        }
+      }
+      jamPianoWrap.innerHTML = `<svg viewBox="0 0 ${wx} ${wH}" width="100%" height="${wH}" style="display:block; max-width:${wx}px; margin:0 auto;">${whites.join("")}${blacks.join("")}</svg>`;
+      for (let m = 48; m <= 72; m++) {
+        const el = document.getElementById(`jk-${m}`);
+        keyEls.set(m, el);
+        el.onpointerdown = async () => { await ensureAudio(); handleLocalNoteOn(m, 96); };
+        el.onpointerup = () => handleLocalNoteOff(m);
+        el.onpointerleave = () => { if (activeMidis.has(m)) handleLocalNoteOff(m); };
+      }
+    })();
+
+    const QWERTY = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72 };
+    const heldKeys = new Set();
+    window.addEventListener("keydown", async (e) => {
+      if (e.repeat || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target?.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (QWERTY[k] != null) {
+        heldKeys.add(k);
+        await ensureAudio();
+        handleLocalNoteOn(QWERTY[k], 96);
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (heldKeys.has(k)) { heldKeys.delete(k); handleLocalNoteOff(QWERTY[k]); }
+    });
+
+    connectMidiBtn.onclick = async () => {
+      await ensureAudio();
+      if (!navigator.requestMIDIAccess) {
+        inputStatusPill.textContent = "Web MIDI unavailable (QWERTY active)";
+        return;
+      }
+      try {
+        const access = await navigator.requestMIDIAccess();
+        const ins = [...access.inputs.values()];
+        for (const inp of ins) {
+          inp.onmidimessage = async (msg) => {
+            const [st, d1, d2] = msg.data;
+            const cmd = st & 0xf0;
+            await ensureAudio();
+            if (cmd === 0x90 && d2 > 0) handleLocalNoteOn(d1, d2);
+            else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) handleLocalNoteOff(d1);
+          };
+        }
+        inputStatusPill.textContent = ins.length ? `● MIDI: ${ins[0].name}` : "No MIDI Keyboard Found";
+      } catch (err) {
+        inputStatusPill.textContent = `MIDI denied: ${err}`;
+      }
+    };
+
+    const micEngine = createMicPitchEngine({
+      transposition: hornKeySel.value,
+      onNoteOn: (midi, vel) => handleLocalNoteOn(midi, vel),
+      onNoteOff: (midi) => handleLocalNoteOff(midi),
+      onStateChange: (st) => {
+        if (st.mode === "mic") {
+          micToggleBtn.textContent = "■ Stop Mic";
+          micToggleBtn.classList.add("playing");
+          inputStatusPill.textContent = `● Acoustic Mic (${st.transposition})`;
+        } else {
+          micToggleBtn.textContent = "🎙️ Acoustic Mic (YIN)";
+          micToggleBtn.classList.remove("playing");
+        }
+      },
+    });
+    micToggleBtn.onclick = async () => {
+      if (micEngine.running) { micEngine.stop(); return; }
+      await ensureAudio();
+      try { await micEngine.start(audioCtx); } catch {}
+    };
+    hornKeySel.onchange = () => micEngine.setTransposition(hornKeySel.value);
+
+    // -------------------------------------------------------------------------
+    // Room, Simulated Peers, Serverless WebRTC & MusicXML Export Controls
+    // -------------------------------------------------------------------------
+    joinRoomBtn.onclick = () => jamMesh.joinRoom(roomCodeInput.value);
+    newRoomBtn.onclick = () => {
+      const code = `BARRY-${Math.floor(100 + Math.random() * 900)}`;
+      roomCodeInput.value = code;
+      jamMesh.joinRoom(code);
+    };
+    playerNameInput.onchange = () => jamMesh.setLocalProfile({ name: playerNameInput.value });
+    playerBusSel.onchange = () => jamMesh.setLocalProfile({ bus: Number(playerBusSel.value) });
+    relayToggleBtn.onclick = () => jamMesh.toggleRelay();
+    toggleWebRtcBtn.onclick = () => {
+      webrtcPanel.style.display = webrtcPanel.style.display === "none" ? "flex" : "none";
+    };
+    chartPresetSel.onchange = () => {
+      chartTextInput.value = chartPresetSel.value;
+      const preview = queryBarFrame(0);
+      stageChordLbl.textContent = preview.chord_symbol;
+    };
+
+    addSimSaxBtn.onclick = () => {
+      jamMesh.addVirtualPeer("sax");
+      const preview = queryBarFrame(barCounter);
+      hudTonnetzPill.textContent = `Tonnetz: ${preview.tonnetz_triad || preview.chord_symbol}`;
+      hudQ4Pill.textContent = `Q₄ Parent: ${preview.q4_parent_dim || "D0"}`;
+    };
+    addSimGuitarBtn.onclick = () => {
+      jamMesh.addVirtualPeer("guitar");
+    };
+
+    document.getElementById("rtcCreateOfferBtn").onclick = async () => {
+      try {
+        rtcTokenBox.value = await jamMesh.createServerlessOffer();
+        rtcHintLbl.textContent = "✓ Offer token ready! Copy and send to your bandmate to paste & click Accept Offer.";
+      } catch (err) {
+        rtcHintLbl.textContent = `WebRTC Offer note: ${err.message || err}`;
+      }
+    };
+    document.getElementById("rtcAcceptOfferBtn").onclick = async () => {
+      try {
+        rtcTokenBox.value = await jamMesh.acceptServerlessOffer(rtcTokenBox.value);
+        rtcHintLbl.textContent = "✓ Answer token created! Send back to Host to click Complete Answer.";
+      } catch (err) {
+        rtcHintLbl.textContent = `WebRTC Answer note: ${err.message || err}`;
+      }
+    };
+    document.getElementById("rtcAcceptAnswerBtn").onclick = async () => {
+      try {
+        await jamMesh.acceptServerlessAnswer(rtcTokenBox.value);
+        rtcHintLbl.textContent = "✓ Serverless WebRTC P2P handshake complete!";
+      } catch (err) {
+        rtcHintLbl.textContent = `WebRTC Complete note: ${err.message || err}`;
+      }
+    };
+
+    exportXmlBtn.onclick = () => {
+      const chart = chartTextInput.value.trim() || "| Cm7 | F7 | Bbmaj7 | Ebmaj7 |";
+      const bpm = Number(bpmInput.value || 136);
+      const eventsPayload = recordedEvents.length
+        ? recordedEvents
+        : [{ peer_id: jamMesh.peerId, peer_name: jamMesh.name, bus: 0, midi: 60, onset_beats: 0, duration_beats: 1.0, velocity: 92 }];
+
+      let xml = "";
+      if (typeof barry.exportJamRoomMusicXml === "function") {
+        try {
+          xml = barry.exportJamRoomMusicXml(JSON.stringify(eventsPayload), chart, bpm);
+        } catch {}
+      }
+      if (!xml && typeof barry.exportChartMusicXml === "function") {
+        xml = barry.exportChartMusicXml(chart);
+      }
+      if (!xml) return;
+
+      const blob = new Blob([xml], { type: "application/vnd.recordare.musicxml+xml" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `barry-jam-${jamMesh.room.toLowerCase()}.musicxml`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    window.addEventListener("pagehide", () => {
+      stopJam();
+      try { micEngine.stop(); } catch {}
+      try { jamMesh.dispose(); } catch {}
+      if (audioCtx && audioCtx.state !== "closed") {
+        audioCtx.close().catch(() => {});
+      }
+    });
+
+    // Initial render of bandstand + bar 0 preview
+    renderBandstand(jamMesh.getPeers());
+    const initFrame = queryBarFrame(0);
+    stageChordLbl.textContent = initFrame.chord_symbol;
+    hudTonnetzPill.textContent = `Tonnetz: ${initFrame.tonnetz_triad || initFrame.chord_symbol}`;
+    hudQ4Pill.textContent = `Q₄ Parent: ${initFrame.q4_parent_dim || "D0"}`;
+    hudStrainPill.textContent = `Spiral Strain: ${Number(initFrame.spiral_strain || 0).toFixed(2)}`;
+  </script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Barry + Amadeus Studio",
+  "version": "1.0.0",
+  "identifier": "dev.ryanpalermo.barry-amadeus-studio",
+  "build": {
+    "frontendDist": "../packages/barry-ts/demo",
+    "devUrl": "http://127.0.0.1:8089/barry/packages/barry-ts/demo/radio.html"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "title": "Barry + Amadeus Studio v1.0.0 — 12 Interactive Music Theory & Jazz Workbenches",
+        "label": "main",
+        "width": 1360,
+        "height": 880,
+        "minWidth": 960,
+        "minHeight": 640,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: data: ws://127.0.0.1:9123 ws://127.0.0.1:9125 http://127.0.0.1:9124"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Music",
+    "shortDescription": "Offline-first 12-studio music theory, Barry Harris jazz harmony, 6-bus AudioWorklet & collaborative Jam Room suite",
+    "longDescription": "Barry + Amadeus Studio bundles all 12 browser/WASM interactive music studios, the 49.8 KB zero-import 6-bus Rust AudioWorklet synthesizer, Polyphonic CQT Voicing X-Ray Coach, Dual-Geometry Tonnetz/Spiral/Q4 canvas, and WebRTC Collaborative Jam Room into a lightweight (<15 MB) native desktop and iPad companion.",
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
+  }
+}

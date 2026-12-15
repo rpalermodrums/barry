@@ -926,6 +926,131 @@ pub fn handle_barry_mcp_jsonrpc(request_line: &str) -> Option<String> {
     handle_barry_mcp_jsonrpc_with_hook(request_line, None)
 }
 
+/// Export a collaborative multi-peer Jam Room session (`RecordedRoomNote[]` JSON + chart + tempo)
+/// into a valid multi-part **MusicXML 4.0** group score (`<score-partwise>`).
+pub fn export_jam_room_musicxml(
+    recorded_events_json: &str,
+    chart_text: &str,
+    tempo_bpm: f64,
+) -> Result<String, String> {
+    use std::collections::BTreeMap;
+    use amadeus_core::SpellingPreference;
+    use amadeus_score::{Score, ScoreNote};
+    use barry_core::{
+        beats_to_rational, lookup_standard, parse_custom_chart, voice_lead_progression_style,
+        JazzVoicingStyle, RecordedRoomNote,
+    };
+
+    let trimmed = recorded_events_json.trim();
+    let recorded: Vec<RecordedRoomNote> = if trimmed.is_empty() || trimmed == "[]" {
+        Vec::new()
+    } else if trimmed.starts_with('[') {
+        serde_json::from_str(trimmed).map_err(|e| format!("invalid recorded_events_json: {e}"))?
+    } else {
+        let v: Value =
+            serde_json::from_str(trimmed).map_err(|e| format!("invalid recorded_events_json: {e}"))?;
+        if let Some(arr) = v.get("events").or_else(|| v.get("notes")) {
+            serde_json::from_value(arr.clone())
+                .map_err(|e| format!("invalid recorded events array: {e}"))?
+        } else {
+            Vec::new()
+        }
+    };
+
+    let eff_bpm = if tempo_bpm.is_finite() {
+        tempo_bpm.clamp(55.0, 300.0)
+    } else {
+        136.0
+    };
+
+    let mut score_evs: Vec<TimedEvent<ScoreNote>> = Vec::new();
+    let mut title = "Barry Collaborative Jam Room".to_string();
+
+    // Optional chart guide part (RH Barry Drop-2 comping) so the group score always carries harmonic context
+    let chart_trimmed = chart_text.trim();
+    if !chart_trimmed.is_empty() {
+        let norm = chart_trimmed.to_ascii_lowercase().replace([' ', '_'], "-");
+        let prog_opt = if let Some(std_chart) = lookup_standard(&norm) {
+            title = format!("{} (Jam Room)", std_chart.title);
+            Some(std_chart.progression)
+        } else if let Ok(parsed) = parse_custom_chart(chart_trimmed) {
+            if !parsed.title.is_empty() && parsed.title != "Custom Chart" {
+                title = format!("{} (Jam Room)", parsed.title);
+            }
+            Some(parsed.progression)
+        } else {
+            None
+        };
+        if let Some(prog) = prog_opt {
+            let voiced =
+                voice_lead_progression_style(&prog, JazzVoicingStyle::BarrySixthDimDrop2, 48, 72);
+            for sl in voiced {
+                for &p in &sl.pitches {
+                    score_evs.push(TimedEvent::new(
+                        sl.onset,
+                        sl.duration,
+                        ScoreNote::new(p, 72)
+                            .with_part("P0-Backing-Comp")
+                            .with_voice("1"),
+                    ));
+                }
+            }
+        }
+    }
+
+    // Assign each recorded peer a distinct MusicXML part ID
+    let mut peer_parts: BTreeMap<String, String> = BTreeMap::new();
+    for ev in recorded {
+        if !ev.onset_beats.is_finite() || !ev.duration_beats.is_finite() {
+            continue;
+        }
+        let next_idx = peer_parts.len() + 1;
+        let part_id = peer_parts
+            .entry(ev.peer_id.clone())
+            .or_insert_with(|| {
+                let clean_name: String = ev
+                    .peer_name
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                    .take(18)
+                    .collect();
+                let label = if clean_name.is_empty() {
+                    format!("Peer{next_idx}")
+                } else {
+                    clean_name
+                };
+                format!("P{next_idx}-{label}")
+            })
+            .clone();
+        let onset = beats_to_rational(ev.onset_beats.max(0.0));
+        let dur = beats_to_rational(ev.duration_beats.clamp(0.125, 16.0));
+        let midi = ev.midi.clamp(21, 108);
+        let pitch = Pitch::from_midi(midi, SpellingPreference::Flat)
+            .map_err(|e| format!("invalid MIDI pitch {midi}: {e}"))?;
+        let vel = ev.velocity.clamp(1, 127);
+        score_evs.push(TimedEvent::new(
+            onset,
+            dur,
+            ScoreNote::new(pitch, vel)
+                .with_part(&part_id)
+                .with_voice("1"),
+        ));
+    }
+
+    if score_evs.is_empty() {
+        let c4: Pitch = "C4".parse().expect("valid C4");
+        score_evs.push(TimedEvent::new(
+            Rational::ZERO,
+            Rational::from_int(4),
+            ScoreNote::new(c4, 80).with_part("P1-JamRoom").with_voice("1"),
+        ));
+    }
+
+    let tl = Timeline::from_events(score_evs);
+    let score = Score::from_timeline(&title, &tl, Meter::COMMON, 0, eff_bpm);
+    Ok(encode_musicxml_score(&score))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1056,5 +1181,19 @@ mod tests {
         assert!(sc["detected_notes_count"].as_u64().unwrap() >= 4);
         assert!(sc["musicxml"].as_str().unwrap().contains("<score-partwise"));
         assert!(!sc["voicing_xrays"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn jam_room_multi_peer_musicxml_export_succeeds() {
+        let events = json!([
+            {"peer_id": "local", "peer_name": "Ryan Rhodes", "bus": 0, "midi": 64, "onset_beats": 0.0, "duration_beats": 1.0, "velocity": 96},
+            {"peer_id": "peer-sax", "peer_name": "Sonny Sax", "bus": 5, "midi": 72, "onset_beats": 2.0, "duration_beats": 1.5, "velocity": 104}
+        ])
+        .to_string();
+        let xml = export_jam_room_musicxml(&events, "| Cm7 | F7 | Bbmaj7 | Ebmaj7 |", 140.0).unwrap();
+        assert!(xml.contains("<score-partwise"));
+        assert!(xml.contains("P0-Backing-Comp"));
+        assert!(xml.contains("RyanRhodes"));
+        assert!(xml.contains("SonnySax"));
     }
 }
