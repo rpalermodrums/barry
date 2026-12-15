@@ -81,6 +81,12 @@ pub enum ScaleKindParam {
     #[id = "min6"]
     #[name = "Minor 6th-Dim"]
     Minor6Dim,
+    #[id = "melmin6"]
+    #[name = "Melodic Minor 6th-Dim"]
+    MelodicMinor6Dim,
+    #[id = "harmmin6"]
+    #[name = "Harmonic Minor 6th-Dim"]
+    HarmonicMinor6Dim,
     #[id = "dom7"]
     #[name = "Dom 7th-Dim"]
     Dom7Dim,
@@ -94,6 +100,8 @@ impl ScaleKindParam {
         match self {
             Self::Major6Dim => SixthDimKind::Major6Dim,
             Self::Minor6Dim => SixthDimKind::Minor6Dim,
+            Self::MelodicMinor6Dim => SixthDimKind::MelodicMinor6Dim,
+            Self::HarmonicMinor6Dim => SixthDimKind::HarmonicMinor6Dim,
             Self::Dom7Dim => SixthDimKind::Dom7Dim,
             Self::Dom7b5Dim => SixthDimKind::Dom7b5Dim,
         }
@@ -731,6 +739,8 @@ mod tests {
         let scales = [
             ScaleKindParam::Major6Dim,
             ScaleKindParam::Minor6Dim,
+            ScaleKindParam::MelodicMinor6Dim,
+            ScaleKindParam::HarmonicMinor6Dim,
             ScaleKindParam::Dom7Dim,
             ScaleKindParam::Dom7b5Dim,
         ];

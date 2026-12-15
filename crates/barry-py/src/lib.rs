@@ -31,13 +31,8 @@ fn to_py_err(e: impl std::fmt::Display) -> PyErr {
 }
 
 fn parse_kind(kind: &str) -> PyResult<SixthDimKind> {
-    match kind.to_ascii_lowercase().as_str() {
-        "major6" | "maj6" => Ok(SixthDimKind::Major6Dim),
-        "minor6" | "min6" => Ok(SixthDimKind::Minor6Dim),
-        "dom7" | "dominant7" => Ok(SixthDimKind::Dom7Dim),
-        "dom7b5" | "7b5" => Ok(SixthDimKind::Dom7b5Dim),
-        _ => Err(PyValueError::new_err(format!("unknown kind `{kind}`"))),
-    }
+    SixthDimKind::from_str_loose(kind)
+        .ok_or_else(|| PyValueError::new_err(format!("unknown kind `{kind}`")))
 }
 
 fn parse_spread(spread: &str) -> SpreadKind {
@@ -450,6 +445,7 @@ fn jam_chorus_json(
         comp_enabled: true,
         solo_enabled: true,
         custom_chart,
+        ..JamRequest::default()
     };
     let out = generate_jam_chorus(&req).map_err(to_py_err)?;
     serde_json::to_string(&out).map_err(to_py_err)
@@ -499,6 +495,7 @@ fn jam_midi_bytes(
         comp_enabled: true,
         solo_enabled: true,
         custom_chart,
+        ..JamRequest::default()
     };
     let ch = generate_jam_chorus(&req).map_err(to_py_err)?;
     let evs: Vec<TimedEvent<NoteEvent>> = ch
@@ -577,6 +574,7 @@ fn play_jam(
         comp_enabled: true,
         solo_enabled: true,
         custom_chart,
+        ..JamRequest::default()
     };
     let ch = generate_jam_chorus(&req).map_err(to_py_err)?;
     let evs: Vec<TimedEvent<NoteEvent>> = ch
@@ -834,6 +832,93 @@ fn eval_movement_pattern_json(
     serde_json::to_string(&rows).map_err(to_py_err)
 }
 
+#[pyfunction]
+#[pyo3(signature = (chord_symbol, drop_type="drop2", string_set=None))]
+fn guitar_barry_voicings_json(
+    chord_symbol: &str,
+    drop_type: &str,
+    string_set: Option<&str>,
+) -> PyResult<String> {
+    let dt = barry_core::GuitarDropType::from_str_loose(drop_type);
+    let ss = barry_core::GuitarStringSet::from_str_for_drop(string_set, dt);
+    let study = barry_core::solve_barry_guitar_voicings(chord_symbol, dt, ss).map_err(to_py_err)?;
+    serde_json::to_string(&study).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (category="sixth_dim_inversion", difficulty=1, seed=42))]
+fn generate_barry_drill_json(category: &str, difficulty: u8, seed: u32) -> PyResult<String> {
+    let drill = barry_core::generate_barry_drill(category, difficulty, seed);
+    serde_json::to_string(&drill).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (drill_json, answer_value="", played_midi_json="[]", prev_ease=2.5, prev_interval_days=0.0, prev_reps=0))]
+fn grade_barry_drill_json(
+    drill_json: &str,
+    answer_value: &str,
+    played_midi_json: &str,
+    prev_ease: f64,
+    prev_interval_days: f64,
+    prev_reps: u32,
+) -> PyResult<String> {
+    let drill: barry_core::BarryDrill = serde_json::from_str(drill_json).map_err(to_py_err)?;
+    let played_midi: Vec<u8> = serde_json::from_str(played_midi_json).unwrap_or_default();
+    let grade = barry_core::grade_barry_drill(
+        &drill,
+        answer_value,
+        &played_midi,
+        prev_ease,
+        prev_interval_days,
+        prev_reps,
+    )
+    .map_err(to_py_err)?;
+    serde_json::to_string(&grade).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (slug="autumn-leaves", comp="swing", seed=1, transpose=0))]
+fn generate_concert_arrangement_json(
+    slug: &str,
+    comp: &str,
+    seed: u64,
+    transpose: i8,
+) -> PyResult<String> {
+    let req = JamRequest {
+        song_slug: slug.into(),
+        comp_style: CompingStyle::from_str_loose(comp),
+        seed,
+        transpose_semitones: transpose.clamp(-6, 6),
+        ..JamRequest::default()
+    };
+    let concert = barry_core::generate_concert_arrangement(&req).map_err(to_py_err)?;
+    serde_json::to_string(&concert).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (slug="autumn-leaves", seed=1, transpose=0))]
+fn generate_ballad_rubato_json(slug: &str, seed: u64, transpose: i8) -> PyResult<String> {
+    let req = JamRequest {
+        song_slug: slug.into(),
+        seed,
+        transpose_semitones: transpose.clamp(-6, 6),
+        ..JamRequest::default()
+    };
+    let chorus = barry_core::generate_ballad_rubato(&req).map_err(to_py_err)?;
+    serde_json::to_string(&chorus).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn benchmark_corpus_json() -> PyResult<String> {
+    let report = barry_core::run_dual_lens_corpus_benchmark();
+    serde_json::to_string(&report).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn benchmark_corpus_markdown() -> String {
+    barry_core::run_dual_lens_corpus_benchmark().to_markdown()
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -885,5 +970,12 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(learn_grammar_from_take_json, m)?)?;
     m.add_function(wrap_pyfunction!(voice_lead_progression_json, m)?)?;
     m.add_function(wrap_pyfunction!(eval_movement_pattern_json, m)?)?;
+    m.add_function(wrap_pyfunction!(guitar_barry_voicings_json, m)?)?;
+    m.add_function(wrap_pyfunction!(generate_barry_drill_json, m)?)?;
+    m.add_function(wrap_pyfunction!(grade_barry_drill_json, m)?)?;
+    m.add_function(wrap_pyfunction!(generate_concert_arrangement_json, m)?)?;
+    m.add_function(wrap_pyfunction!(generate_ballad_rubato_json, m)?)?;
+    m.add_function(wrap_pyfunction!(benchmark_corpus_json, m)?)?;
+    m.add_function(wrap_pyfunction!(benchmark_corpus_markdown, m)?)?;
     Ok(())
 }

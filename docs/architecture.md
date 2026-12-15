@@ -19,15 +19,15 @@ flowchart TD
     PLUG["Native DAW Plugins\n(amadeus-plug & barry-plug · nih-plug CLAP+VST3)"]
   end
 
-  subgraph Barry["barry Workspace (MIT OR Apache-2.0)"]
-    BC["barry-core\nGenesis · Q4 · 6th-Dim · Bipolar · Monk X-Ray\nWeimar MLU · PCFG · Voicings · 5-Horn · DSL"]
-    BW["barry-wasm\nwasm-bindgen + opt-in sf2"]
+  subgraph Barry["barry Workspace v0.2.0 (MIT OR Apache-2.0)"]
+    BC["barry-core (28 modules)\nGenesis · Q4 · 6 Scales of Chords · Monk X-Ray\nWeimar MLU · PCFG · Concert Arc · Ballad/Rubato\nGuitar Solver · SM-2 Trainer · Benchmark · DSL"]
+    BW["barry-wasm (104 exports)\nwasm-bindgen + opt-in sf2"]
   end
 
-  subgraph Amadeus["amadeus Workspace (MIT OR Apache-2.0)"]
-    AC["amadeus-core\nSL2(Z) Pitch · Rational Time · PS13s1\n224 Forte/ToneRow · Dialect · DP Counterpoint · Tuning"]
+  subgraph Amadeus["amadeus Workspace v0.2.0 (MIT OR Apache-2.0)"]
+    AC["amadeus-core\nSL2(Z) Pitch · Rational Time · PS13s1 · 224 Forte/ToneRow\nFux 1st-5th Florid · Chew Spiral Array · VoSA · Dialect · Tuning"]
     AS["amadeus-score (ADR-001)\nHierarchical Score→Part→Measure→Voice DOM"]
-    AIO["amadeus-io\nMIDI/MPE · MusicXML 4.0 · .rntxt · **kern · Ly · WAV"]
+    AIO["amadeus-io\nMIDI/MPE · MTS .syx · OSC 1.0 · MusicXML 4.0 · .rntxt · **kern · Ly · WAV"]
     AA["amadeus-audio\nZero-Asset Rhodes/Piano + opt-in rustysynth SF2"]
     AWK["amadeus-worklet (ADR-002)\n30 KB Zero-Alloc C-ABI WASM Synth"]
     AW["amadeus-wasm\nwasm-bindgen"]
@@ -169,12 +169,23 @@ flowchart LR
   TRACK -->|"Guaranteed Matching NoteOffs"| DAW_INST
 ```
 
-- **`amadeus-plug`**: Real-time `Bypass`, `Diatonic Triad`, `Rootless Jazz 7th`, `Neo-Riemannian P/L/R`, and `Microtonal MPE` (`12-TET`, `5-Limit JI`, `QC Meantone`, `19-EDO`, `31-EDO`, configurable `12..=48` st bend range).
-- **`barry-plug`**: Real-time `Drop-2 6th-Dim Harmonizer`, `1-Note Borrow`, `2-Note Borrow`, `5-Horn Supersax Block`, and `Half-Step Scale Snap` across all 12 tonics, 4 Scales of Chords, and 4 spreads (`Close`, `Drop2`, `Drop3`, `Drop24`).
+- **`amadeus-plug`**: Real-time `Bypass`, `Diatonic Triad`, `Rootless Jazz 7th`, `Neo-Riemannian P/L/R`, and `Microtonal MPE` (`12-TET`, `5-Limit JI`, `QC Meantone`, `WerckmeisterIII`, `Vallotti`, `19-EDO`, `31-EDO`, configurable `12..=48` st bend range) plus live `export_mts_esp_hz_table` & 408-byte MTS `.syx` bulk tuning dump (`amadeus/scripts/bundle-plugins.sh`).
+- **`barry-plug`**: Real-time `Drop-2 6th-Dim Harmonizer`, `1-Note Borrow`, `2-Note Borrow`, `5-Horn Supersax Block`, and `Half-Step Scale Snap` across all 12 tonics, all **6 Scales of Chords** (Major 6th-Dim, Minor 6th-Dim, Melodic Minor 6th-Dim, Harmonic Minor 6th-Dim, Dom7-Dim, Dom7b5-Dim), and 4 spreads (`Close`, `Drop2`, `Drop3`, `Drop24`) (`barry/scripts/bundle-plugins.sh`).
 
 ---
 
-## 7. Live-Coding & External Interop Contracts (ADR-003 & ADR-014)
+## 7. Horizon 2 Live Performance, Acoustic Mic & Sync Bridges
+
+Horizon 2 (`v0.2.0`) extends browser and DAW performance with zero external npm/CDN dependencies:
+
+1. **Acoustic Mic Pitch-to-MIDI (`packages/barry-ts/demo/mic-pitch.js`)**: Pure Web Audio YIN pitch detector with parabolic sub-sample interpolation, RMS noise gate, onset/offset/retrigger hysteresis, live cents needle, and horn transposition (`C` Concert, `Bb` Tenor/Trumpet `+2`, `Eb` Alto/Bari `+9`/`-3`) so acoustic horn, guitar, and vocal players can trade 4s and answer SM-2 trainer drills in `practice.html` without a MIDI keyboard.
+2. **Alan Kingstone Guitar Fretboard & SM-2 Daily Trainer (`guitar.rs` + `guitar-fretboard.js`, `trainer.rs`)**: Interactive 6-string SVG fretboard walking all 8 inversions of any 6th-Dim scale across Drop-2 (`6543`/`5432`/`4321`), Drop-3 (`6432`/`5321`), and Drop-2+4 (`6532`/`5421`), paired with a 5-category SM-2 spaced-repetition trainer persisted in `localStorage`.
+3. **Local Ableton Link + OSC 1.0 WebSocket Bridge (`tools/link-osc-bridge.mjs` + `demo/sync-bridge.js`)**: Zero-dependency Node.js RFC 6455 WebSocket (`ws://127.0.0.1:9123`) ↔ OSC 1.0 UDP (`9000`/`9001`) bridge syncing `/barry/beat`, `/barry/chord`, `/barry/tempo`, and `/amadeus/tension` with `radio.html` and `practice.html`. The browser client stays strictly passive/standby on load (`0` console errors or failed requests when offline) and connects only when the user clicks **Connect Link/OSC Bridge**.
+4. **MIDI Tuning Standard (`.syx`) & OSC 1.0 (`amadeus-io::mts`, `amadeus-io::osc`)**: Spec-compliant 408-byte MTS Bulk Tuning Dumps (`F0 7E ... F7`, `~0.0061¢` precision), Single-Note Retune (`F0 7F ... F7`), 128-note MTS-ESP Hz tables, and 4-byte-aligned OSC 1.0 binary packets.
+
+---
+
+## 8. Live-Coding & External Interop Contracts (ADR-003 & ADR-014)
 
 - **`@strudel/core` Bridge (`packages/barry-ts/src/strudel-bridge.ts`)**: Pure zero-dep TypeScript converters translating Barry movement patterns (`eval_movement_pattern`), voice-led progressions, 6th-dim scales, and voicings into valid Strudel mini-notation (`movementDslToStrudel`, `voicingSequenceToStrudel`, `sixthDimScaleToStrudel`, `progressionToStrudel`), surfaced via a 1-click **📋 Copy Strudel Pattern** button in `radio.html`.
-- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`).
+- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.2.0` publishing.

@@ -131,6 +131,76 @@
     .ch-cell.you { border-left: 3px solid var(--mint); }
     .ch-cell.barry { border-left: 3px solid var(--rose); }
     .ch-cell.cur { background: var(--gold-soft); border-color: var(--gold); }
+
+    /* Horizon 2 Studio Mode Tabs */
+    .studio-tabs {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 8px 10px; align-items: center;
+    }
+    .studio-tab {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 8px 14px; border-radius: 10px; font-size: 0.85rem; font-weight: 750;
+    }
+    .studio-tab:hover { color: var(--text); border-color: var(--border); background: var(--soft); transform: none; }
+    .studio-tab.active {
+      color: var(--mint); background: var(--mint-soft); border-color: rgba(52, 211, 153, 0.55);
+    }
+    .tab-pane { display: flex; flex-direction: column; gap: 16px; }
+    .tab-pane.hidden { display: none; }
+
+    /* Acoustic Mic Live Tuner Strip */
+    .tuner-strip {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      background: var(--soft); border: 1px solid var(--border); border-radius: 11px;
+      padding: 8px 12px; font-size: 0.8rem;
+    }
+    .tuner-note {
+      min-width: 112px; font-size: 1.05rem; font-weight: 900; color: var(--mint);
+      font-variant-numeric: tabular-nums;
+    }
+    .cents-gauge {
+      position: relative; width: 150px; height: 14px; border-radius: 999px;
+      background: #100e18; border: 1px solid var(--border); overflow: hidden;
+    }
+    .cents-center {
+      position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
+      background: rgba(243, 240, 234, 0.35); transform: translateX(-50%);
+    }
+    .cents-needle {
+      position: absolute; top: 1px; bottom: 1px; width: 8px; border-radius: 999px;
+      background: var(--mint); left: 50%; transform: translateX(-50%);
+      transition: left 0.06s linear, background 0.12s ease;
+    }
+    .rms-bar-wrap {
+      width: 78px; height: 8px; border-radius: 999px; background: #100e18;
+      border: 1px solid var(--border); overflow: hidden;
+    }
+    .rms-bar-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, var(--mint), var(--gold));
+      transition: width 0.06s linear;
+    }
+
+    /* Daily Barry Trainer (SM-2) */
+    .trainer-choices {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 9px;
+    }
+    .trainer-choice-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      text-align: left; padding: 11px 13px; border-radius: 10px;
+      background: var(--soft); border: 1.5px solid var(--border); color: var(--text);
+      font-size: 0.84rem; font-weight: 700;
+    }
+    .trainer-choice-btn:hover { border-color: var(--sky); background: var(--card-hi); }
+    .trainer-choice-btn.correct { border-color: var(--mint); background: var(--mint-soft); color: #a7f3d0; }
+    .trainer-choice-btn.wrong { border-color: var(--rose); background: var(--rose-soft); color: #fecdd3; }
+    .trainer-cat-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px;
+    }
+    .trainer-cat-card {
+      background: var(--soft); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 11px; font-size: 0.76rem;
+    }
   </style>
 </head>
 <body>
@@ -154,14 +224,52 @@
   </header>
 
   <main class="wrap">
-    <!-- Controls & Web MIDI Input -->
+    <!-- Horizon 2 Studio Mode Switcher -->
+    <nav class="studio-tabs" aria-label="Practice Studio Modes">
+      <button class="studio-tab active" id="tabTradeBtn" data-tab="trade">🎷 Trading 4s &amp; Live Mic/MIDI</button>
+      <button class="studio-tab" id="tabTrainerBtn" data-tab="trainer">🧠 Daily Barry Trainer (SM-2)</button>
+      <button class="studio-tab" id="tabGuitarBtn" data-tab="guitar">🎸 Barry Guitar Neck (Alan Kingstone)</button>
+      <span class="pill sky" id="syncBridgePill" style="margin-left:auto">Link/OSC: Standby</span>
+      <button id="syncBridgeBtn" style="padding:6px 11px; font-size:0.78rem;" title="Connect to optional local Node.js Ableton Link + OSC 1.0 bridge (ws://127.0.0.1:9123)">🔗 Connect Link/OSC Bridge</button>
+    </nav>
+
+    <!-- TAB A: Trading 4s & Live Mic/MIDI -->
+    <div class="tab-pane" id="pane-trade">
+    <!-- Controls & Web MIDI / Acoustic Mic Input -->
     <section class="card">
       <div class="row">
         <button id="startPracticeBtn" class="btn-primary">▶ Start Trading 4s</button>
         <button id="demoTradeBtn" class="btn-gold" title="Simulate a live 4-bar user solo right now to watch & hear Barry extract your motif, critique it, and answer back!">🎭 Demo Trade (Simulate 4-Bar Call → Barry Answer)</button>
         <button id="connectMidiInBtn">🔌 Connect Web MIDI Keyboard</button>
         <select id="midiInSel" disabled><option value="">QWERTY + Click Piano Active (A–K)</option></select>
-        <span class="pill sky" id="midiInStatus" style="margin-left:auto">Play with MIDI keyboard, mouse, or keys A W S E D F T G Y H U J K</span>
+        <span class="pill sky" id="midiInStatus" style="margin-left:auto">Play with MIDI keyboard, mic, mouse, or keys A W S E D F T G Y H U J K</span>
+      </div>
+      <div class="row">
+        <button id="micToggleBtn" title="Enable real-time YIN acoustic pitch-to-MIDI detection from your microphone (sax, trumpet, guitar, voice)">🎙️ Enable Acoustic Mic</button>
+        <button id="micSimBtn" title="Feed a synthetic harmonic bebop phrase directly into the YIN pitch detector without mic permissions">🎛️ Test Mic Phrase (No Mic Needed)</button>
+        <label style="font-size:0.78rem; color:var(--muted)">Horn Key:
+          <select id="hornTransposeSel" title="Transposition for acoustic horn readout / MIDI shift">
+            <option value="C" selected>C (Concert)</option>
+            <option value="Bb">Bb (Tenor / Trumpet +2)</option>
+            <option value="Eb">Eb (Alto / Bari +9 / -3)</option>
+          </select>
+        </label>
+        <label style="font-size:0.76rem; color:var(--muted); display:inline-flex; align-items:center; gap:5px; cursor:pointer;" title="By default, acoustic mics already sound in concert pitch while showing written horn notes. Check to also shift outgoing MIDI notes.">
+          <input type="checkbox" id="hornShiftMidiChk" /> Shift MIDI
+        </label>
+        <span class="pill" id="micStatusPill" style="margin-left:auto">Mic Off · YIN Ready</span>
+      </div>
+      <div class="tuner-strip" id="micTunerBar">
+        <span class="tuner-note" id="tunerNoteText">—</span>
+        <span style="font-size:0.76rem; color:var(--muted); min-width:86px; font-variant-numeric:tabular-nums;" id="tunerHzText">0.0 Hz</span>
+        <div class="cents-gauge" title="Live intonation meter (-50¢ flat to +50¢ sharp)">
+          <div class="cents-center"></div>
+          <div class="cents-needle" id="tunerNeedle"></div>
+        </div>
+        <span style="font-size:0.76rem; color:var(--sky); min-width:48px; font-weight:750; font-variant-numeric:tabular-nums;" id="tunerCentsText">0¢</span>
+        <span style="font-size:0.72rem; color:var(--muted);">Level</span>
+        <div class="rms-bar-wrap"><div class="rms-bar-fill" id="tunerRmsFill"></div></div>
+        <span class="pill" id="tunerConfPill" style="margin-left:auto;">Conf: —</span>
       </div>
       <div class="row">
         <label style="font-size:0.78rem; color:var(--muted)">Tune: <select id="songSel"></select></label>
@@ -293,10 +401,105 @@
       </div>
       <div class="chord-strip" id="chordStrip"></div>
     </section>
+    </div><!-- /#pane-trade -->
+
+    <!-- TAB B: Daily Barry Trainer (SM-2 Spaced Repetition) -->
+    <div class="tab-pane hidden" id="pane-trainer">
+      <section class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <strong style="font-size:1.02rem; color:var(--gold)">🧠 Daily Barry Harris Trainer · SM-2 Spaced Repetition</strong>
+            <span class="pill sky" id="trainerEnginePill" style="margin-left:8px;">Ready</span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <span class="pill gold" id="trainerStreakPill">🔥 Streak: 0 days</span>
+            <span class="pill mint" id="trainerAccuracyPill">Accuracy: —</span>
+            <button id="trainerResetStatsBtn" style="font-size:0.74rem; padding:5px 10px;">↺ Reset Stats</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <label style="font-size:0.78rem; color:var(--muted)">Category:
+            <select id="trainerCategorySel">
+              <option value="mixed" selected>🎯 All 5 Categories (Smart SM-2 Mix)</option>
+              <option value="sixth_dim_inversion">1. 6th-Dim Inversions</option>
+              <option value="borrow_chord">2. Borrow-One / Borrow-Two</option>
+              <option value="half_step_parity">3. Half-Step Parity Rules</option>
+              <option value="dim_parent_ear">4. 3 Diminished Parents (Ear)</option>
+              <option value="upper_structure">5. Upper-Structure Harmony</option>
+            </select>
+          </label>
+          <label style="font-size:0.78rem; color:var(--muted)">Difficulty:
+            <select id="trainerDifficultySel">
+              <option value="1" selected>1 · Apprentice</option>
+              <option value="2">2 · Bebop Working</option>
+              <option value="3">3 · Master Class</option>
+            </select>
+          </label>
+          <button id="trainerNewDrillBtn" class="btn-gold" style="margin-left:auto;">🎲 New Drill</button>
+        </div>
+      </section>
+
+      <section class="card" id="trainerStageCard">
+        <div class="row" style="justify-content:space-between;">
+          <div class="row" style="gap:7px;">
+            <span class="pill mint" id="trainerCatBadge">Category</span>
+            <span class="pill gold" id="trainerKeyChordBadge">Key · Chord</span>
+          </div>
+          <div class="row" style="gap:7px;">
+            <button id="trainerAuditionBtn" class="btn-primary">🔊 Audition Ear Prompt</button>
+            <button id="trainerHintBtn">💡 Show Hint</button>
+          </div>
+        </div>
+
+        <div id="trainerPromptText" style="font-size:1.08rem; font-weight:800; color:var(--text); padding:4px 0;">
+          Loading Daily Barry Drill…
+        </div>
+        <div id="trainerHintBox" style="display:none; font-size:0.82rem; color:#fde68a; background:var(--gold-soft); border:1px solid rgba(245,158,11,0.35); padding:8px 11px; border-radius:9px;"></div>
+
+        <div class="trainer-choices" id="trainerChoicesBox"></div>
+
+        <!-- Live MIDI / Acoustic Mic / QWERTY Instrument Answer Capture -->
+        <div style="background:var(--soft); border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+          <div class="row" style="justify-content:space-between;">
+            <span style="font-size:0.78rem; color:var(--muted)">🎹 <strong>Answer on Your Instrument</strong> (Web MIDI, Acoustic Mic, or QWERTY A–K):</span>
+            <div class="row" style="gap:6px;">
+              <button id="trainerSubmitPlayedBtn" class="btn-primary" style="font-size:0.76rem; padding:5px 11px;">✓ Grade Played Notes</button>
+              <button id="trainerClearPlayedBtn" style="font-size:0.74rem; padding:5px 9px;">Clear</button>
+            </div>
+          </div>
+          <div class="row" id="trainerPlayedPills" style="min-height:26px;">
+            <span style="font-size:0.75rem; color:var(--muted);">Play notes on your MIDI keyboard, mic, or QWERTY keys to capture them here…</span>
+          </div>
+        </div>
+
+        <div id="trainerFeedbackBox" style="display:none; border-radius:10px; padding:11px 13px; border:1px solid var(--border); background:var(--soft);"></div>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:0.9rem;">📊 SM-2 Spaced-Repetition Mastery (Persisted in localStorage)</strong>
+          <span style="font-size:0.75rem; color:var(--muted);" id="trainerTotalSummary">0 drills completed</span>
+        </div>
+        <div class="trainer-cat-grid" id="trainerMasteryGrid"></div>
+      </section>
+    </div><!-- /#pane-trainer -->
+
+    <!-- TAB C: Barry Guitar Neck (Alan Kingstone Drop-2/3/2+4) -->
+    <div class="tab-pane hidden" id="pane-guitar">
+      <section class="card">
+        <div id="guitarMount"></div>
+      </section>
+    </div><!-- /#pane-guitar -->
   </main>
 
   <script type="module">
-    import init, {
+    import init, * as barry from "../pkg/barry_wasm.js";
+    import { createMicPitchEngine, midiToNoteName } from "./mic-pitch.js";
+    import { createGuitarFretboard } from "./guitar-fretboard.js";
+    import { createSyncBridge } from "./sync-bridge.js";
+
+    const {
       chartTemplates,
       exportImprovisorLs,
       exportIrealUrl,
@@ -308,7 +511,7 @@
       setJamSoloStretch,
       setJamSoloTaste,
       tradeFoursRespond,
-    } from "../pkg/barry_wasm.js";
+    } = barry;
 
     await init();
     const catalog = jamCatalog();
@@ -508,7 +711,19 @@
     // Live Recording & Trading-4s Engine
     // -------------------------------------------------------------------------
     const jamWorker = new Worker("./jam-worker.js", { type: "module" });
+    let activeTab = "trade";
+    let micEngine = null;
+    let syncBridge = null;
+    let guitarExplorer = null;
+    let trainerRecordMidi = () => {};
+    const trainerAudioTimers = [];
+
     window.addEventListener("pagehide", () => {
+      try { if (micEngine) micEngine.stop(); } catch {}
+      try { if (syncBridge) syncBridge.dispose(); } catch {}
+      try { if (guitarExplorer) guitarExplorer.dispose(); } catch {}
+      for (const t of trainerAudioTimers) clearTimeout(t);
+      trainerAudioTimers.length = 0;
       jamWorker.terminate();
       if (audioCtx && audioCtx.state !== "closed") {
         audioCtx.close().catch(() => {});
@@ -564,6 +779,9 @@
       activeUserMidis.add(midi);
       synthNoteOn(midi, vel);
       repaintPiano();
+      if (activeTab === "trainer") {
+        trainerRecordMidi(midi);
+      }
       const pos = currentChorusAndBeat();
       if (!pos) return;
       const blockIdx = Math.floor(pos.beat / 16);
@@ -858,6 +1076,15 @@
         if (activeBarObj) {
           spotChord.textContent = activeBarObj.chord_symbol;
           spotScale.textContent = `6th-Dim Scale: ${activeBarObj.scale_name}`;
+          if (syncBridge && syncBridge.isConnected() && activeBarObj.chord_symbol !== lastSyncChord) {
+            lastSyncChord = activeBarObj.chord_symbol;
+            syncBridge.sendChord(activeBarObj.chord_symbol, activeBarObj.scale_name || "");
+          }
+        }
+        const wholeBeat = Math.floor(beat);
+        if (syncBridge && syncBridge.isConnected() && wholeBeat !== lastSyncBeat) {
+          lastSyncBeat = wholeBeat;
+          syncBridge.sendBeat(beat, beat % 4, barIdx, beatInBar, cur.data.bpm || 140);
         }
         chordStrip.querySelectorAll(".ch-cell").forEach(el => {
           el.classList.toggle("cur", Number(el.dataset.bar) === barIdx);
@@ -873,16 +1100,24 @@
       rafId = requestAnimationFrame(visualTick);
     }
 
+    let lastSyncChord = "";
+    let lastSyncBeat = -1;
+
     async function startPractice() {
       await ensureAudio();
       stopPractice();
       sessionGen += 1;
       playing = true;
       chorusCounter = 0;
+      lastSyncChord = "";
+      lastSyncBeat = -1;
       triggeredAnswers.clear();
       nextScheduleTime = audioCtx.currentTime + 0.10;
       startPracticeBtn.textContent = "■ Stop Practice";
       startPracticeBtn.classList.add("playing");
+      if (syncBridge && syncBridge.isConnected()) {
+        syncBridge.sendTransport(true, currentPreview ? currentPreview.bpm : 140);
+      }
       pumpBacking(sessionGen);
       pumpInterval = setInterval(() => pumpBacking(sessionGen), 400);
       rafId = requestAnimationFrame(visualTick);
@@ -905,6 +1140,9 @@
       spotTitle.textContent = "Ready to Trade 4s with Barry Harris";
       startPracticeBtn.textContent = "▶ Start Trading 4s";
       startPracticeBtn.classList.remove("playing");
+      if (syncBridge && syncBridge.isConnected()) {
+        syncBridge.sendTransport(false);
+      }
     }
 
     startPracticeBtn.onclick = () => (playing ? stopPractice() : startPractice());
@@ -1032,6 +1270,652 @@
     songSel.onchange = () => { if (playing) stopPractice(); refreshPreview(); };
     compSel.onchange = () => { if (!playing) refreshPreview(); };
     refreshPreview();
+
+    // =========================================================================
+    // HORIZON 2 STUDIO: Mode Switcher, Acoustic Mic YIN, Link/OSC, SM-2 Trainer, Guitar Neck
+    // =========================================================================
+
+    // 1. Studio Mode Tab Switcher
+    const tabBtns = [...document.querySelectorAll(".studio-tab")];
+    const tabPanes = {
+      trade: document.getElementById("pane-trade"),
+      trainer: document.getElementById("pane-trainer"),
+      guitar: document.getElementById("pane-guitar"),
+    };
+    function setStudioTab(name) {
+      if (!tabPanes[name]) return;
+      activeTab = name;
+      tabBtns.forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
+      for (const [k, pane] of Object.entries(tabPanes)) {
+        pane.classList.toggle("hidden", k !== name);
+      }
+      if (name !== "guitar" && guitarExplorer) {
+        guitarExplorer.stopWalk();
+      }
+    }
+    tabBtns.forEach(btn => btn.addEventListener("click", () => setStudioTab(btn.dataset.tab)));
+
+    // 2. Acoustic Mic Pitch-to-MIDI Engine (YIN) + Live Cents Meter + Horn Transposition
+    const micToggleBtn = document.getElementById("micToggleBtn");
+    const micSimBtn = document.getElementById("micSimBtn");
+    const hornTransposeSel = document.getElementById("hornTransposeSel");
+    const hornShiftMidiChk = document.getElementById("hornShiftMidiChk");
+    const micStatusPill = document.getElementById("micStatusPill");
+    const tunerNoteText = document.getElementById("tunerNoteText");
+    const tunerHzText = document.getElementById("tunerHzText");
+    const tunerNeedle = document.getElementById("tunerNeedle");
+    const tunerCentsText = document.getElementById("tunerCentsText");
+    const tunerRmsFill = document.getElementById("tunerRmsFill");
+    const tunerConfPill = document.getElementById("tunerConfPill");
+
+    micEngine = createMicPitchEngine({
+      transposition: hornTransposeSel.value,
+      applyTransposeToMidi: hornShiftMidiChk.checked,
+      onNoteOn: (midi, velocity) => {
+        handleUserNoteOn(midi, velocity);
+      },
+      onNoteOff: (midi) => {
+        handleUserNoteOff(midi);
+      },
+      onMeter: (m) => {
+        const pctRms = Math.max(0, Math.min(100, Math.round(m.rms * 320)));
+        tunerRmsFill.style.width = `${pctRms}%`;
+        if (m.hz && m.concertMidi != null) {
+          tunerNoteText.textContent =
+            m.transposition === "C"
+              ? m.concertNote
+              : `${m.writtenNote} (C:${m.concertNote})`;
+          tunerHzText.textContent = `${m.hz.toFixed(1)} Hz`;
+          const clampedCents = Math.max(-50, Math.min(50, m.cents));
+          const needlePct = 50 + clampedCents;
+          tunerNeedle.style.left = `${needlePct}%`;
+          tunerNeedle.style.background =
+            Math.abs(clampedCents) <= 10 ? "var(--mint)" : Math.abs(clampedCents) <= 24 ? "var(--gold)" : "var(--rose)";
+          tunerCentsText.textContent = `${clampedCents >= 0 ? "+" : ""}${clampedCents}¢`;
+          tunerConfPill.textContent = `Conf: ${Math.round(m.confidence * 100)}%`;
+          tunerConfPill.className = m.confidence >= 0.85 ? "pill mint" : "pill gold";
+        } else {
+          tunerNoteText.textContent = m.active ? "Listening…" : "—";
+          tunerHzText.textContent = "0.0 Hz";
+          tunerNeedle.style.left = "50%";
+          tunerNeedle.style.background = "var(--muted)";
+          tunerCentsText.textContent = "0¢";
+          tunerConfPill.textContent = m.active ? "Gate" : "Conf: —";
+          tunerConfPill.className = "pill";
+        }
+      },
+      onStateChange: (st) => {
+        if (st.mode === "mic") {
+          micToggleBtn.textContent = "■ Stop Acoustic Mic";
+          micToggleBtn.classList.add("playing");
+          micSimBtn.textContent = "🎛️ Test Mic Phrase (No Mic Needed)";
+          micSimBtn.classList.remove("btn-gold");
+          micStatusPill.textContent = `● Live Mic (${st.transposition})`;
+          micStatusPill.className = "pill mint";
+        } else if (st.mode === "simulator") {
+          micToggleBtn.textContent = "🎙️ Enable Acoustic Mic";
+          micToggleBtn.classList.remove("playing");
+          micSimBtn.textContent = "■ Stop Mic Phrase Sim";
+          micSimBtn.classList.add("btn-gold");
+          micStatusPill.textContent = `● YIN Sim Active (${st.transposition})`;
+          micStatusPill.className = "pill gold";
+        } else if (st.mode === "error") {
+          micToggleBtn.textContent = "🎙️ Enable Acoustic Mic";
+          micToggleBtn.classList.remove("playing");
+          micStatusPill.textContent = st.message || "Mic unavailable";
+          micStatusPill.className = "pill rose";
+        } else {
+          micToggleBtn.textContent = "🎙️ Enable Acoustic Mic";
+          micToggleBtn.classList.remove("playing");
+          micSimBtn.textContent = "🎛️ Test Mic Phrase (No Mic Needed)";
+          micSimBtn.classList.remove("btn-gold");
+          micStatusPill.textContent = "Mic Off · YIN Ready";
+          micStatusPill.className = "pill";
+        }
+      },
+    });
+
+    micToggleBtn.onclick = async () => {
+      if (micEngine.running) {
+        micEngine.stop();
+        return;
+      }
+      await ensureAudio();
+      try {
+        await micEngine.start(audioCtx);
+      } catch {
+        // Error surfaced cleanly via onStateChange
+      }
+    };
+
+    micSimBtn.onclick = async () => {
+      if (micEngine.simulating) {
+        micEngine.stop();
+        return;
+      }
+      await ensureAudio();
+      micEngine.startSimulator();
+    };
+
+    hornTransposeSel.onchange = () => micEngine.setTransposition(hornTransposeSel.value);
+    hornShiftMidiChk.onchange = () => micEngine.setApplyTransposeToMidi(hornShiftMidiChk.checked);
+
+    // 3. Optional Local Ableton Link + OSC 1.0 Sync Bridge (Standby until user clicks!)
+    const syncBridgeBtn = document.getElementById("syncBridgeBtn");
+    const syncBridgePill = document.getElementById("syncBridgePill");
+
+    syncBridge = createSyncBridge({
+      url: "ws://127.0.0.1:9123",
+      onStatus: (st) => {
+        if (st.state === "connected") {
+          syncBridgeBtn.textContent = "🔌 Disconnect Link/OSC";
+          syncBridgePill.textContent = "Link/OSC: Connected";
+          syncBridgePill.className = "pill mint";
+          if (currentPreview && currentPreview.bpm) {
+            syncBridge.sendTempo(currentPreview.bpm * Number(tempoSel.value));
+          }
+        } else if (st.state === "connecting") {
+          syncBridgeBtn.textContent = "⏳ Connecting…";
+          syncBridgePill.textContent = "Link/OSC: Connecting";
+          syncBridgePill.className = "pill gold";
+        } else if (st.state === "offline") {
+          syncBridgeBtn.textContent = "🔗 Connect Link/OSC Bridge";
+          syncBridgePill.textContent = "Link/OSC: Offline (run tools/link-osc-bridge.mjs)";
+          syncBridgePill.className = "pill rose";
+        } else {
+          syncBridgeBtn.textContent = "🔗 Connect Link/OSC Bridge";
+          syncBridgePill.textContent = "Link/OSC: Standby";
+          syncBridgePill.className = "pill sky";
+        }
+      },
+      onTempo: (msg) => {
+        if (Number.isFinite(msg.bpm)) {
+          bandStatusLbl.textContent = `Link/OSC Tempo Sync: ${Math.round(msg.bpm)} BPM`;
+        }
+      },
+      onBeat: (msg) => {
+        if (!playing && Number.isFinite(msg.beatInBar)) {
+          beatDots.forEach((d, i) => d.classList.toggle("on", i === (msg.beatInBar % 4)));
+        }
+      },
+    });
+    syncBridgeBtn.onclick = () => syncBridge.toggle();
+
+    // 4. Daily Barry Trainer (SM-2 Spaced Repetition)
+    const TRAINER_STORAGE_KEY = "barry_daily_trainer_v1";
+    const TRAINER_CATEGORIES = [
+      { id: "sixth_dim_inversion", label: "6th-Dim Inversions" },
+      { id: "borrow_chord", label: "Borrow-One / Borrow-Two" },
+      { id: "half_step_parity", label: "Half-Step Parity Rules" },
+      { id: "dim_parent_ear", label: "3 Diminished Parents (Ear)" },
+      { id: "upper_structure", label: "Upper-Structure Harmony" },
+    ];
+
+    const trainerEnginePill = document.getElementById("trainerEnginePill");
+    const trainerStreakPill = document.getElementById("trainerStreakPill");
+    const trainerAccuracyPill = document.getElementById("trainerAccuracyPill");
+    const trainerResetStatsBtn = document.getElementById("trainerResetStatsBtn");
+    const trainerCategorySel = document.getElementById("trainerCategorySel");
+    const trainerDifficultySel = document.getElementById("trainerDifficultySel");
+    const trainerNewDrillBtn = document.getElementById("trainerNewDrillBtn");
+    const trainerCatBadge = document.getElementById("trainerCatBadge");
+    const trainerKeyChordBadge = document.getElementById("trainerKeyChordBadge");
+    const trainerAuditionBtn = document.getElementById("trainerAuditionBtn");
+    const trainerHintBtn = document.getElementById("trainerHintBtn");
+    const trainerPromptText = document.getElementById("trainerPromptText");
+    const trainerHintBox = document.getElementById("trainerHintBox");
+    const trainerChoicesBox = document.getElementById("trainerChoicesBox");
+    const trainerSubmitPlayedBtn = document.getElementById("trainerSubmitPlayedBtn");
+    const trainerClearPlayedBtn = document.getElementById("trainerClearPlayedBtn");
+    const trainerPlayedPills = document.getElementById("trainerPlayedPills");
+    const trainerFeedbackBox = document.getElementById("trainerFeedbackBox");
+    const trainerTotalSummary = document.getElementById("trainerTotalSummary");
+    const trainerMasteryGrid = document.getElementById("trainerMasteryGrid");
+
+    function defaultTrainerStore() {
+      const cats = {};
+      for (const c of TRAINER_CATEGORIES) {
+        cats[c.id] = { ease: 2.5, intervalDays: 0, reps: 0, attempts: 0, correct: 0, nextDueMs: 0 };
+      }
+      return { streakDays: 0, lastPracticeDate: "", totalAttempts: 0, totalCorrect: 0, categories: cats };
+    }
+
+    function loadTrainerStore() {
+      try {
+        const raw = localStorage.getItem(TRAINER_STORAGE_KEY);
+        if (!raw) return defaultTrainerStore();
+        const parsed = JSON.parse(raw);
+        const base = defaultTrainerStore();
+        return {
+          ...base,
+          ...parsed,
+          categories: { ...base.categories, ...(parsed.categories || {}) },
+        };
+      } catch {
+        return defaultTrainerStore();
+      }
+    }
+
+    function saveTrainerStore(store) {
+      try {
+        localStorage.setItem(TRAINER_STORAGE_KEY, JSON.stringify(store));
+      } catch {
+        // ignore storage quota/privacy restrictions
+      }
+    }
+
+    let trainerStore = loadTrainerStore();
+    let trainerSeed = 2026;
+    let currentDrill = null;
+    let currentDrillRawJson = "";
+    let trainerAnswered = false;
+    let trainerPlayedMidis = [];
+
+    // Deterministic JS fallback drills if WASM export is not yet bundled
+    const FALLBACK_DRILL_BANK = {
+      sixth_dim_inversion: [
+        {
+          id: "fb-6d-1",
+          category: "sixth_dim_inversion",
+          prompt: "In C Major 6th-Diminished (C6 ↔ B°7), which chord sits on Step 2 right above root-position C6 (C–E–G–A)?",
+          hint: "Every odd step of the 8-note 6th-Dim scale is the interlocking diminished 7th chord (B–D–F–Ab).",
+          key: "C",
+          chord_symbol: "Cmaj6",
+          reference_midi: [60, 64, 67, 69],
+          expected_pcs: [2, 5, 8, 11],
+          choices: [
+            { label: "D–F–Ab–B (B°7 passing chord)", value: "Bdim7", midi: [62, 65, 68, 71] },
+            { label: "D–F–A–C (Dm7)", value: "Dm7", midi: [62, 65, 69, 72] },
+            { label: "E–G–A–C (C6 1st inv)", value: "C6_inv1", midi: [64, 67, 69, 72] },
+            { label: "Db–F–Ab–C (Dbmaj7)", value: "Dbmaj7", midi: [61, 65, 68, 72] },
+          ],
+          correct_value: "Bdim7",
+          explanation: "Barry Harris's Major 6th-Diminished scale alternates C6 (C–E–G–A) and B°7 (D–F–Ab–B) on every adjacent scale step.",
+        },
+        {
+          id: "fb-6d-2",
+          category: "sixth_dim_inversion",
+          prompt: "Over F Minor 6th-Diminished (Fm6 ↔ E°7), which 4 tones form the tonic Fm6 voicing?",
+          hint: "Minor 6th uses R, b3, 5, natural 6 (D in F minor).",
+          key: "Fm",
+          chord_symbol: "Fm6",
+          reference_midi: [53, 56, 60, 62],
+          expected_pcs: [5, 8, 0, 2],
+          choices: [
+            { label: "F–Ab–C–D (Fm6)", value: "Fm6", midi: [65, 68, 72, 74] },
+            { label: "F–Ab–C–Db (Fmb6)", value: "Fmb6", midi: [65, 68, 72, 73] },
+            { label: "F–A–C–D (F6)", value: "F6", midi: [65, 69, 72, 74] },
+            { label: "E–G–Bb–Db (E°7)", value: "Edim7", midi: [64, 67, 70, 73] },
+          ],
+          correct_value: "Fm6",
+          explanation: "Fm6 (F–Ab–C–D) pairs with E°7 (G–Bb–Db–E) to create the 8-note F Minor 6th-Diminished scale.",
+        },
+      ],
+      borrow_chord: [
+        {
+          id: "fb-br-1",
+          category: "borrow_chord",
+          prompt: "Borrow ONE note from B°7 (B–D–F–Ab) into C6 (C–E–G–A) by replacing A with B. What lush chord emerges?",
+          hint: "C–E–G–B is one of Barry's iconic 'Maj7 from Major 6th' borrow-one voicings!",
+          key: "C",
+          chord_symbol: "Cmaj6",
+          reference_midi: [60, 64, 67, 69],
+          expected_pcs: [0, 4, 7, 11],
+          choices: [
+            { label: "Cmaj7 (C–E–G–B)", value: "Cmaj7", midi: [60, 64, 67, 71] },
+            { label: "C7 (C–E–G–Bb)", value: "C7", midi: [60, 64, 67, 70] },
+            { label: "Cm6 (C–Eb–G–A)", value: "Cm6", midi: [60, 63, 67, 69] },
+            { label: "G7sus4 (G–C–D–F)", value: "G7sus4", midi: [55, 60, 62, 65] },
+          ],
+          correct_value: "Cmaj7",
+          explanation: "Borrowing B from the sibling B°7 into C6 turns C–E–G–A into Cmaj7 (C–E–G–B) while staying inside the exact same 6th-Dim scale.",
+        },
+      ],
+      half_step_parity: [
+        {
+          id: "fb-hs-1",
+          category: "half_step_parity",
+          prompt: "Descending a G7 Dominant scale from the 5th (D) on Beat 1, how many Barry Harris half-steps preserve chord tones on all downbeats?",
+          hint: "Starting from a chord tone (1, 3, 5, or b7) requires 1 half-step (between R and b7: G → F# → F).",
+          key: "G",
+          chord_symbol: "G7",
+          reference_midi: [74, 72, 71, 69, 67, 66, 65, 64, 62],
+          expected_pcs: [7, 6, 5],
+          choices: [
+            { label: "1 half-step (between R and b7)", value: "1_hs", midi: [67, 66, 65] },
+            { label: "2 half-steps (between 5–4 and 3–2)", value: "2_hs", midi: [74, 73, 72] },
+            { label: "0 half-steps (pure Mixolydian)", value: "0_hs", midi: [74, 72, 71] },
+            { label: "3 half-steps (chromatic enclosure)", value: "3_hs", midi: [74, 73, 72, 71] },
+          ],
+          correct_value: "1_hs",
+          explanation: "Starting a descending dominant scale on any chord tone (1, 3, 5, b7) uses 1 half-step (between Root and b7) so every chord tone lands squarely on a downbeat.",
+        },
+      ],
+      dim_parent_ear: [
+        {
+          id: "fb-dp-1",
+          category: "dim_parent_ear",
+          prompt: "Listen to this diminished 7th parent (C#–E–G–Bb). Lowering ONE note by a half-step creates which family of 4 dominant 7th chords?",
+          hint: "Lowering C#, E, G, or Bb by a semitone yields C7, Eb7, Gb7, or A7!",
+          key: "C#dim7",
+          chord_symbol: "C#dim7",
+          reference_midi: [61, 64, 67, 70],
+          expected_pcs: [0, 3, 6, 9],
+          choices: [
+            { label: "C7 · Eb7 · Gb7 · A7 (Axis 0)", value: "C7_Eb7_Gb7_A7", midi: [60, 64, 67, 70] },
+            { label: "Db7 · E7 · G7 · Bb7 (Axis 1)", value: "Db7_E7_G7_Bb7", midi: [61, 65, 68, 71] },
+            { label: "D7 · F7 · Ab7 · B7 (Axis 2)", value: "D7_F7_Ab7_B7", midi: [62, 66, 69, 72] },
+            { label: "C6 · F6 · G6 · Bb6", value: "maj6_family", midi: [60, 64, 67, 69] },
+          ],
+          correct_value: "C7_Eb7_Gb7_A7",
+          explanation: "Barry Harris's 3-Diminished-Parent law: lowering any single tone of C#°7 (C#–E–G–Bb) yields C7, Eb7, Gb7, or A7.",
+        },
+      ],
+      upper_structure: [
+        {
+          id: "fb-us-1",
+          category: "upper_structure",
+          prompt: "What minor 6th chord played over a G7 bass produces a classic altered G7 (b9, #9, #11, b13) Barry Harris upper structure?",
+          hint: "Barry's famous rule: 'Play the minor 6th a half-step above the dominant root' → Abm6 over G7!",
+          key: "G",
+          chord_symbol: "G7alt",
+          reference_midi: [55, 68, 71, 75, 77],
+          expected_pcs: [8, 11, 3, 5],
+          choices: [
+            { label: "Abm6 (Ab–Cb–Eb–F = b9, 3, b13, b7)", value: "Abm6", midi: [68, 71, 75, 77] },
+            { label: "Dm6 (D–F–A–B)", value: "Dm6", midi: [62, 65, 69, 71] },
+            { label: "Cm6 (C–Eb–G–A)", value: "Cm6", midi: [60, 63, 67, 69] },
+            { label: "Em6 (E–G–B–C#)", value: "Em6", midi: [64, 67, 71, 73] },
+          ],
+          correct_value: "Abm6",
+          explanation: "Abm6 (Ab–B–Eb–F) over G7 gives the b9 (Ab), major 3rd (B), b13 (Eb), and b7 (F) — the quintessential Barry Harris altered dominant voicing.",
+        },
+      ],
+    };
+
+    function pickCategoryForMix() {
+      const now = Date.now();
+      let chosen = TRAINER_CATEGORIES[0].id;
+      let earliestDue = Infinity;
+      for (const c of TRAINER_CATEGORIES) {
+        const st = trainerStore.categories[c.id];
+        const due = st ? st.nextDueMs : 0;
+        if (due <= now && due < earliestDue) {
+          earliestDue = due;
+          chosen = c.id;
+        }
+      }
+      if (earliestDue === Infinity) {
+        chosen = TRAINER_CATEGORIES[trainerSeed % TRAINER_CATEGORIES.length].id;
+      }
+      return chosen;
+    }
+
+    function playMidiSequence(midis, mode = "chord") {
+      if (!Array.isArray(midis) || midis.length === 0) return;
+      ensureAudio().then(() => {
+        const isMelodic = mode === "melody" || midis.length > 5;
+        midis.forEach((m, idx) => {
+          const delay = isMelodic ? idx * 170 : idx * 45;
+          const dur = isMelodic ? 155 : 880;
+          const t1 = setTimeout(() => synthNoteOn(m, 92), delay);
+          const t2 = setTimeout(() => synthNoteOff(m), delay + dur);
+          trainerAudioTimers.push(t1, t2);
+        });
+      });
+    }
+
+    function renderPlayedPills() {
+      if (trainerPlayedMidis.length === 0) {
+        trainerPlayedPills.innerHTML = `<span style="font-size:0.75rem; color:var(--muted);">Play notes on your MIDI keyboard, mic, or QWERTY keys to capture them here…</span>`;
+        return;
+      }
+      trainerPlayedPills.innerHTML = trainerPlayedMidis
+        .map(m => `<span class="pill mint">${midiToNoteName(m)} (${m})</span>`)
+        .join("");
+    }
+
+    trainerRecordMidi = (midi) => {
+      if (trainerAnswered) return;
+      if (trainerPlayedMidis.length >= 12) trainerPlayedMidis.shift();
+      trainerPlayedMidis.push(midi);
+      renderPlayedPills();
+    };
+
+    function renderTrainerStats() {
+      trainerStreakPill.textContent = `🔥 Streak: ${trainerStore.streakDays} day${trainerStore.streakDays === 1 ? "" : "s"}`;
+      const pct = trainerStore.totalAttempts > 0
+        ? Math.round((trainerStore.totalCorrect / trainerStore.totalAttempts) * 100)
+        : null;
+      trainerAccuracyPill.textContent = pct !== null ? `Accuracy: ${pct}%` : "Accuracy: —";
+      trainerTotalSummary.textContent = `${trainerStore.totalAttempts} drills completed · ${trainerStore.totalCorrect} mastered`;
+
+      const now = Date.now();
+      trainerMasteryGrid.innerHTML = TRAINER_CATEGORIES.map(c => {
+        const st = trainerStore.categories[c.id] || { ease: 2.5, intervalDays: 0, reps: 0, attempts: 0, correct: 0, nextDueMs: 0 };
+        const acc = st.attempts > 0 ? `${Math.round((st.correct / st.attempts) * 100)}%` : "—";
+        const dueLabel = st.reps === 0 ? "New" : (st.nextDueMs <= now ? "Due now" : `In ${Math.max(1, Math.round(st.intervalDays))}d`);
+        return `
+          <div class="trainer-cat-card">
+            <div style="display:flex; justify-content:space-between; font-weight:750; color:var(--text);">
+              <span>${c.label}</span>
+              <span style="color:${st.nextDueMs <= now ? "var(--gold)" : "var(--mint)"}">${dueLabel}</span>
+            </div>
+            <div style="color:var(--muted); margin-top:4px;">
+              Ease <strong>${Number(st.ease).toFixed(2)}</strong> · Reps <strong>${st.reps}</strong> · Acc <strong>${acc}</strong>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function loadNextDrill() {
+      trainerSeed += 13;
+      trainerAnswered = false;
+      trainerPlayedMidis = [];
+      renderPlayedPills();
+      trainerHintBox.style.display = "none";
+      trainerFeedbackBox.style.display = "none";
+
+      const selectedCat = trainerCategorySel.value === "mixed" ? pickCategoryForMix() : trainerCategorySel.value;
+      const difficulty = Number(trainerDifficultySel.value) || 1;
+
+      let drill = null;
+      let usingWasm = false;
+      if (typeof barry.generateBarryDrill === "function") {
+        try {
+          const raw = barry.generateBarryDrill(selectedCat, difficulty, trainerSeed);
+          currentDrillRawJson = typeof raw === "string" ? raw : JSON.stringify(raw);
+          drill = typeof raw === "string" ? JSON.parse(raw) : raw;
+          usingWasm = Boolean(drill && drill.prompt);
+        } catch {
+          drill = null;
+        }
+      }
+
+      if (!drill) {
+        const bank = FALLBACK_DRILL_BANK[selectedCat] || FALLBACK_DRILL_BANK.sixth_dim_inversion;
+        drill = bank[trainerSeed % bank.length];
+        currentDrillRawJson = JSON.stringify(drill);
+        usingWasm = false;
+      }
+
+      currentDrill = drill;
+      trainerEnginePill.textContent = usingWasm ? "✓ Rust/WASM SM-2 Engine" : "JS SM-2 Preview";
+      trainerEnginePill.className = usingWasm ? "pill mint" : "pill gold";
+
+      const catObj = TRAINER_CATEGORIES.find(c => c.id === drill.category);
+      trainerCatBadge.textContent = catObj ? catObj.label : drill.category;
+      trainerKeyChordBadge.textContent = `${drill.key || "C"} · ${drill.chord_symbol || "—"}`;
+      trainerPromptText.textContent = drill.prompt;
+      trainerHintBox.textContent = `💡 Hint: ${drill.hint || "Listen to the chord tones and diminished sibling."}`;
+
+      trainerChoicesBox.innerHTML = (drill.choices || [])
+        .map((ch, idx) => `
+          <div style="display:flex; gap:5px; align-items:stretch;">
+            <button class="trainer-choice-btn" data-val="${String(ch.value).replace(/"/g, "&quot;")}" style="flex:1;">
+              <span>${ch.label}</span>
+              <span style="font-size:0.72rem; color:var(--muted);">#${idx + 1}</span>
+            </button>
+            ${Array.isArray(ch.midi) && ch.midi.length > 0
+              ? `<button class="trainer-choice-play" data-idx="${idx}" title="Audition this choice" style="padding:0 10px;">🔊</button>`
+              : ""}
+          </div>
+        `)
+        .join("");
+
+      trainerChoicesBox.querySelectorAll(".trainer-choice-btn").forEach(btn => {
+        btn.addEventListener("click", () => submitTrainerAnswer(btn.dataset.val, []));
+      });
+      trainerChoicesBox.querySelectorAll(".trainer-choice-play").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const ch = (currentDrill.choices || [])[Number(btn.dataset.idx)];
+          if (ch && ch.midi) playMidiSequence(ch.midi, "chord");
+        });
+      });
+    }
+
+    function gradeFallbackSm2(drill, answerValue, playedMidi, prev) {
+      let correct = false;
+      if (answerValue) {
+        correct = String(answerValue) === String(drill.correct_value);
+      } else if (Array.isArray(playedMidi) && playedMidi.length > 0 && Array.isArray(drill.expected_pcs) && drill.expected_pcs.length > 0) {
+        const playedPcs = new Set(playedMidi.map(m => ((m % 12) + 12) % 12));
+        const expected = new Set(drill.expected_pcs.map(pc => ((pc % 12) + 12) % 12));
+        let hits = 0;
+        for (const pc of expected) if (playedPcs.has(pc)) hits++;
+        correct = hits === expected.size && playedPcs.size <= expected.size + 1;
+      }
+      const quality = correct ? 5 : 2;
+      let nextReps = correct ? prev.reps + 1 : 0;
+      let nextInterval = !correct ? 1 : nextReps === 1 ? 1 : nextReps === 2 ? 6 : Math.round(prev.intervalDays * prev.ease);
+      let nextEase = Math.max(1.3, prev.ease + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
+      return {
+        correct,
+        quality,
+        feedback: correct ? "Spot on! Locked into Barry's 6th-Dim architecture." : `Not quite — expected ${drill.correct_value}.`,
+        explanation: drill.explanation || "",
+        next_ease: nextEase,
+        next_interval_days: nextInterval,
+        next_reps: nextReps,
+      };
+    }
+
+    function updateStreakIfNeeded() {
+      const today = new Date().toISOString().slice(0, 10);
+      if (trainerStore.lastPracticeDate === today) return;
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      trainerStore.streakDays = trainerStore.lastPracticeDate === yesterday ? trainerStore.streakDays + 1 : 1;
+      trainerStore.lastPracticeDate = today;
+    }
+
+    function submitTrainerAnswer(answerValue, playedMidi) {
+      if (!currentDrill || trainerAnswered) return;
+      trainerAnswered = true;
+
+      const catId = currentDrill.category || "sixth_dim_inversion";
+      const prev = trainerStore.categories[catId] || { ease: 2.5, intervalDays: 0, reps: 0, attempts: 0, correct: 0, nextDueMs: 0 };
+
+      let res = null;
+      if (typeof barry.gradeBarryDrill === "function") {
+        try {
+          const raw = barry.gradeBarryDrill(
+            currentDrillRawJson,
+            String(answerValue || ""),
+            JSON.stringify(playedMidi || []),
+            Number(prev.ease || 2.5),
+            Number(prev.intervalDays || 0),
+            Number(prev.reps || 0)
+          );
+          res = typeof raw === "string" ? JSON.parse(raw) : raw;
+        } catch {
+          res = null;
+        }
+      }
+      if (!res) {
+        res = gradeFallbackSm2(currentDrill, answerValue, playedMidi, prev);
+      }
+
+      // Highlight choice buttons
+      trainerChoicesBox.querySelectorAll(".trainer-choice-btn").forEach(btn => {
+        if (btn.dataset.val === String(currentDrill.correct_value)) btn.classList.add("correct");
+        else if (answerValue && btn.dataset.val === String(answerValue) && !res.correct) btn.classList.add("wrong");
+      });
+
+      // Update SM-2 store
+      updateStreakIfNeeded();
+      trainerStore.totalAttempts += 1;
+      if (res.correct) trainerStore.totalCorrect += 1;
+      prev.attempts += 1;
+      if (res.correct) prev.correct += 1;
+      prev.ease = Number(res.next_ease ?? prev.ease);
+      prev.intervalDays = Number(res.next_interval_days ?? 1);
+      prev.reps = Number(res.next_reps ?? 0);
+      prev.nextDueMs = Date.now() + prev.intervalDays * 86400000;
+      trainerStore.categories[catId] = prev;
+      saveTrainerStore(trainerStore);
+      renderTrainerStats();
+
+      const border = res.correct ? "rgba(52,211,153,0.55)" : "rgba(251,113,133,0.55)";
+      const titleColor = res.correct ? "var(--mint)" : "var(--rose)";
+      trainerFeedbackBox.style.display = "block";
+      trainerFeedbackBox.style.borderColor = border;
+      trainerFeedbackBox.innerHTML = `
+        <div class="row" style="justify-content:space-between;">
+          <strong style="color:${titleColor}; font-size:0.95rem;">${res.correct ? "✓ Correct!" : "✗ Review Needed"} · ${res.feedback}</strong>
+          <span class="pill sky">SM-2 Q=${res.quality}/5 · Next: ${Number(res.next_interval_days).toFixed(1)}d · Ease ${Number(res.next_ease).toFixed(2)}</span>
+        </div>
+        <div style="font-size:0.82rem; color:var(--text); margin-top:6px;">${res.explanation || currentDrill.explanation || ""}</div>
+        <div class="row" style="margin-top:10px;">
+          <button id="trainerNextBtn" class="btn-primary">Next Drill →</button>
+        </div>
+      `;
+      const nextBtn = document.getElementById("trainerNextBtn");
+      if (nextBtn) nextBtn.onclick = loadNextDrill;
+    }
+
+    trainerAuditionBtn.onclick = () => {
+      if (currentDrill && Array.isArray(currentDrill.reference_midi)) {
+        const mode = currentDrill.category === "half_step_parity" ? "melody" : "chord";
+        playMidiSequence(currentDrill.reference_midi, mode);
+      }
+    };
+    trainerHintBtn.onclick = () => {
+      trainerHintBox.style.display = trainerHintBox.style.display === "none" ? "block" : "none";
+    };
+    trainerNewDrillBtn.onclick = loadNextDrill;
+    trainerCategorySel.onchange = loadNextDrill;
+    trainerDifficultySel.onchange = loadNextDrill;
+    trainerSubmitPlayedBtn.onclick = () => {
+      if (trainerPlayedMidis.length === 0) return;
+      submitTrainerAnswer("", [...trainerPlayedMidis]);
+    };
+    trainerClearPlayedBtn.onclick = () => {
+      trainerPlayedMidis = [];
+      renderPlayedPills();
+    };
+    trainerResetStatsBtn.onclick = () => {
+      trainerStore = defaultTrainerStore();
+      saveTrainerStore(trainerStore);
+      renderTrainerStats();
+    };
+
+    renderTrainerStats();
+    loadNextDrill();
+
+    // 5. Alan Kingstone Barry Harris Guitar Fretboard Explorer
+    guitarExplorer = createGuitarFretboard({
+      container: document.getElementById("guitarMount"),
+      barry,
+      ensureAudio,
+      noteOn: synthNoteOn,
+      noteOff: synthNoteOff,
+      onChordSelect: (chord, scaleName) => {
+        if (syncBridge && syncBridge.isConnected()) {
+          syncBridge.sendChord(chord, scaleName || "");
+        }
+      },
+    });
   </script>
 </body>
 </html>

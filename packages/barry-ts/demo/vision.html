@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Future Vision · amadeus + barry Dual-Engine Architecture &amp; Horizon 2–3 Roadmap</title>
+  <title>Future Vision · amadeus + barry v0.2.0 Dual-Engine Architecture &amp; Horizon 3 Roadmap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b12'/%3E%3Ccircle cx='12' cy='16' r='6' fill='none' stroke='%2338bdf8' stroke-width='2.4'/%3E%3Ccircle cx='20' cy='16' r='6' fill='none' stroke='%23f59e0b' stroke-width='2.4'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -248,7 +248,7 @@
       <span class="ama">amadeus</span>
       <span class="plus">+</span>
       <span class="bar">barry</span>
-      <span class="pill mint">✓ Horizon 1 Shipped</span>
+      <span class="pill mint">✓ Horizon 1 &amp; 2 (v0.2.0) Shipped</span>
     </div>
     <nav class="nav-links" aria-label="Suite Navigation">
       <a class="nav-link" href="./radio.html">📻 Radio</a>
@@ -269,13 +269,13 @@
       <div class="hero-top">
         <div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-            <span class="pill mint">✓ Horizon 1 + Hardening Pass Complete</span>
-            <span class="pill sky">amadeus · 64 tests · 2.19× DSP</span>
-            <span class="pill gold">barry · 38 tests · 11.5× Soloist</span>
+            <span class="pill mint">✓ Horizon 1 &amp; Horizon 2 (v0.2.0) Complete</span>
+            <span class="pill sky">amadeus v0.2.0 · 74 tests · Spiral Array · VoSA · MTS .syx</span>
+            <span class="pill gold">barry v0.2.0 · 43 tests · 1.81× Dual-Lens Parsimony</span>
           </div>
-          <h1>Future Vision · <span style="color:var(--sky)">amadeus</span> + <span style="color:var(--gold)">barry</span> Next-Wave Architecture</h1>
+          <h1>Future Vision · <span style="color:var(--sky)">amadeus</span> + <span style="color:var(--gold)">barry</span> v0.2.0 &amp; Horizon 3 Roadmap</h1>
           <p>
-            With <strong>Horizon 1 &amp; the Hardening Pass complete</strong> — <strong>102 Rust tests</strong> (<code>-D warnings</code> clippy &amp; rustdoc clean), 14 locked ADRs, <code>amadeus-score</code>, a <strong>30 KB zero-alloc Rust→WASM AudioWorklet</strong>, both native <strong>CLAP + VST3</strong> MIDI-FX plugins, up to <strong>11.5× verified engine speedups</strong>, and <strong>10 live interactive web pages</strong> — this blueprint charts <strong>Horizon 2 (Real-World Studio, DAW &amp; Ecosystem Release)</strong> and <strong>Horizon 3 (The Long Arc)</strong>.
+            Both <strong>Horizon 1</strong> and <strong>Horizon 2 (<code>v0.2.0</code>)</strong> are now complete — <strong>117 / 117 Rust tests</strong> (<code>-D warnings</code> clippy &amp; rustdoc clean), 14 locked ADRs, <strong>10 live web studios</strong> (now with Acoustic Mic YIN Pitch-to-MIDI, SM-2 Daily Trainer, Alan Kingstone Guitar Neck, Concert Arcs, Ballad/Rubato Piano, Spiral Array 3D Tension, VoSA Voice Streams, MTS <code>.syx</code> &amp; Link/OSC Bridge), <strong>2 native CLAP/VST3 plugins</strong> with bundlers, and a verified <strong>1.81× Dual-Lens parsimony benchmark</strong>. Next up: <strong>Horizon 3 &amp; Beyond</strong>.
           </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -285,24 +285,24 @@
 
       <div class="kpi-strip">
         <div class="kpi">
-          <div class="kv" style="color:var(--mint)">102 Tests</div>
-          <div class="kl">Hardened Rust suite · 0 warnings (64 amadeus + 38 barry · clippy &amp; doc clean)</div>
+          <div class="kv" style="color:var(--mint)">117 / 117</div>
+          <div class="kl">Rust tests passing · 0 clippy/doc warnings (74 amadeus + 43 barry · v0.2.0)</div>
         </div>
         <div class="kpi">
-          <div class="kv" style="color:var(--gold)">11.5× / 2.2×</div>
+          <div class="kv" style="color:var(--gold)">1.81× / -41.6%</div>
+          <div class="kl">Empirical Dual-Lens: 1.81× mean parsimony &amp; 2.91 vs 4.98 st Drop-2 L1</div>
+        </div>
+        <div class="kpi">
+          <div class="kv" style="color:var(--sky)">11.5× / 2.2×</div>
           <div class="kl">Measured speedups: barry Soloist (0.78ms) &amp; amadeus Quartet DSP (176ms)</div>
         </div>
         <div class="kpi">
-          <div class="kv" style="color:var(--sky)">10 Pages</div>
-          <div class="kl">Live web studios with symmetrical navbars (8 barry + 2 amadeus · 0 broken links)</div>
-        </div>
-        <div class="kpi">
-          <div class="kv" style="color:var(--violet)">30 KB / 789 KB</div>
-          <div class="kl">Zero-alloc amadeus_worklet.wasm (0 exp/sqrt) &amp; slimmed amadeus_wasm (-16.6%)</div>
+          <div class="kv" style="color:var(--violet)">10 Pages · 30 KB</div>
+          <div class="kl">Live studios (Mic YIN · Guitar · Trainer · Spiral) + 30 KB zero-alloc worklet</div>
         </div>
         <div class="kpi">
           <div class="kv" style="color:var(--mint)">2 Plugins · 14 ADRs</div>
-          <div class="kl">Native nih-plug CLAP + VST3 MIDI-FX (refcounted NoteOff) &amp; 14 locked ADRs</div>
+          <div class="kl">CLAP/VST3 bundlers (6 Barry scales + MTS-ESP tables) &amp; 14 locked ADRs</div>
         </div>
       </div>
     </section>
@@ -373,16 +373,16 @@
           <!-- Top Tier: Web Studios, Engraving, Strudel & Native Plugins -->
           <g class="arch-node" data-layer="studios" tabindex="0">
             <rect x="24" y="16" width="666" height="86" rx="12" fill="url(#gViolet)" stroke="#a78bfa" stroke-width="1.6"/>
-            <text x="44" y="41" fill="#ede9fe" font-size="14" font-weight="850">10 INTERACTIVE WEB STUDIOS + HYBRID ENGRAVING &amp; STRUDEL</text>
-            <text x="44" y="62" fill="#c4b5fd" font-size="11.8">barry (8): radio · practice · dual-lens · rosetta · story · index · vision · questions  │  amadeus (2): lab · index</text>
-            <text x="44" y="83" fill="#a7f3d0" font-size="11.5">SHIPPED: notation-engine.js (Grand Staff SVG + MusicXML 4.0 + opt-in Verovio) · strudel-bridge.ts · 10-Ch Web MIDI + Local .sf2</text>
+            <text x="44" y="41" fill="#ede9fe" font-size="14" font-weight="850">10 INTERACTIVE WEB STUDIOS · MIC YIN · GUITAR · TRAINER · LINK/OSC</text>
+            <text x="44" y="62" fill="#c4b5fd" font-size="11.6">barry (8): radio (Concert Arc · Ballad) · practice (Mic YIN · SM-2 · Guitar) · dual-lens · rosetta · story · index · vision · questions</text>
+            <text x="44" y="83" fill="#a7f3d0" font-size="11.4">amadeus (2): lab (1st–5th Florid · Spiral Array SVG · VoSA · MTS .syx) · index  │  tools/link-osc-bridge.mjs + notation-engine.js</text>
           </g>
 
           <g class="arch-node" data-layer="plugins" tabindex="0">
             <rect x="708" y="16" width="388" height="86" rx="12" fill="url(#gGold)" stroke="#f59e0b" stroke-width="1.6"/>
-            <text x="726" y="41" fill="#fde68a" font-size="14" font-weight="850">NATIVE DAW PLUGINS (nih-plug)</text>
-            <text x="726" y="62" fill="#f3f0ea" font-size="11.8">• amadeus-plug: CLAP + VST3 MIDI-FX</text>
-            <text x="726" y="82" fill="#fcd34d" font-size="11.8">• barry-plug: CLAP + VST3 6th-Dim/5-Horn</text>
+            <text x="726" y="41" fill="#fde68a" font-size="14" font-weight="850">NATIVE DAW PLUGINS (nih-plug v0.2.0)</text>
+            <text x="726" y="62" fill="#f3f0ea" font-size="11.6">• amadeus-plug: CLAP/VST3 + MTS-ESP + .syx</text>
+            <text x="726" y="82" fill="#fcd34d" font-size="11.6">• barry-plug: 6 Scales + 5-Horn + bundle-plugins.sh</text>
           </g>
 
           <!-- Arrows Top -> Mid -->
@@ -393,12 +393,12 @@
           <!-- Mid Left: barry-core -->
           <g class="arch-node" data-layer="barry" tabindex="0">
             <rect x="24" y="134" width="466" height="134" rx="12" fill="url(#gGold)" stroke="#f59e0b" stroke-width="1.6"/>
-            <text x="44" y="159" fill="#fde68a" font-size="14" font-weight="850">barry-core · Barry Harris &amp; Jazz Superset (38 tests)</text>
-            <text x="44" y="181" fill="#f3f0ea" font-size="11.6">• Chromatic Genesis, Q4 Hypercube, Bipolar Lattice, Monk X-Ray</text>
-            <text x="44" y="200" fill="#f3f0ea" font-size="11.6">• 4 Scales of Chords, 1/2/3-Note Borrowing, Rosetta Dual-Lens</text>
-            <text x="44" y="219" fill="#fcd34d" font-size="11.6">• irealb:// &amp; .ls Interop · Weimar MLU · PCFG + Grammar Learner</text>
-            <text x="44" y="238" fill="#fcd34d" font-size="11.6">• Rootless A/B · 5-Horn Supersax · Movement DSL · 11.5× Soloist</text>
-            <text x="44" y="257" fill="#a7f3d0" font-size="11.2">Targets: barry-wasm (1,479 KB, -9.0% w/ SF2) · barry-py · barry-cli · barry-plug</text>
+            <text x="44" y="159" fill="#fde68a" font-size="14" font-weight="850">barry-core v0.2.0 · 28 Modules (43 tests)</text>
+            <text x="44" y="181" fill="#f3f0ea" font-size="11.5">• Genesis, Q4, 6 Scales (incl. Melodic/Harmonic Minor 6th-Dim)</text>
+            <text x="44" y="200" fill="#f3f0ea" font-size="11.5">• Concert Arcs · Ballad/Rubato Piano · Alan Kingstone Guitar Solver</text>
+            <text x="44" y="219" fill="#fcd34d" font-size="11.5">• SM-2 Daily Trainer · Dual-Lens Corpus Benchmark (1.81× parsimony)</text>
+            <text x="44" y="238" fill="#fcd34d" font-size="11.5">• irealb:///.ls · Weimar MLU · PCFG · 5-Horn Supersax · 11.5× Soloist</text>
+            <text x="44" y="257" fill="#a7f3d0" font-size="11.1">Targets: barry-wasm (1,613 KB · 104 exports) · barry-py · barry-cli · barry-plug</text>
           </g>
 
           <!-- Mid Center: amadeus-score & amadeus-io -->
@@ -407,9 +407,9 @@
             <text x="524" y="159" fill="#a7f3d0" font-size="14" font-weight="850">amadeus-score &amp; amadeus-io</text>
             <text x="524" y="181" fill="#f3f0ea" font-size="11.5">• amadeus-score (ADR-001): Score→Part→</text>
             <text x="524" y="198" fill="#f3f0ea" font-size="11.5">  Measure→Voice DOM + ties &amp; barlines</text>
-            <text x="524" y="218" fill="#a7f3d0" font-size="11.5">• MusicXML 4.0 · RomanText · **kern</text>
-            <text x="524" y="237" fill="#a7f3d0" font-size="11.5">• MIDI + PS13s1 Spelled + MPE (±0.35c)</text>
-            <text x="524" y="256" fill="#f3f0ea" font-size="11.5">• LilyPond (.ly) &amp; WAV export</text>
+            <text x="524" y="218" fill="#a7f3d0" font-size="11.5">• MusicXML 4.0 · RomanText · **kern · Ly</text>
+            <text x="524" y="237" fill="#a7f3d0" font-size="11.5">• MIDI + PS13s1 + MPE + 408B MTS .syx</text>
+            <text x="524" y="256" fill="#f3f0ea" font-size="11.5">• Zero-dep OSC 1.0 binary codec &amp; WAV</text>
           </g>
 
           <!-- Mid Right: amadeus-worklet & amadeus-audio -->
@@ -431,10 +431,10 @@
           <!-- Foundation: amadeus-core -->
           <g class="arch-node" data-layer="amadeus" tabindex="0">
             <rect x="24" y="300" width="1072" height="94" rx="12" fill="url(#gSky)" stroke="#38bdf8" stroke-width="1.8"/>
-            <text x="44" y="326" fill="#bae6fd" font-size="14.5" font-weight="850">amadeus-core · Zero-OS Algebraic General Theory Foundation (64 tests across amadeus)</text>
-            <text x="44" y="348" fill="#f3f0ea" font-size="11.8">SL2(Z) (fifths, octaves) Pitch Lattice · Exact i128-Widened Rational Time · Neo-Riemannian PLR Tonnetz · Tymoczko L1 · Viterbi Voice-Leading</text>
-            <text x="44" y="369" fill="#7dd3fc" font-size="11.8">PS13s1 Speller (1.60× faster) · 3-Profile Viterbi Local Keys · All 224 Forte Sets + ToneRow · Dialect::Classical/Jazz · Figured Bass DP · Fux 1st/2nd/4th · Well-Temperaments</text>
-            <text x="44" y="386" fill="#a7f3d0" font-size="11.2">Tri-Target CI (.github/workflows/ci.yml): Clippy &amp; Rustdoc -D warnings · amadeus-wasm (789 KB, -16.6%) + TS · amadeus-py (PyO3 + full .pyi stubs)</text>
+            <text x="44" y="326" fill="#bae6fd" font-size="14.5" font-weight="850">amadeus-core v0.2.0 · Zero-OS Algebraic General Theory Foundation (74 tests across amadeus)</text>
+            <text x="44" y="348" fill="#f3f0ea" font-size="11.7">SL2(Z) Pitch Lattice · i128 Rational Time · Neo-Riemannian PLR · Chew Spiral Array 3D Tension · Chew &amp; Wu VoSA Polyphonic Voice Separation</text>
+            <text x="44" y="369" fill="#7dd3fc" font-size="11.7">Fux 1st–5th (Florid) Species · Viterbi Figured Bass · PS13s1 (1.60×) · 224 Forte + ToneRow · Dialect::Classical/Jazz · Well-Temperaments + Scala .kbm</text>
+            <text x="44" y="386" fill="#a7f3d0" font-size="11.1">Tri-Target CI: Clippy &amp; Rustdoc -D warnings · amadeus-wasm (867 KB) + TS · amadeus-py (rayon batch corpus + full .pyi stubs)</text>
           </g>
 
           <!-- Decoupling Boundary -->
@@ -451,35 +451,70 @@
       </div>
     </section>
 
-    <!-- Completed Foundation: Horizon 1 + Hardening -->
+    <!-- Completed Foundation: Horizon 1 + Horizon 2 Shipped -->
     <section class="section">
       <div class="sec-head">
         <div>
-          <h2>3. Completed Foundation — Horizon 1 &amp; Hardening Pass</h2>
-          <p>Every Clear Win, Wave 1 ADR foundation, Wave 2 AudioWorklet/Plugin/Engraving milestone, and Hardening Pass speedup is implemented with <strong>102 Rust tests</strong>, <strong>0 clippy/rustdoc warnings</strong>, and up to <strong>11.5× measured speedups</strong>.</p>
+          <h2>3. Completed Foundation — Horizon 1 &amp; Horizon 2 (v0.2.0) Shipped</h2>
+          <p>Every Clear Win, Wave 1–2 ADR foundation, Hardening speedup, and Horizon 2 studio/DAW/craft deliverable is implemented with <strong>117 / 117 Rust tests</strong> and <strong>0 clippy/rustdoc warnings</strong>.</p>
         </div>
         <div class="pill-group" id="winsFilterGroup">
-          <button type="button" class="active" data-wins="all">All Shipped (16)</button>
+          <button type="button" class="active" data-wins="all">All Shipped (21)</button>
+          <button type="button" data-wins="h2">Horizon 2 · v0.2.0 (5)</button>
           <button type="button" data-wins="wave2">Hardening &amp; Wave 2</button>
-          <button type="button" data-wins="wave1">Wave 1 · ADRs / Score / CI</button>
-          <button type="button" data-wins="clear">Ecosystem Clear Wins</button>
+          <button type="button" data-wins="wave1">Wave 1 · ADRs / Score</button>
+          <button type="button" data-wins="clear">Clear Wins</button>
         </div>
       </div>
       <div class="wins-grid" id="winsGrid"></div>
     </section>
 
-    <!-- Multi-Horizon Roadmap (Reoriented Post-Horizon 1) -->
+    <!-- Empirical Dual-Lens Benchmark Highlights -->
     <section class="section">
       <div class="sec-head">
         <div>
-          <h2>4. Forward Roadmap — From Shipped Horizon 1 to Horizon 2 &amp; Horizon 3</h2>
-          <p>Horizon 1 is complete. Horizon 2 ships public packages, DAW plugin UIs, MTS-ESP/Link, Acoustic Mic Trading-4s, deeper craft, and Dual-Lens corpus science; Horizon 3 unlocks MIDI 2.0, optional out-of-core neural sidecars, xenharmonics, and an open symbolic substrate.</p>
+          <h2>4. Empirical Dual-Lens Corpus Benchmark (<code>barry-dual-lens-v0.2</code>)</h2>
+          <p>Real measured output from <code>barry-cli benchmark-corpus</code> comparing <code>amadeus</code> (functional changes, Chew 3D Spiral Array tension, Bill Evans Rootless A/B L1) head-to-head against <code>barry</code> (3-Parent compression, Drop-2 L1, Weimar MLU) across 5 clean-room CC0 idioms.</p>
+        </div>
+        <span class="pill gold">1.81× Mean Parsimony · -41.6% Drop-2 L1</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Clean-Room Idiom</th>
+              <th>Func Chg (amadeus)</th>
+              <th>Parent Chg (barry)</th>
+              <th>Parsimony</th>
+              <th>L1 Rootless → Drop-2</th>
+              <th>Spiral Strain / Diam</th>
+              <th>Weimar Entropy / Sync</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Baroque Chorale Cadences</strong> (Bach-style · 8b)</td><td>15</td><td>10</td><td><span class="pill mint">1.50×</span></td><td>5.07 → <strong>3.07 st</strong></td><td>0.672 / 2.406</td><td>3.19 bits / 0.40</td></tr>
+            <tr><td><strong>Romantic Chromaticism</strong> (Chopin-style · 8b)</td><td>15</td><td>6</td><td><span class="pill gold">2.50×</span></td><td>6.07 → <strong>2.73 st</strong></td><td>0.812 / 2.669</td><td>3.10 bits / 0.35</td></tr>
+            <tr><td><strong>Classic Bebop</strong> (Rhythm Changes A+B · 16b)</td><td>19</td><td>14</td><td><span class="pill sky">1.36×</span></td><td>3.96 → <strong>2.30 st</strong></td><td>0.835 / 2.702</td><td>3.40 bits / 0.34</td></tr>
+            <tr><td><strong>Post-Bop Coltrane / Giant Steps</strong> (16b)</td><td>25</td><td>11</td><td><span class="pill gold">2.27×</span></td><td>4.92 → <strong>3.32 st</strong></td><td><strong>1.288</strong> / 2.521</td><td>3.06 bits / 0.32</td></tr>
+            <tr><td><strong>Monk Quartal &amp; Altered Blues</strong> (12b)</td><td>14</td><td>10</td><td><span class="pill sky">1.40×</span></td><td>4.86 → <strong>3.14 st</strong></td><td>0.697 / <strong>3.557</strong></td><td>3.36 bits / 0.31</td></tr>
+            <tr style="background:rgba(52,211,153,0.08);"><td><strong>Corpus Mean (60 bars · 97 chords)</strong></td><td><strong>17.6</strong></td><td><strong>10.2</strong></td><td><span class="pill mint">1.81×</span></td><td><strong>4.98 → 2.91 st (-41.6%)</strong></td><td><strong>0.861 / 2.771</strong></td><td><strong>3.22 bits / 0.34</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Multi-Horizon Roadmap (Reoriented Post-Horizon 2) -->
+    <section class="section">
+      <div class="sec-head">
+        <div>
+          <h2>5. Forward Roadmap — Horizon 1 &amp; 2 Shipped → Horizon 3 &amp; Beyond</h2>
+          <p>Horizons 1 &amp; 2 (<code>v0.2.0</code>) are built and verified. Horizon 3 executes public registry publishing + native plugin GUIs, MIDI 2.0 UMP, optional out-of-core neural sidecars, <code>amadeus-xenharmonic</code>, and an open symbolic substrate.</p>
         </div>
         <div class="pill-group" id="horizonFilterGroup">
           <button type="button" class="active" data-h="all">All Horizons</button>
           <button type="button" data-h="h1">✓ Horizon 1 (Shipped)</button>
-          <button type="button" data-h="h2">🚀 Horizon 2 · Next Wave</button>
-          <button type="button" data-h="h3">🌌 Horizon 3 · Long Arc</button>
+          <button type="button" data-h="h2">✓ Horizon 2 (v0.2.0 Shipped)</button>
+          <button type="button" data-h="h3">🌌 Horizon 3 · Next Wave</button>
         </div>
       </div>
 
@@ -488,7 +523,7 @@
         <div class="horizon-col h1" data-horizon="h1">
           <div class="horizon-head">
             <h3>✓ Horizon 1 · Foundation</h3>
-            <span class="pill mint">SHIPPED · 102 Tests</span>
+            <span class="pill mint">SHIPPED · Hardened</span>
           </div>
           <div class="h-item">
             <strong>✓ Core Theory &amp; Jazz Clear Wins</strong>
@@ -502,49 +537,49 @@
           </div>
           <div class="h-item">
             <strong>✓ Wave 2 &amp; Hardening Pass</strong>
-            <p>30 KB zero-alloc <code>amadeus_worklet.wasm</code> (0 <code>exp</code>/<code>sqrt</code>), refcounted CLAP/VST3 plugins, <code>notation-engine.js</code> + MusicXML 4.0, <strong>11.5×</strong> Soloist / <strong>7.3×</strong> Jam / <strong>2.19×</strong> DSP speedups, <code>amadeus_wasm</code> <code>-16.6%</code>, 102 tests &amp; 0 clippy/doc warnings.</p>
-            <div class="h-meta"><span class="pill mint">64 amadeus</span><span class="pill mint">38 barry</span></div>
+            <p>30 KB zero-alloc <code>amadeus_worklet.wasm</code> (0 <code>exp</code>/<code>sqrt</code>), refcounted CLAP/VST3 plugins, <code>notation-engine.js</code> + MusicXML 4.0, <strong>11.5×</strong> Soloist / <strong>7.3×</strong> Jam / <strong>2.19×</strong> DSP speedups &amp; 0 clippy/doc warnings.</p>
+            <div class="h-meta"><span class="pill mint">amadeus 272fe7c</span><span class="pill mint">barry 3c5b281</span></div>
           </div>
         </div>
 
-        <!-- Horizon 2 (NEXT WAVE) -->
-        <div class="horizon-col h2" data-horizon="h2">
+        <!-- Horizon 2 (SHIPPED v0.2.0) -->
+        <div class="horizon-col h1" data-horizon="h2">
           <div class="horizon-head">
-            <h3>🚀 Horizon 2 · Next Wave</h3>
-            <span class="pill sky">Studio · DAW · Release</span>
+            <h3>✓ Horizon 2 · v0.2.0 Craft</h3>
+            <span class="pill mint">SHIPPED · 117 Tests</span>
           </div>
           <div class="h-item">
-            <strong>Lockstep Public Alpha &amp; Signed Plugin UIs</strong>
-            <p>Publish <code>crates.io</code>, PyPI <code>maturin</code> wheels, and npm <code>@amadeus-music</code> / <code>@barry-jazz</code> in lockstep — plus signed <code>.clap</code>/<code>.vst3</code> binaries with native plugin GUIs (<code>nih_plug_egui</code>/<code>vizia</code>).</p>
-            <div class="h-meta"><span class="pill sky">ADR-013</span><span class="pill gold">ADR-007</span></div>
+            <strong>✓ Acoustic Mic YIN, SM-2 Trainer &amp; Guitar Neck</strong>
+            <p>Pure Web Audio YIN pitch-to-MIDI (<code>C</code>/<code>Bb</code>/<code>Eb</code>), 5-category SM-2 spaced-repetition trainer, and Alan Kingstone Drop-2/3/2+4 6-string SVG neck live inside <code>practice.html</code>.</p>
+            <div class="h-meta"><span class="pill mint">ADR-011</span><span class="pill mint">practice.html</span></div>
           </div>
           <div class="h-item">
-            <strong>MTS-ESP Master Plugin &amp; Ableton Link Sync</strong>
-            <p>Broadcast <code>amadeus</code> JI, Meantone, Well-Temperament, 19/31-EDO &amp; Scala tunings live to any synth in Ableton/Logic/Reaper via <code>mts-esp-master</code>, plus <code>ableton-link-rs</code> + WS bridge beat sync.</p>
-            <div class="h-meta"><span class="pill sky">ADR-008</span><span class="pill violet">Live Sync</span></div>
+            <strong>✓ Concert Arcs, Ballad/Rubato &amp; 6 Minor Scales</strong>
+            <p>6-section narrative Concert Arcs (Intro→Head→Solo→Trades→5-Horn Shout→Tag), Ballad &amp; Rubato Solo Piano, and full Melodic &amp; Harmonic Minor 6th-Dim symmetry live in <code>radio.html</code> &amp; <code>barry-plug</code>.</p>
+            <div class="h-meta"><span class="pill mint">barry v0.2.0</span><span class="pill mint">radio.html</span></div>
           </div>
           <div class="h-item">
-            <strong>Acoustic Mic Pitch-to-MIDI, Arcs &amp; Daily Trainer</strong>
-            <p>Mic pitch-to-MIDI in <code>practice.html</code> (trade 4s on sax/trumpet/guitar/voice without a MIDI keyboard), Multi-Chorus Narrative Arcs (Intro→Head→Build→Trade 4s→5-Horn Shout→Tag), and spaced-repetition Barry ear &amp; keyboard drills.</p>
-            <div class="h-meta"><span class="pill gold">ADR-011</span><span class="pill rose">Acoustic Mic</span></div>
+            <strong>✓ Fux 3rd/5th Florid, Spiral Array, VoSA &amp; MTS/OSC</strong>
+            <p>Complete 5-species counterpoint, Chew 3D Spiral Array tension SVG, Chew-Wu <code>VoSA</code> voice separation, 408-byte MTS <code>.syx</code> &amp; MTS-ESP tables, OSC 1.0, and local Link+OSC WebSocket bridge (<code>tools/link-osc-bridge.mjs</code>).</p>
+            <div class="h-meta"><span class="pill mint">amadeus v0.2.0</span><span class="pill mint">ADR-008</span></div>
           </div>
           <div class="h-item">
-            <strong>Deeper Musical Craft (Both Engines)</strong>
-            <p>Ballad &amp; rubato solo piano, full Melodic/Harmonic Minor 6th-Dim symmetry, guitar Drop-2/Drop-3/Drop-2+4 fretboard maps, plus 3rd/5th-species florid counterpoint &amp; real polyphonic MIDI voice separation (<code>VoSA</code>) in <code>amadeus</code>.</p>
-            <div class="h-meta"><span class="pill gold">Barry Craft</span><span class="pill sky">amadeus MIR</span></div>
-          </div>
-          <div class="h-item">
-            <strong>Empirical Dual-Lens Corpus Benchmark</strong>
-            <p>Run <code>amadeus</code> vs. <code>barry</code> across Bach Chorales, Chopin Preludes, and Weimar-style jazz transcriptions to publish a rigorous quantitative "Theory of Theories" study.</p>
-            <div class="h-meta"><span class="pill violet">Dual-Lens Science</span></div>
+            <strong>✓ Empirical Benchmark &amp; Lockstep v0.2 Bundlers</strong>
+            <p><code>barry benchmark-corpus</code> (1.81× mean parsimony), <code>rayon</code> batch corpus in <code>amadeus-py</code>, <code>scripts/bundle-plugins.sh</code> in both repos, and <code>docs/release-checklist.md</code>.</p>
+            <div class="h-meta"><span class="pill mint">1.81× Study</span><span class="pill mint">ADR-013</span></div>
           </div>
         </div>
 
-        <!-- Horizon 3 (THE LONG ARC) -->
+        <!-- Horizon 3 (NEXT WAVE — THE LONG ARC) -->
         <div class="horizon-col h3" data-horizon="h3">
           <div class="horizon-head">
-            <h3>🌌 Horizon 3 · The Long Arc</h3>
-            <span class="pill gold">Beyond</span>
+            <h3>🌌 Horizon 3 · Next Wave</h3>
+            <span class="pill gold">The Long Arc</span>
+          </div>
+          <div class="h-item">
+            <strong>Public Registry Launch &amp; Native Plugin GUIs</strong>
+            <p>Execute <code>docs/release-checklist.md</code> across <code>crates.io</code>, PyPI (<code>amadeus-music</code> / <code>barry-harmony</code>), and npm, plus native plugin UIs (<code>nih_plug_egui</code>/<code>vizia</code>) &amp; macOS notarized <code>.clap</code>/<code>.vst3</code> releases.</p>
+            <div class="h-meta"><span class="pill sky">ADR-013</span><span class="pill gold">ADR-007</span></div>
           </div>
           <div class="h-item">
             <strong>MIDI 2.0 UMP &amp; Out-of-Core Neural Sidecars</strong>
@@ -569,8 +604,8 @@
     <section class="section">
       <div class="sec-head">
         <div>
-          <h2>5. Competitive &amp; Adjacent Ecosystem Landscape Matrix</h2>
-          <p>32 benchmarked systems across 6 categories, updated to reflect Horizon 1 Wave 1–2 capabilities now shipped.</p>
+          <h2>6. Competitive &amp; Adjacent Ecosystem Landscape Matrix</h2>
+          <p>32 benchmarked systems across 6 categories, updated to reflect Horizon 1 &amp; Horizon 2 (<code>v0.2.0</code>) capabilities shipped.</p>
         </div>
         <span class="pill violet" id="matrixCount">Showing 0 systems</span>
       </div>
@@ -628,50 +663,86 @@
   <script>
     const ARCH_LAYERS = {
       studios: {
-        title: '10 Interactive Web Studios + Hybrid Engraving & Strudel',
-        badge: '8 barry + 2 amadeus · 0 Console Errors',
-        text: '8 barry pages (radio, practice, dual-lens, rosetta, story, index, vision, questions) + 2 amadeus pages (lab, index) powered by notation-engine.js (zero-network Grand Staff SVG + MusicXML 4.0 + opt-in Verovio WASM), strudel-bridge.ts, 10-Ch Web MIDI Pro Mode, and opt-in local .sf2.'
+        title: '10 Interactive Web Studios + Mic YIN · Guitar · Trainer · Link/OSC',
+        badge: '8 barry + 2 amadeus · v0.2.0',
+        text: '8 barry pages (radio with Concert Arcs & Ballad/Rubato; practice with Mic YIN Pitch-to-MIDI, SM-2 Daily Trainer & Alan Kingstone Guitar Neck; dual-lens, rosetta, story, index, vision, questions) + 2 amadeus pages (lab with Fux 1st–5th Florid, Chew Spiral Array SVG, VoSA voice streams & MTS .syx; index) + tools/link-osc-bridge.mjs.'
       },
       plugins: {
-        title: 'Native DAW Plugins (nih-plug CLAP + VST3)',
-        badge: 'ADR-007 · Shipped Wave 2',
-        text: 'Two standalone Rust MIDI-FX crates compiling cleanly to CLAP + VST3: amadeus-plug (Diatonic Triad, Rootless 7th, Neo-Riemannian P/L/R, Microtonal MPE) and barry-plug (Drop-2 6th-Dim, 1/2-Note Borrow, 5-Horn Supersax Block, Half-Step Scale Snap — zero-alloc NoteOff tracking).'
+        title: 'Native DAW Plugins (nih-plug CLAP + VST3 v0.2.0)',
+        badge: 'ADR-007 · Bundlers Ready',
+        text: 'Standalone Rust MIDI-FX crates with scripts/bundle-plugins.sh: amadeus-plug (Diatonic Triad, Rootless 7th, PLR, Microtonal MPE + Werckmeister/Vallotti + live MTS-ESP/SysEx export) and barry-plug (all 6 Scales of Chords incl. Melodic/Harmonic Minor 6th-Dim, 1/2-Note Borrow, 5-Horn Supersax, Half-Step Snap — [16][128] refcounted NoteOff + CC123).'
       },
       barry: {
-        title: 'barry-core (33 workspace proofs + 5 barry-plug = 38 tests)',
+        title: 'barry-core v0.2.0 (28 modules · 43/43 tests · 0 warnings)',
         badge: 'Barry Harris & Modern Jazz Superset',
-        text: '25 pure-Rust modules (#![forbid(unsafe_code)]) built cleanly atop amadeus-core & amadeus-score: Chromatic Genesis, Q4 Hypercube, Bipolar Lattice, Monk X-Ray, irealb:///.ls interop, Weimar MLU, Impro-Visor PCFG + Grammar Learner, Rootless A/B, 5-Horn Supersax, Movement Mini-DSL, and audited CC0 contrafacts — hardened with 11.5× faster Soloist & 7.3× faster Jam engine.'
+        text: '28 pure-Rust modules (#![forbid(unsafe_code)]) atop amadeus-core & amadeus-score: 6 Scales of Chords (incl. Melodic & Harmonic Minor 6th-Dim), Concert Arcs, Ballad/Rubato Piano, Guitar Fretboard Solver, SM-2 Trainer, Empirical Dual-Lens Benchmark (1.81× parsimony), irealb:///.ls, Weimar MLU, PCFG, 5-Horn Supersax & 11.5× faster Soloist.'
       },
       score_io: {
-        title: 'amadeus-score (ADR-001) & amadeus-io',
-        badge: 'Dual-Layer Score IR + 6 Formats',
-        text: 'Dedicated amadeus-score crate models hierarchical Score → Part → Measure → Voice → ScoreItem DOM trees (ties, barlines, clefs, dynamics) projecting cleanly to Timeline<NoteEvent>, paired with hardened amadeus-io codecs for MusicXML 4.0, MIDI + PS13s1 + MPE (±0.35c), RomanText (.rntxt), multi-spine **kern, LilyPond, and WAV.'
+        title: 'amadeus-score (ADR-001) & amadeus-io v0.2.0',
+        badge: 'Dual-Layer Score IR + 8 Formats',
+        text: 'Hierarchical Score → Part → Measure → Voice DOM projecting cleanly to Timeline<NoteEvent>, paired with hardened codecs for MusicXML 4.0, MIDI + PS13s1 + MPE (±0.35c), 408-byte MTS Bulk Tuning Dump (.syx), zero-dep OSC 1.0 binary packets, RomanText (.rntxt), multi-spine **kern, LilyPond, and WAV.'
       },
       worklet: {
         title: 'amadeus-worklet (30 KB WASM) & amadeus-audio',
         badge: 'ADR-002 · 0 WASM Imports · 2.19× DSP',
-        text: 'Zero-allocation C-ABI Rust→WASM AudioWorklet (0 exp()/sqrt() in process(), 16-voice Rhodes FM Tine EP + Warm Piano + microtonal note_on_hz + CC64 sustain) booted over MessagePort with zero COOP/COEP headers — live in both amadeus/lab.html and barry/practice.html, plus 2.19× faster Quartet DSP & opt-in rustysynth SF2.'
+        text: 'Zero-allocation C-ABI Rust→WASM AudioWorklet (0 exp()/sqrt() in process(), 16-voice Rhodes FM Tine EP + Warm Piano + microtonal note_on_hz + CC64 sustain) booted over MessagePort with zero COOP/COEP headers — live in lab.html & practice.html, plus 2.19× faster Quartet DSP & opt-in rustysynth SF2.'
       },
       amadeus: {
-        title: 'amadeus-core (64/64 tests across all 9 crates · 0 warnings)',
+        title: 'amadeus-core v0.2.0 (74/74 tests across all 9 crates · 0 warnings)',
         badge: 'Zero-OS Algebraic Foundation',
-        text: 'Exact SL2(Z) (fifths, octaves) pitch lattice and i128-widened Rational time verified by proptest axioms: 1.60× faster PS13s1 pitch speller, 3-profile Viterbi local keys, all 224 Forte sets + 23 Z-pairs + ToneRow, Dialect::Classical/Jazz Roman numerals, Viterbi Baroque Figured Bass, Fux 1st/2nd/4th species, Well-Temperaments + Scala .kbm, and 789 KB amadeus_wasm (-16.6%).'
+        text: 'Exact SL2(Z) pitch lattice & i128 Rational time: Fux 1st–5th (Florid) Species, Chew Spiral Array 3D Tonal Tension, Chew & Wu VoSA Polyphonic Voice Separation, 1.60× faster PS13s1, 3-profile Viterbi keys, 224 Forte sets + ToneRow, Dialect::Classical/Jazz, Viterbi Figured Bass, rayon batch corpus in amadeus-py, and 867 KB amadeus_wasm.'
       },
       boundary: {
         title: 'ADR-014 Clean-Room Decoupling Boundary',
         badge: 'MIT OR Apache-2.0',
-        text: 'Documented in docs/copyright-and-boundaries.md: permissive MIT/Apache-2.0 clean-room core, CC0 pedagogical contrafacts, BYO user runtime importers, and strict zero-reverse-dependency separation from external DAW/recording-evidence tools like pocket.'
+        text: 'Documented in docs/copyright-and-boundaries.md & docs/release-checklist.md: permissive MIT/Apache-2.0 clean-room core, CC0 pedagogical contrafacts, BYO user runtime importers, and strict zero-reverse-dependency separation from external DAW/recording-evidence tools like pocket.'
       }
     };
 
     const SHIPPED_WINS = [
+      // Horizon 2 (v0.2.0)
+      {
+        phase: 'h2', repo: 'barry', id: 'H2 · v0.2.0',
+        title: 'Acoustic Mic YIN Pitch-to-MIDI, SM-2 Daily Trainer & Alan Kingstone Guitar Neck',
+        files: 'guitar.rs · trainer.rs · mic-pitch.js · guitar-fretboard.js · practice.html',
+        desc: 'Pure Web Audio YIN mic pitch-to-MIDI (C/Bb/Eb transposition, live cents needle, test-tone simulator), 5-category SM-2 spaced-repetition trainer with MIDI/Mic pitch-class grading, and Drop-2/Drop-3/Drop-2+4 6-string SVG neck walking all 8 inversions.',
+        tags: ['Mic Pitch YIN', 'SM-2 Trainer', 'Guitar Fretboard']
+      },
+      {
+        phase: 'h2', repo: 'barry', id: 'H2 · v0.2.0',
+        title: 'Concert Arcs, Ballad/Rubato Solo Piano & Melodic/Harmonic Minor 6th-Dim',
+        files: 'sixth_dim.rs · jam.rs · barry-plug · radio.html',
+        desc: '6-section narrative Concert Arcs (Intro→Head→Solo→Trades→5-Horn Shout→Tag), Ballad & Rubato Solo Piano with open-10th LH rolls & Bill Evans inner voices, and full Melodic/Harmonic Minor 6th-Dim symmetry across all 6 scales.',
+        tags: ['Concert Arcs', 'Ballad/Rubato', '6 Barry Scales']
+      },
+      {
+        phase: 'h2', repo: 'amadeus', id: 'H2 · v0.2.0',
+        title: 'Fux 3rd/5th Florid Counterpoint, Chew Spiral Array 3D Tension & VoSA Voice Separation',
+        files: 'counterpoint.rs · spiral_array.rs · voice_sep.rs · lab.html',
+        desc: 'Completed all 5 Fux species (incl. 4:1 quarter & Florid counterpoint), exact Chew (2000/2014) 3D helix tension (Center of Effect, Cloud Diameter, Momentum, Tensile Strain) with live SVG chart in lab.html, and Chew-Wu VoSA polyphonic voice streams.',
+        tags: ['Fux 1st–5th', 'Spiral Array 3D', 'VoSA Streams']
+      },
+      {
+        phase: 'h2', repo: 'both', id: 'H2 · v0.2.0',
+        title: 'MTS Tuning SysEx (.syx), MTS-ESP Tables, OSC 1.0 & Local Link+OSC Bridge',
+        files: 'amadeus-io/{mts,osc}.rs · tools/link-osc-bridge.mjs · demo/sync-bridge.js',
+        desc: 'Spec-compliant 408-byte MTS Bulk Tuning Dumps (~0.0061¢ precision), 128-note MTS-ESP Hz tables in amadeus-plug, zero-dep OSC 1.0 binary codecs, and zero-dep Node RFC 6455 WS ↔ UDP OSC bridge wired safely into practice.html & radio.html.',
+        tags: ['MTS .syx', 'OSC 1.0', 'Link+OSC Bridge']
+      },
+      {
+        phase: 'h2', repo: 'both', id: 'H2 · v0.2.0',
+        title: 'Empirical Dual-Lens Corpus Benchmark (1.81×) & Lockstep v0.2 Packaging',
+        files: 'benchmark.rs · docs/dual-lens-benchmark.md · scripts/bundle-plugins.sh · docs/release-checklist.md',
+        desc: 'Quantitative 5-idiom benchmark proving 1.81× mean parsimony & -41.6% Drop-2 L1 reduction, rayon parallel analyze_corpus_batch in amadeus-py, v0.2.0 crates.io metadata, and executable .clap/.vst3 plugin bundlers in both repos.',
+        tags: ['1.81× Benchmark', 'rayon MIR', 'v0.2.0 Bundlers']
+      },
       // Hardening + Wave 2
       {
         phase: 'wave2', repo: 'both', id: 'HARDENING · PERF',
-        title: 'Hardening, 11.5× / 2.19× Perf Speedups, 102 Tests & 0 Warnings',
-        files: 'amadeus (64 tests · 789 KB WASM) · barry (38 tests · 1,479 KB WASM · 11.5× Soloist / 7.3× Jam)',
-        desc: 'Eliminated all P0 panics/NaN/overflow edge cases & broken cross-repo links across all 10 pages, added [16][128] refcounted NoteOff + CC120/123 in both CLAP/VST3 plugins, synced Python stubs (+34 exports/stubs), cleared 100% of clippy & rustdoc warnings, and slimmed WASM bundles (amadeus -16.6%, barry -9.0%).',
-        tags: ['11.5× Soloist', '2.19× Quartet DSP', '102 Tests · 0 Warnings']
+        title: 'Hardening, 11.5× / 2.19× Perf Speedups, 117 Tests & 0 Warnings',
+        files: 'amadeus (74 tests · 867 KB WASM) · barry (43 tests · 1,613 KB · 104 exports)',
+        desc: 'Eliminated all P0 panics/NaN/overflow edge cases & broken cross-repo links across all 10 pages, added [16][128] refcounted NoteOff + CC120/123 in both CLAP/VST3 plugins, synced full Python .pyi stubs, and cleared 100% of clippy & rustdoc warnings.',
+        tags: ['11.5× Soloist', '2.19× Quartet DSP', '117 Tests · 0 Warnings']
       },
       {
         phase: 'wave2', repo: 'both', id: 'W2 · ADR-002',
@@ -786,14 +857,14 @@
       // General Theory
       { name: 'music21', meta: 'Python · MIT', cat: 'General Theory', outcome: 'Adopted', strength: 'Gold-standard musicology toolkit: Stream DOM, RomanText (.rntxt), figuredBass, multi-profile key-finding, 224 Forte sets.', limit: '200–500× slower than native, zero browser WASM, combinatorial explosion in figuredBass.', verdict: 'Adopted & beat: amadeus-score DOM, .rntxt, 3-profile Viterbi keys, 224 Forte sets & Viterbi figured bass shipped at Rust/WASM speed.' },
       { name: 'tonal (@tonaljs/*)', meta: 'TypeScript · MIT', cat: 'General Theory', outcome: 'Beat', strength: 'Clean functional npm API (Chord, Scale, Progression, Voicing) with wide web adoption.', limit: 'No audio, no score I/O, no counterpoint/voice-leading DP, no post-tonal/corpus tools, heuristic enharmonics.', verdict: 'Beat on depth & rigor via typed WASM SDKs over SL2(Z) algebra, DP solvers, MusicXML 4.0 & 30 KB WASM AudioWorklet.' },
-      { name: 'partitura', meta: 'Python MIR · Apache-2.0', cat: 'General Theory', outcome: 'Adopted', strength: 'Modern JKU/OFAI symbolic MIR: MusicXML/MIDI/MEI/**kern I/O, NumPy note arrays, Meredith ps13s1, Chew-Wu VoSA.', limit: 'Pure-Python analysis bottlenecks, no real-time audio/WASM, no generative counterpoint or voicing solvers.', verdict: 'Adopted PS13s1 & **kern at native Rust speed; VoSA polyphonic voice separation & NumPy/Arrow batch runner queued for Horizon 2.' },
+      { name: 'partitura', meta: 'Python MIR · Apache-2.0', cat: 'General Theory', outcome: 'Adopted', strength: 'Modern JKU/OFAI symbolic MIR: MusicXML/MIDI/MEI/**kern I/O, NumPy note arrays, Meredith ps13s1, Chew-Wu VoSA.', limit: 'Pure-Python analysis bottlenecks, no real-time audio/WASM, no generative counterpoint or voicing solvers.', verdict: 'Adopted PS13s1, **kern, Chew-Wu VoSA voice separation & rayon parallel analyze_corpus_batch in native Rust/PyO3/WASM!' },
       { name: 'symusic / miditoolkit', meta: 'C++20+Py / Py · MIT', cat: 'General Theory', outcome: 'Beat', strength: 'Native C++ core delivers 200–500× faster MIDI parsing than Python, multi-unit timelines, zero-copy NumPy export.', limit: 'Pure MIDI container — zero music theory, zero enharmonic spelling, zero harmonic or counterpoint analysis.', verdict: 'Matched native speed via Rust+PyO3 while adding algebraic theory & PS13s1 spelling; inspires Horizon 2 rayon+Arrow corpus runner.' },
       { name: 'Humdrum (**kern) / humdrumR', meta: 'CLI / R · Open', cat: 'General Theory', outcome: 'Adopted', strength: 'Columnar multi-spine text format powering 100k+ open KernScores and composable analysis pipelines.', limit: 'Niche legacy CLI/R ergonomics; not embeddable in browser studios or DAW plugins.', verdict: 'Adopted natively via decode_kern / encode_kern in amadeus-io; feeds Horizon 2 Bach Chorale Dual-Lens corpus benchmark.' },
       { name: 'DCML RomanText (.rntxt)', meta: 'Corpus Standard', cat: 'General Theory', outcome: 'Adopted', strength: 'Rigorous harmonic annotation syntax (pivots, applied dominants, cadences { }|PAC) powering Beethoven/Mozart corpora.', limit: 'Requires external MuseScore / ms3 / music21 tooling pipelines.', verdict: 'Adopted .rntxt read/write + Dialect::Classical/Jazz; Horizon 2 adds extended DCML phrase/cadence & suspension tokens.' },
       { name: 'OpenMusic (IRCAM)', meta: 'Common Lisp · GPL', cat: 'General Theory', outcome: 'Adopted', strength: 'Visual dataflow environment for Forte/Morris set theory, serialism, Lewin K-nets, spectral & microtonal math.', limit: 'Desktop Lisp environment with steep curve; non-web and disconnected from tonal/jazz workflows.', verdict: 'Adopted all 224 Forte/Morris sets & ToneRow combinatoriality in Rust/WASM; K-nets & xenharmonic crate planned for Horizon 3.' },
       { name: 'Abjad + LilyPond', meta: 'Python + Scheme · GPL', cat: 'General Theory', outcome: 'Adopted', strength: 'Programmatic control over publication-grade LilyPond concert-music engraving.', limit: 'Heavy external binary dependency; notation-first rather than interactive audio/theory-first.', verdict: 'amadeus-io emits LilyPond + MusicXML 4.0 via amadeus-score, now paired with instant browser engraving (notation-engine.js + opt-in Verovio).' },
       { name: 'rust-music-theory / music-note / tunes', meta: 'Rust · MIT/Apache', cat: 'General Theory', outcome: 'Beat', strength: 'Idiomatic Rust scale/chord structs, no_std embedded primitives, algorithmic synth experiments.', limit: 'Chromatic-first or narrow scope; none unify SL2(Z) algebra, Score DOM, DP solvers, CLAP/VST3, PyO3 & WASM.', verdict: 'Beat as flagship algebraic Rust music-theory workspace with 102 tests, 0 clippy/doc warnings & tri-target CI.' },
-      { name: 'Academic Models (PS13, Spiral Array, OPTIC)', meta: 'Papers / Prototypes', cat: 'General Theory', outcome: 'Adopted', strength: 'Foundational algorithms for 99%-accurate pitch spelling, 3D tonal centroids, and geometric voice-leading orbifolds.', limit: 'Scattered across MATLAB/Lisp/Java prototypes; rarely unified in one production library.', verdict: 'Unified PS13s1, Forte/Morris & Tymoczko L1 over one SL2(Z) lattice; Spiral Array & OPTIC orbifolds queued for Horizon 2.' },
+      { name: 'Academic Models (PS13, Spiral Array, OPTIC)', meta: 'Papers / Prototypes', cat: 'General Theory', outcome: 'Adopted', strength: 'Foundational algorithms for 99%-accurate pitch spelling, 3D tonal centroids, and geometric voice-leading orbifolds.', limit: 'Scattered across MATLAB/Lisp/Java prototypes; rarely unified in one production library.', verdict: 'Unified PS13s1, Chew 3D Spiral Array tension, Chew-Wu VoSA, Forte/Morris & Tymoczko L1 over one SL2(Z) lattice!' },
 
       // Jazz / Barry
       { name: 'iReal Pro', meta: 'iOS/macOS/Android', cat: 'Jazz/Barry', outcome: 'Adopted', strength: 'Ubiquitous irealb:// chart URL format, massive user playlists, effortless mobile play-along backing.', limit: 'Static style loops; zero harmonic X-ray, no Barry 6th-dim voice-leading, no solo generation or coaching.', verdict: 'Adopted irealb:// import/export directly in radio.html, dual-lens.html & practice.html — beating it as “iReal Pro with a Brain”.' },
@@ -819,11 +890,10 @@
       { name: 'Verovio (WASM)', meta: 'C++ -> WASM · LGPL', cat: 'Notation/Pedagogy', outcome: 'Adopted', strength: 'LilyPond-grade browser engraving for MEI, MusicXML & **kern with SVG note DOM IDs + MIDI timemap.', limit: '3–5 MB WASM payload; heavier than needed for zero-network default loads.', verdict: 'Adopted via lazy opt-in Verovio WASM button inside notation-engine.js fed directly by amadeus-score MusicXML 4.0 (0 auto-CDN fetches).' },
       { name: 'VexFlow / OSMD / ABCjs', meta: 'TypeScript / JS · MIT', cat: 'Notation/Pedagogy', outcome: 'Adopted', strength: 'Crisp inline chords, staffs & guitar tab (VexFlow); drop-in MusicXML renderer (OSMD).', limit: 'VexFlow requires manual multi-bar layout; OSMD lags Verovio on dense polyphony.', verdict: 'Shipped zero-network Grand Staff SVG engraver (notation-engine.js + lab.html); Horizon 2 adds interactive guitar fretboard Drop-2/3 maps.' },
       { name: 'Ableton Learning Music / Chrome Music Lab', meta: 'Web Pedagogy', cat: 'Notation/Pedagogy', outcome: 'Next Horizon', strength: 'Zero-DAW frictionless browser sandboxes pairing tactile sound manipulation directly with concepts.', limit: 'Introductory scope only; no deep jazz, counterpoint, or post-tonal computation.', verdict: 'Inspired our 10 interactive studios; Horizon 2–3 builds educator curriculum kits & daily spaced-repetition drills.' },
-      { name: 'HexaChord / TonnetzViz / EarMaster', meta: 'Desktop / Web', cat: 'Notation/Pedagogy', outcome: 'Next Horizon', strength: 'Live spatial Neo-Riemannian Tonnetz geometry (HexaChord) & MIDI/mic-graded ear training (EarMaster).', limit: 'Classical triad focus (no Q4 hypercube) or closed commercial apps with no generative bebop coaching.', verdict: 'Horizon 2 adds Acoustic Mic pitch-to-MIDI Trading-4s + Daily Barry Ear Trainer; Horizon 3 fuses Dual-Geometry Tonnetz × Q4.' },
-
+      { name: 'HexaChord / TonnetzViz / EarMaster', meta: 'Desktop / Web', cat: 'Notation/Pedagogy', outcome: 'Adopted', strength: 'Live spatial Neo-Riemannian Tonnetz geometry (HexaChord) & MIDI/mic-graded ear training (EarMaster).', limit: 'Classical triad focus (no Q4 hypercube) or closed commercial apps with no generative bebop coaching.', verdict: 'Shipped Acoustic Mic YIN Trading-4s + SM-2 Daily Barry Trainer in practice.html; Horizon 3 fuses Dual-Geometry Tonnetz × Q4.' },
       // DAW / Performance
-      { name: 'MPE & ODDSound MTS-ESP', meta: 'MIDI / DAW Tuning', cat: 'DAW/Performance', outcome: 'Adopted', strength: 'Universal per-note microtonal pitch bend (MPE) and vibrato-safe DAW-wide tuning broadcasts (MTS-ESP).', limit: 'MPE caps polyphony at 15 channels & collides with vibrato; MTS-ESP needs client synth support.', verdict: 'Shipped MPE MIDI export (±0.35c) & amadeus-plug MPE mode in Horizon 1; Horizon 2 adds MTS-ESP Master plugin (ADR-008).' },
-      { name: 'Ableton Link & OSC (rosc)', meta: 'LAN Sync / UDP', cat: 'DAW/Performance', outcome: 'Next Horizon', strength: 'Zero-config LAN tempo/beat/phase sync across DAWs & iOS (Link) + real-time telemetry to visuals/modular rigs (OSC).', limit: 'Native UDP multicast cannot run directly inside browsers without a tiny local WebSocket bridge.', verdict: 'Horizon 2 target: ableton-link-rs + local WS bridge locking browser radio/practice sessions to DAWs + /barry/* OSC.' },
+      { name: 'MPE & ODDSound MTS-ESP', meta: 'MIDI / DAW Tuning', cat: 'DAW/Performance', outcome: 'Adopted', strength: 'Universal per-note microtonal pitch bend (MPE) and vibrato-safe DAW-wide tuning broadcasts (MTS-ESP).', limit: 'MPE caps polyphony at 15 channels & collides with vibrato; MTS-ESP needs client synth support.', verdict: 'Shipped MPE MIDI (±0.35c), 408-byte MTS .syx Bulk Tuning Dumps & 128-note MTS-ESP Hz tables in amadeus-io & amadeus-plug!' },
+      { name: 'Ableton Link & OSC (rosc)', meta: 'LAN Sync / UDP', cat: 'DAW/Performance', outcome: 'Adopted', strength: 'Zero-config LAN tempo/beat/phase sync across DAWs & iOS (Link) + real-time telemetry to visuals/modular rigs (OSC).', limit: 'Native UDP multicast cannot run directly inside browsers without a tiny local WebSocket bridge.', verdict: 'Shipped zero-dep OSC 1.0 binary codec (amadeus-io::osc) + Node RFC 6455 WS ↔ UDP OSC bridge (tools/link-osc-bridge.mjs) in practice.html & radio.html!' },
       { name: 'Ableton Live 12 MIDI Tools (M4L + Node)', meta: 'Live 12 Suite', cat: 'DAW/Performance', outcome: 'Next Horizon', strength: 'Native Clip View Generate & Transform tabs; Node for Max runs NPM/WASM packages directly.', limit: 'Exclusive to Ableton Live 12 Suite.', verdict: 'Horizon 2–3 optional sidecar alongside our cross-DAW nih-plug CLAP/VST3 plugins — strictly decoupled from pocket (ADR-014).' },
       { name: 'MIDI 2.0 (UMP)', meta: 'MMA Standard', cat: 'DAW/Performance', outcome: 'Next Horizon', strength: 'Native 32-bit per-note pitch (7.25 fixed-point) & per-note attributes eliminating MPE channel hacks.', limit: 'Still rolling out across OS/DAW/Web MIDI stacks.', verdict: 'Horizon 3: native UMP packet output alongside MIDI 1.0, MPE, and MTS-ESP (ADR-008).' }
     ];
@@ -862,7 +932,7 @@
       btn.addEventListener('click', () => {
         activeWinFilter = btn.dataset.wins;
         document.querySelectorAll('#winsFilterGroup button').forEach(b => b.className = '');
-        btn.className = activeWinFilter === 'wave2' ? 'active-mint' : activeWinFilter === 'wave1' ? 'active-sky' : activeWinFilter === 'clear' ? 'active-gold' : 'active';
+        btn.className = activeWinFilter === 'h2' ? 'active-mint' : activeWinFilter === 'wave2' ? 'active-mint' : activeWinFilter === 'wave1' ? 'active-sky' : activeWinFilter === 'clear' ? 'active-gold' : 'active';
         renderWins();
       });
     });

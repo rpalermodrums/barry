@@ -1,9 +1,13 @@
 [package]
 name = "barry-plug"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Ryan Palermo <ryan@ryanpalermo.dev>"]
+repository = "https://github.com/rpalermodrums/barry"
+homepage = "https://github.com/rpalermodrums/barry"
+keywords = ["music-theory", "jazz", "barry-harris", "clap", "vst3"]
+categories = ["multimedia::audio"]
 description = "Native CLAP & VST3 Barry Harris 6th-Diminished MIDI-FX plugin powered by barry-core"
 
 [lib]

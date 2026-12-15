@@ -10,13 +10,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::genesis::{four_brothers, DiminishedParent};
 
-/// The four canonical 8-note Scales of Chords in Barry Harris's harmonic method.
+/// The canonical 8-note Scales of Chords in Barry Harris's harmonic method,
+/// including full Melodic Minor and Harmonic Minor 6th-Diminished symmetry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SixthDimKind {
     /// `1 2 3 4 5 b6 6 7` = `Maj6 + vii°7`
     Major6Dim,
     /// `1 2 b3 4 5 b6 6 7` = `Min6 + vii°7`
     Minor6Dim,
+    /// `1 2 b3 4 5 #5 6 7` = `Min6 + #v°7` (Jazz Melodic Minor `#5` / `III+` / `m(maj7)` symmetry)
+    MelodicMinor6Dim,
+    /// `1 2 b3 4 5 b6 b7 7` = `Min7 + vii°7` (Harmonic Minor `b6 + ♮7` with `b7` tonic symmetry)
+    HarmonicMinor6Dim,
     /// `1 2 3 4 5 b6 b7 7` = `Dom7 + vii°7`
     Dom7Dim,
     /// `1 2 3 4 b5 b6 b7 7` = `Dom7b5 + vii°7` (T6-symmetric)
@@ -24,10 +29,50 @@ pub enum SixthDimKind {
 }
 
 impl SixthDimKind {
+    /// All 6 Barry Harris 8-note Scale-of-Chords families.
+    pub const fn all() -> [Self; 6] {
+        [
+            Self::Major6Dim,
+            Self::Minor6Dim,
+            Self::MelodicMinor6Dim,
+            Self::HarmonicMinor6Dim,
+            Self::Dom7Dim,
+            Self::Dom7b5Dim,
+        ]
+    }
+
+    /// Parse a loose string identifier (`major6`, `minor6`, `melodic_minor6`, `harmonic_minor6`, `dom7`, `dom7b5`).
+    pub fn from_str_loose(s: &str) -> Option<Self> {
+        match s
+            .trim()
+            .to_ascii_lowercase()
+            .replace(['-', ' '], "_")
+            .as_str()
+        {
+            "major6" | "maj6" | "major_6th_diminished" | "major6dim" => Some(Self::Major6Dim),
+            "minor6" | "min6" | "minor_6th_diminished" | "minor6dim" => Some(Self::Minor6Dim),
+            "melodic_minor6"
+            | "melodic_minor"
+            | "melmin6"
+            | "melodic_minor_6th_diminished"
+            | "melodicminor6dim" => Some(Self::MelodicMinor6Dim),
+            "harmonic_minor6"
+            | "harmonic_minor"
+            | "harmmin6"
+            | "harmonic_minor_6th_diminished"
+            | "harmonicminor6dim" => Some(Self::HarmonicMinor6Dim),
+            "dom7" | "dominant7" | "dominant_7th_diminished" | "dom7dim" => Some(Self::Dom7Dim),
+            "dom7b5" | "7b5" | "dominant_7b5_diminished" | "dom7b5dim" => Some(Self::Dom7b5Dim),
+            _ => None,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             SixthDimKind::Major6Dim => "major_6th_diminished",
             SixthDimKind::Minor6Dim => "minor_6th_diminished",
+            SixthDimKind::MelodicMinor6Dim => "melodic_minor_6th_diminished",
+            SixthDimKind::HarmonicMinor6Dim => "harmonic_minor_6th_diminished",
             SixthDimKind::Dom7Dim => "dominant_7th_diminished",
             SixthDimKind::Dom7b5Dim => "dominant_7b5_diminished",
         }
@@ -41,6 +86,12 @@ impl SixthDimKind {
             ],
             SixthDimKind::Minor6Dim => vec![
                 I::P1, I::MAJOR_2, I::MINOR_3, I::P4, I::P5, I::MINOR_6, I::MAJOR_6, I::MAJOR_7,
+            ],
+            SixthDimKind::MelodicMinor6Dim => vec![
+                I::P1, I::MAJOR_2, I::MINOR_3, I::P4, I::P5, I::AUG_5, I::MAJOR_6, I::MAJOR_7,
+            ],
+            SixthDimKind::HarmonicMinor6Dim => vec![
+                I::P1, I::MAJOR_2, I::MINOR_3, I::P4, I::P5, I::MINOR_6, I::MINOR_7, I::MAJOR_7,
             ],
             SixthDimKind::Dom7Dim => vec![
                 I::P1, I::MAJOR_2, I::MAJOR_3, I::P4, I::P5, I::MINOR_6, I::MINOR_7, I::MAJOR_7,
@@ -87,6 +138,14 @@ impl SixthDimScale {
         Self::new(tonic, SixthDimKind::Minor6Dim)
     }
 
+    pub const fn melodic_minor6(tonic: SpelledPitchClass) -> Self {
+        Self::new(tonic, SixthDimKind::MelodicMinor6Dim)
+    }
+
+    pub const fn harmonic_minor6(tonic: SpelledPitchClass) -> Self {
+        Self::new(tonic, SixthDimKind::HarmonicMinor6Dim)
+    }
+
     pub const fn dom7(tonic: SpelledPitchClass) -> Self {
         Self::new(tonic, SixthDimKind::Dom7Dim)
     }
@@ -103,11 +162,14 @@ impl SixthDimScale {
         )
     }
 
-    /// The primary 4-note tonic chord (`6`, `m6`, `7`, or `7b5`).
+    /// The primary 4-note tonic chord (`6`, `m6`, `m7`, `7`, or `7b5`).
     pub fn tonic_chord(self) -> Chord {
         match self.kind {
             SixthDimKind::Major6Dim => Chord::new(self.tonic, ChordQuality::Major6),
-            SixthDimKind::Minor6Dim => Chord::new(self.tonic, ChordQuality::Minor6),
+            SixthDimKind::Minor6Dim | SixthDimKind::MelodicMinor6Dim => {
+                Chord::new(self.tonic, ChordQuality::Minor6)
+            }
+            SixthDimKind::HarmonicMinor6Dim => Chord::new(self.tonic, ChordQuality::Minor7),
             SixthDimKind::Dom7Dim => Chord::new(self.tonic, ChordQuality::Dominant7),
             SixthDimKind::Dom7b5Dim => {
                 let mut c = Chord::new(self.tonic, ChordQuality::Dominant7);
@@ -208,6 +270,8 @@ pub enum MappingRole {
     Major6On5th,
     RelativeMajor6OnB3,
     TonicMinor6,
+    MelodicMinor6,
+    HarmonicMinor6,
     Minor6OnB3HalfDim,
     ImportantMinorOn5th,
     TritonesMinorOnB2,
@@ -267,12 +331,27 @@ pub fn map_chord_to_scales(chord: &Chord) -> Vec<ScaleMapping> {
                 role: MappingRole::TonicMinor6,
                 rationale: "Minor 6th Diminished on root (Dorian / melodic minor color)".into(),
             });
+            out.push(ScaleMapping {
+                scale: SixthDimScale::harmonic_minor6(r),
+                role: MappingRole::HarmonicMinor6,
+                rationale: "Harmonic Minor 6th-Dim (`m7 + vii°7`): dramatic b6 + leading-tone ♮7 gravity".into(),
+            });
         }
         ChordQuality::Minor6 | ChordQuality::MinorMajor7 => {
             out.push(ScaleMapping {
                 scale: SixthDimScale::minor6(r),
                 role: MappingRole::TonicMinor6,
                 rationale: "Minor 6th Diminished on root (1-note borrow gives m(maj7))".into(),
+            });
+            out.push(ScaleMapping {
+                scale: SixthDimScale::melodic_minor6(r),
+                role: MappingRole::MelodicMinor6,
+                rationale: "Melodic Minor 6th-Dim (`m6 + #v°7`): ascending Jazz Minor #5 / III+ symmetry".into(),
+            });
+            out.push(ScaleMapping {
+                scale: SixthDimScale::harmonic_minor6(r),
+                role: MappingRole::HarmonicMinor6,
+                rationale: "Harmonic Minor 6th-Dim (`m7 + vii°7`): classical b6 + ♮7 cadence color".into(),
             });
         }
         ChordQuality::HalfDiminished7 | ChordQuality::Diminished => {

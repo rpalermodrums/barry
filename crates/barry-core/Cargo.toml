@@ -3,6 +3,11 @@ name = "barry-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "Pure-Rust Barry Harris harmonic and melodic superset core"
 
 [dependencies]

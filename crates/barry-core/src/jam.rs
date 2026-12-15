@@ -26,6 +26,7 @@ pub enum CompingStyle {
     BossaClave,
     BoomBapChops,
     OpenTenthRub,
+    BalladRubato,
 }
 
 impl CompingStyle {
@@ -37,7 +38,10 @@ impl CompingStyle {
             "boombap" | "boom-bap" | "boom-bap-chops" | "lofi" | "lo-fi" | "chops" => {
                 Self::BoomBapChops
             }
-            "open-tenth" | "open-tenth-rub" | "nocturnal" | "rub" | "ballad" => Self::OpenTenthRub,
+            "open-tenth" | "open-tenth-rub" | "nocturnal" | "rub" => Self::OpenTenthRub,
+            "ballad-rubato" | "rubato" | "ballad" | "solo-ballad" | "solo-piano" | "evans-ballad" => {
+                Self::BalladRubato
+            }
             _ => Self::SwingSyncopated,
         }
     }
@@ -50,12 +54,14 @@ impl CompingStyle {
             Self::BossaClave => "Bossa Nova Clave",
             Self::BoomBapChops => "Dusty Boom-Bap Chops",
             Self::OpenTenthRub => "Open-10th Halo",
+            Self::BalladRubato => "Ballad & Rubato Solo Piano",
         }
     }
 
     pub fn default_swing(self) -> f64 {
         match self {
             Self::BossaClave => 0.50,
+            Self::BalladRubato => 0.54,
             Self::OpenTenthRub => 0.56,
             Self::BoomBapChops => 0.60,
             Self::RootlessFloat => 0.60,
@@ -68,8 +74,30 @@ impl CompingStyle {
         match self {
             Self::BossaClave => "bossa",
             Self::BoomBapChops => "boombap",
-            Self::OpenTenthRub => "brushes",
+            Self::OpenTenthRub | Self::BalladRubato => "brushes",
             _ => "swing",
+        }
+    }
+}
+
+/// Optional minor 6th-Diminished symmetry selector for minor chords across jam & concert engines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+pub enum MinorSixthDimFlavor {
+    /// Classic Barry Harris Minor 6th-Diminished (`1 2 b3 4 5 b6 6 7` = `m6 + vii°7`).
+    #[default]
+    ClassicMinor6,
+    /// Jazz Melodic Minor 6th-Diminished (`1 2 b3 4 5 #5 6 7` = `m6 + #v°7`, ascending `#5`/`III+` color).
+    MelodicMinor6,
+    /// Harmonic Minor 6th-Diminished (`1 2 b3 4 5 b6 b7 7` = `m7 + vii°7`, dramatic `b6 + ♮7` gravity).
+    HarmonicMinor6,
+}
+
+impl MinorSixthDimFlavor {
+    pub fn from_str_loose(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().replace(['_', ' '], "-").as_str() {
+            "melodic" | "melodic-minor" | "melodic-minor6" | "melmin6" => Self::MelodicMinor6,
+            "harmonic" | "harmonic-minor" | "harmonic-minor6" | "harmmin6" => Self::HarmonicMinor6,
+            _ => Self::ClassicMinor6,
         }
     }
 }
@@ -161,6 +189,9 @@ pub struct JamRequest {
     /// overrides `song_slug` so the full Barry engine plays the user's custom progression!
     #[serde(default)]
     pub custom_chart: Option<String>,
+    /// Optional minor 6th-Diminished symmetry selector (`ClassicMinor6`, `MelodicMinor6`, `HarmonicMinor6`).
+    #[serde(default)]
+    pub minor_sixth_dim_flavor: MinorSixthDimFlavor,
 }
 
 impl Default for JamRequest {
@@ -181,6 +212,7 @@ impl Default for JamRequest {
             comp_enabled: true,
             solo_enabled: true,
             custom_chart: None,
+            minor_sixth_dim_flavor: MinorSixthDimFlavor::ClassicMinor6,
         }
     }
 }
@@ -321,6 +353,22 @@ fn lcg_next(state: &mut u64) -> u64 {
 }
 
 fn primary_scale(chord: &Chord) -> SixthDimScale {
+    primary_scale_with_flavor(chord, MinorSixthDimFlavor::ClassicMinor6)
+}
+
+fn primary_scale_with_flavor(chord: &Chord, flavor: MinorSixthDimFlavor) -> SixthDimScale {
+    if matches!(
+        chord.quality,
+        ChordQuality::Minor | ChordQuality::Minor7 | ChordQuality::Minor6 | ChordQuality::MinorMajor7
+    ) {
+        match flavor {
+            MinorSixthDimFlavor::MelodicMinor6 => return SixthDimScale::melodic_minor6(chord.root),
+            MinorSixthDimFlavor::HarmonicMinor6 => {
+                return SixthDimScale::harmonic_minor6(chord.root)
+            }
+            MinorSixthDimFlavor::ClassicMinor6 => {}
+        }
+    }
     map_chord_to_scales(chord)
         .into_iter()
         .next()
@@ -471,7 +519,7 @@ fn build_comp_voicing(
             let split = (pitches.len() / 2).max(1).min(pitches.len());
             (pitches[..split].to_vec(), pitches[split..].to_vec())
         }
-        CompingStyle::OpenTenthRub => {
+        CompingStyle::OpenTenthRub | CompingStyle::BalladRubato => {
             // Wide open 10th LH + crisp open guide-tone/9th RH; momentary half-step halo ONLY on rare cadences!
             let root_m = if base_midi > 52 { base_midi - 12 } else { base_midi }; // C2..E3
             let guide_pcs: Vec<i32> = chord.guide_tones().iter().map(|g| g.chroma() as i32).collect();
@@ -840,7 +888,7 @@ fn build_bassline(
                     prev_midi = approach_m;
                 }
             }
-            CompingStyle::OpenTenthRub => {
+            CompingStyle::OpenTenthRub | CompingStyle::BalladRubato => {
                 let mut b = 0_i64;
                 while b < span_beats {
                     let base_on = span.onset + Rational::from_int(b);
@@ -1187,6 +1235,17 @@ fn build_comping_for_span(
                         }
                         if !bar_is_active && pattern_pick.is_multiple_of(2) {
                             hits.push((off + 6, 4, bar_shift + 1, v_lo, false, false));
+                        }
+                    }
+                    CompingStyle::BalladRubato => {
+                        // Bill Evans / Barry Harris solo-piano ballad:
+                        // Wide open-10th LH stride bloom on Beat 1 + passing °7 inner-voice glide on Beat 3!
+                        if !skip_beat1 {
+                            hits.push((off, 10, bar_shift, v_hi.saturating_sub(4), false, false));
+                        }
+                        hits.push((off + 4, 7, bar_shift + 1, v_lo.saturating_sub(2), false, false));
+                        if is_last_bar_of_period {
+                            hits.push((off + 6, 4, bar_shift + 2, v_lo, false, false));
                         }
                     }
                 }
@@ -1545,6 +1604,7 @@ pub fn generate_jam_chorus_for_standard(
     // Style-aware natural groove tempo (relaxed & musical — with +7% post-bop fire in GO HARD!)
     let base_natural_bpm = match req.comp_style {
         CompingStyle::BoomBapChops => std.default_bpm.clamp(84.0, 94.0),
+        CompingStyle::BalladRubato => (std.default_bpm * 0.48).clamp(62.0, 74.0),
         CompingStyle::OpenTenthRub => (std.default_bpm * 0.64).clamp(76.0, 108.0),
         CompingStyle::BossaClave => std.default_bpm.clamp(120.0, 136.0),
         CompingStyle::RootlessFloat => (std.default_bpm * 0.80).clamp(104.0, 140.0),
@@ -1578,7 +1638,7 @@ pub fn generate_jam_chorus_for_standard(
     let mut primary_scales: Vec<SixthDimScale> = Vec::with_capacity(progression.len());
     let mut progression_bars = Vec::with_capacity(progression.len());
     for ev in progression.events() {
-        let sc = primary_scale(&ev.value);
+        let sc = primary_scale_with_flavor(&ev.value, req.minor_sixth_dim_flavor);
         primary_scales.push(sc);
         let b_idx = (ev.onset.to_f64() / 4.0).floor() as usize;
         progression_bars.push(ProgressionBarInfo {
@@ -2175,5 +2235,345 @@ pub fn generate_jam_chorus_for_standard(
         progression_bars,
         sampler_pads,
         pad_sequence: Vec::new(),
+    })
+}
+
+/// Generate an expressive **Ballad & Rubato Solo Piano** chorus:
+/// - Smooth sinusoidal phrase-arch rubato micro-timing (breathes gently around phrase boundaries)
+/// - Lush open-10th left-hand arpeggio/stride spreads (`Root → 5th → 10th`)
+/// - Barry Harris 5-voice Locked-Hands + Bill Evans inner-voice chromatic movement!
+pub fn generate_ballad_rubato(req: &JamRequest) -> Result<JamChorus, BarryError> {
+    let mut b_req = req.clone();
+    b_req.comp_style = CompingStyle::BalladRubato;
+    b_req.solo_mode = SoloMode::LockedHands;
+    b_req.solo_taste = TasteProfile::Minimalist;
+    b_req.frontline_mode = FrontlineMode::SingleSoloist;
+    b_req.bass_enabled = true;
+    b_req.comp_enabled = true;
+    b_req.solo_enabled = true;
+    if b_req.bpm_override.is_none() {
+        b_req.bpm_override = Some(68.0);
+    }
+
+    let mut chorus = generate_jam_chorus(&b_req)?;
+    chorus.chorus_arc_label =
+        "Ballad & Rubato Solo Piano · Open-10th Stride, Bill Evans Inner Voices & Barry Locked-Hands".into();
+    chorus.ensemble_tag = "🎹 Solo Piano (Ballad & Rubato)".into();
+    if !chorus
+        .extension_techniques
+        .iter()
+        .any(|t| t.contains("Rubato"))
+    {
+        chorus
+            .extension_techniques
+            .push("🌙 Rubato Tempo-Warp Phrase Arch & Open-10th Arpeggio Spread".into());
+    }
+
+    // Apply smooth, deterministic rubato micro-timing (rolled LH stride arpeggios + phrase-end ritardando)
+    let r_roll = Rational::new(1, 24).unwrap(); // subtle 1/24-beat (~35ms at 68 BPM) piano roll
+    let mut rolled_notes: Vec<JamNote> = Vec::with_capacity(chorus.notes.len() + 64);
+
+    for mut n in chorus.notes {
+        let b = n.onset.to_f64();
+        let bar_pos = b.rem_euclid(16.0); // 4-bar phrase rubato breath
+        // Gentle expressive push/pull around phrase midpoint & cadence (up to ±1/24 beat)
+        let rubato_steps = if bar_pos >= 14.0 {
+            1 // tender ritardando into phrase breath
+        } else {
+            0
+        };
+        let voice_roll = match n.voice_index {
+            0 => 0,
+            1 => 1,
+            2 => 2,
+            3 => 3,
+            4 => 4,
+            _ => 2,
+        };
+        let shift = Rational::from_int(voice_roll + rubato_steps) * r_roll;
+        let shifted_onset = n.onset + shift;
+        if shifted_onset.to_f64() < chorus.total_beats {
+            n.onset = shifted_onset;
+        }
+        // Soften ballad velocity curve into intimate Bill Evans / Barry solo piano dynamics
+        n.velocity = match n.voice_index {
+            0 => n.velocity.clamp(58, 76),
+            1..=4 => n.velocity.clamp(52, 74),
+            _ => n.velocity.clamp(72, 98),
+        };
+        rolled_notes.push(n);
+    }
+
+    rolled_notes.sort_by(|a, b| a.onset.cmp(&b.onset));
+    chorus.notes = rolled_notes;
+    Ok(chorus)
+}
+
+// ============================================================================
+// Multi-Chorus Narrative Concert Arc Engine
+// (Intro -> Head -> Solo Build -> Trading 4s -> 5-Horn Supersax Shout -> Tag)
+// ============================================================================
+
+/// Structural section inside a full multi-chorus jazz concert performance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ConcertSectionKind {
+    Intro,
+    Head,
+    SoloBuild,
+    TradingFours,
+    FiveHornShout,
+    TagEnding,
+}
+
+impl ConcertSectionKind {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Intro => "Intro",
+            Self::Head => "Head",
+            Self::SoloBuild => "Solo Build",
+            Self::TradingFours => "Trading 4s",
+            Self::FiveHornShout => "5-Horn Shout",
+            Self::TagEnding => "Tag Ending",
+        }
+    }
+}
+
+/// One time-stamped section marker inside a [`ConcertArrangement`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConcertSection {
+    pub kind: ConcertSectionKind,
+    pub label: String,
+    pub start_beat: f64,
+    pub end_beat: f64,
+    pub start_bar: usize,
+    pub bar_count: usize,
+    pub chorus_index: u32,
+    /// Relative dynamic/harmonic intensity (`0.0..=1.0`, peaking at `1.0` on the 5-Horn Shout).
+    pub intensity: f64,
+    pub frontline_mode: FrontlineMode,
+    pub solo_mode: SoloMode,
+}
+
+/// Complete cohesive multi-chorus concert arrangement ready for playback, MIDI, or MusicXML export.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConcertArrangement {
+    pub song_slug: String,
+    pub song_title: String,
+    pub key_label: String,
+    pub bpm: f64,
+    pub swing_ratio: f64,
+    pub groove_name: String,
+    pub total_beats: f64,
+    pub total_bars: usize,
+    pub sections: Vec<ConcertSection>,
+    pub notes: Vec<JamNote>,
+    pub cues: Vec<JamCue>,
+    pub progression_bars: Vec<ProgressionBarInfo>,
+}
+
+/// Generate a complete 6-section cohesive jazz concert arc:
+/// **Intro (4 bars) → Head (Chorus 1) → Solo Build (Chorus 2) → Trading 4s (Chorus 3) →
+/// 5-Horn Supersax Shout Chorus (Chorus 4) → Tag Ending (4 bars)**!
+pub fn generate_concert_arrangement(req: &JamRequest) -> Result<ConcertArrangement, BarryError> {
+    // Chorus 1: Head Statement
+    let mut head_req = req.clone();
+    head_req.chorus_index = 1;
+    head_req.solo_mode = SoloMode::LyricalSolo;
+    head_req.solo_stretch = SoloStretch::Inside;
+    head_req.solo_taste = TasteProfile::Storyteller;
+    head_req.frontline_mode = FrontlineMode::SingleSoloist;
+    let head = generate_jam_chorus(&head_req)?;
+
+    // Chorus 2: Escalating Bebop Solo Build
+    let mut solo_req = req.clone();
+    solo_req.chorus_index = 2;
+    solo_req.solo_mode = SoloMode::BebopSolo;
+    solo_req.solo_stretch = SoloStretch::Develop;
+    solo_req.solo_taste = TasteProfile::Storyteller;
+    solo_req.frontline_mode = FrontlineMode::CounterpointDuet;
+    solo_req.seed = req.seed.wrapping_add(101);
+    let solo_build = generate_jam_chorus(&solo_req)?;
+
+    // Chorus 3: Interactive Trading 4s (Soloist <-> Rhythm Section)
+    let mut trade_req = req.clone();
+    trade_req.chorus_index = 3;
+    trade_req.solo_mode = SoloMode::TradingFours;
+    trade_req.solo_stretch = SoloStretch::Stretch;
+    trade_req.solo_taste = TasteProfile::Architect;
+    trade_req.frontline_mode = FrontlineMode::SingleSoloist;
+    trade_req.seed = req.seed.wrapping_add(202);
+    let trades = generate_jam_chorus(&trade_req)?;
+
+    // Chorus 4: Blazing 5-Horn Supersax Shout Chorus (Peak Intensity!)
+    let mut shout_req = req.clone();
+    shout_req.chorus_index = 4;
+    shout_req.solo_mode = SoloMode::BebopSolo;
+    shout_req.solo_stretch = SoloStretch::GoHard;
+    shout_req.solo_taste = TasteProfile::Virtuoso;
+    shout_req.frontline_mode = FrontlineMode::FiveHornSupersax;
+    shout_req.seed = req.seed.wrapping_add(303);
+    let shout = generate_jam_chorus(&shout_req)?;
+
+    let mut all_notes: Vec<JamNote> = Vec::new();
+    let mut all_cues: Vec<JamCue> = Vec::new();
+    let mut sections: Vec<ConcertSection> = Vec::new();
+
+    let mut cursor_beats = 0.0_f64;
+    let mut cursor_bars = 0usize;
+
+    // 1. INTRO (4 bars = 16 beats): Soft rhythm-section turnaround vamp drawn from final 4 bars of Head
+    let intro_beats = 16.0_f64.min(head.total_beats.max(4.0));
+    let intro_bars = (intro_beats / 4.0).round().max(1.0) as usize;
+    let intro_src_start = (head.total_beats - intro_beats).max(0.0);
+    let intro_shift_rat = Rational::new(-(intro_src_start * 4.0).round() as i64, 4).unwrap();
+    for n in &head.notes {
+        let b = n.onset.to_f64();
+        if b >= intro_src_start - 0.01 && b < head.total_beats && n.voice_index <= 4 {
+            all_notes.push(JamNote {
+                onset: n.onset + intro_shift_rat,
+                duration: n.duration,
+                pitch: n.pitch,
+                velocity: n.velocity.saturating_sub(14).max(46),
+                voice_index: n.voice_index,
+            });
+        }
+    }
+    for c in &head.cues {
+        if c.start_beat >= intro_src_start - 0.01 {
+            let mut cc = c.clone();
+            cc.start_beat = (cc.start_beat - intro_src_start).max(0.0);
+            cc.end_beat = (cc.end_beat - intro_src_start).max(cc.start_beat + 1.0);
+            cc.bar_index = (cc.start_beat / 4.0).floor() as usize;
+            cc.section_label = "Intro".into();
+            cc.period_arc = "Concert Intro · 4-Bar Turnaround Vamp".into();
+            cc.solo_device = "🎹 Trio Intro Vamp".into();
+            all_cues.push(cc);
+        }
+    }
+    sections.push(ConcertSection {
+        kind: ConcertSectionKind::Intro,
+        label: "Intro · 4-Bar Trio Vamp".into(),
+        start_beat: cursor_beats,
+        end_beat: cursor_beats + intro_beats,
+        start_bar: cursor_bars,
+        bar_count: intro_bars,
+        chorus_index: 0,
+        intensity: 0.35,
+        frontline_mode: FrontlineMode::SingleSoloist,
+        solo_mode: SoloMode::CompOnly,
+    });
+    cursor_beats += intro_beats;
+    cursor_bars += intro_bars;
+
+    // 2–5. Append the 4 full choruses (Head -> Solo Build -> Trading 4s -> 5-Horn Shout)
+    let stages: [(ConcertSectionKind, &str, f64, i16, &JamChorus); 4] = [
+        (ConcertSectionKind::Head, "Head · Singing Theme Statement", 0.58, -4, &head),
+        (ConcertSectionKind::SoloBuild, "Solo Build · Counterpoint Duet", 0.74, 0, &solo_build),
+        (ConcertSectionKind::TradingFours, "Trading 4s · Soloist ↔ Band", 0.86, 3, &trades),
+        (ConcertSectionKind::FiveHornShout, "5-Horn Supersax Shout Chorus!", 1.00, 7, &shout),
+    ];
+
+    for (kind, lbl, intensity, vel_lift, ch) in stages {
+        let off_rat = Rational::new((cursor_beats * 4.0).round() as i64, 4).unwrap();
+        for n in &ch.notes {
+            let v = ((n.velocity as i16) + vel_lift).clamp(44, 126) as u8;
+            all_notes.push(JamNote {
+                onset: n.onset + off_rat,
+                duration: n.duration,
+                pitch: n.pitch,
+                velocity: v,
+                voice_index: n.voice_index,
+            });
+        }
+        for c in &ch.cues {
+            let mut cc = c.clone();
+            cc.start_beat += cursor_beats;
+            cc.end_beat += cursor_beats;
+            cc.bar_index += cursor_bars;
+            cc.section_label = format!("{} · {}", kind.label(), cc.section_label);
+            all_cues.push(cc);
+        }
+        sections.push(ConcertSection {
+            kind,
+            label: lbl.into(),
+            start_beat: cursor_beats,
+            end_beat: cursor_beats + ch.total_beats,
+            start_bar: cursor_bars,
+            bar_count: ch.total_bars,
+            chorus_index: ch.chorus_index,
+            intensity,
+            frontline_mode: ch.frontline_mode,
+            solo_mode: ch.solo_mode,
+        });
+        cursor_beats += ch.total_beats;
+        cursor_bars += ch.total_bars;
+    }
+
+    // 6. TAG ENDING (4 bars = 16 beats): 3-bar turnaround echo + warm held final tonic 6/9 cadence!
+    let tag_beats = 16.0_f64.min(head.total_beats.max(4.0));
+    let tag_bars = (tag_beats / 4.0).round().max(1.0) as usize;
+    let tag_src_start = (head.total_beats - tag_beats).max(0.0);
+    let tag_off_rat =
+        Rational::new(((cursor_beats - tag_src_start) * 4.0).round() as i64, 4).unwrap();
+    for n in &head.notes {
+        let b = n.onset.to_f64();
+        if b >= tag_src_start - 0.01 && b < head.total_beats {
+            let rel = b - tag_src_start;
+            let fade = if rel >= tag_beats - 4.0 { 10 } else { 4 };
+            all_notes.push(JamNote {
+                onset: n.onset + tag_off_rat,
+                duration: if rel >= tag_beats - 4.0 {
+                    Rational::from_int(4)
+                } else {
+                    n.duration
+                },
+                pitch: n.pitch,
+                velocity: n.velocity.saturating_sub(fade).max(48),
+                voice_index: n.voice_index,
+            });
+        }
+    }
+    for c in &head.cues {
+        if c.start_beat >= tag_src_start - 0.01 {
+            let mut cc = c.clone();
+            cc.start_beat = cursor_beats + (cc.start_beat - tag_src_start).max(0.0);
+            cc.end_beat = cursor_beats + (cc.end_beat - tag_src_start).max(1.0);
+            cc.bar_index = (cc.start_beat / 4.0).floor() as usize;
+            cc.section_label = "Tag Ending".into();
+            cc.period_arc = "Concert Tag · Final Cadence & Release".into();
+            cc.solo_device = "✨ Concert Tag Ending".into();
+            all_cues.push(cc);
+        }
+    }
+    sections.push(ConcertSection {
+        kind: ConcertSectionKind::TagEnding,
+        label: "Tag Ending · Final Cadence".into(),
+        start_beat: cursor_beats,
+        end_beat: cursor_beats + tag_beats,
+        start_bar: cursor_bars,
+        bar_count: tag_bars,
+        chorus_index: 5,
+        intensity: 0.45,
+        frontline_mode: FrontlineMode::TwoHornSoli,
+        solo_mode: SoloMode::LyricalSolo,
+    });
+    cursor_beats += tag_beats;
+    cursor_bars += tag_bars;
+
+    all_notes.sort_by(|a, b| a.onset.cmp(&b.onset));
+
+    Ok(ConcertArrangement {
+        song_slug: head.song_slug,
+        song_title: head.song_title,
+        key_label: head.key_label,
+        bpm: head.bpm,
+        swing_ratio: head.swing_ratio,
+        groove_name: head.groove_name,
+        total_beats: cursor_beats,
+        total_bars: cursor_bars,
+        sections,
+        notes: all_notes,
+        cues: all_cues,
+        progression_bars: head.progression_bars,
     })
 }

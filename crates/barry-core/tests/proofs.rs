@@ -704,6 +704,7 @@ fn continuous_jam_comping_soloing_and_sampler_proof() {
             comp_enabled: true,
             solo_enabled: true,
             custom_chart: None,
+            ..JamRequest::default()
         };
         let ch = generate_jam_chorus(&req).unwrap();
         assert!(!ch.notes.is_empty(), "empty notes on {}", std.slug);
@@ -2161,4 +2162,204 @@ fn adversarial_empty_progressions_1bar_extreme_params_and_trade2_proof() {
             }
         }
     }
+}
+
+#[test]
+fn melodic_and_harmonic_minor_sixth_dim_symmetry_proof() {
+    use barry_core::{all_borrows, SixthDimKind, SixthDimScale, SpreadKind};
+
+    assert_eq!(SixthDimKind::all().len(), 6);
+    for kind in SixthDimKind::all() {
+        for chroma in 0..12u8 {
+            let tonic = SpelledPitchClass::from_chroma(chroma, SpellingPreference::Flat);
+            let sc = SixthDimScale::new(tonic, kind);
+            let scale_pcs = sc.as_scale().pcset();
+            let tonic_pcs = sc.tonic_chord().pcset();
+            let dim_pcs = sc.diminished_chord().pcset();
+
+            assert_eq!(scale_pcs.len(), 8, "{sc} must have 8 distinct pitch classes");
+            assert_eq!(tonic_pcs.len(), 4, "{sc} tonic must have 4 pitch classes");
+            assert_eq!(dim_pcs.len(), 4, "{sc} dim7 must have 4 pitch classes");
+            assert!(
+                (tonic_pcs & dim_pcs).is_empty(),
+                "{sc} tonic and passing °7 must be 100% disjoint"
+            );
+            assert_eq!(tonic_pcs | dim_pcs, scale_pcs);
+
+            // Verify 9-chord cycle + 1/2/3-note borrowing
+            let cyc = sc.harmonized_cycle(SpreadKind::Drop2, 4);
+            assert_eq!(cyc.len(), 9);
+            assert!(!all_borrows(&cyc[0], &sc, 1).is_empty());
+            assert!(!all_borrows(&cyc[0], &sc, 2).is_empty());
+            assert!(!all_borrows(&cyc[0], &sc, 3).is_empty());
+        }
+    }
+
+    // Specific Harmonic Minor 6th-Dim (`1 2 b3 4 5 b6 b7 7`) check on C
+    let c_harm = SixthDimScale::harmonic_minor6(SpelledPitchClass::C);
+    let pcs = c_harm.as_scale().pcset().to_vec();
+    assert_eq!(pcs, vec![0, 2, 3, 5, 7, 8, 10, 11]);
+    assert_eq!(c_harm.tonic_chord().quality, amadeus_core::ChordQuality::Minor7);
+
+    // Melodic Minor 6th-Dim spells #5 (`G#` on C)
+    let c_mel = SixthDimScale::melodic_minor6(SpelledPitchClass::C);
+    let step5 = c_mel.pitch_at_step(5, 4);
+    assert_eq!(step5.to_string(), "G#4");
+}
+
+#[test]
+fn alan_kingstone_guitar_fretboard_solver_proof() {
+    use barry_core::{
+        solve_barry_guitar_voicings, GuitarDropType, GuitarStringSet, MAX_GUITAR_FRET,
+    };
+
+    let cases = [
+        ("Cmaj6", GuitarDropType::Drop2, GuitarStringSet::S4321),
+        ("Cm6", GuitarDropType::Drop2, GuitarStringSet::S5432),
+        ("G7", GuitarDropType::Drop2, GuitarStringSet::S6543),
+        ("G7b5", GuitarDropType::Drop3, GuitarStringSet::S5321),
+        ("Dm6", GuitarDropType::Drop3, GuitarStringSet::S6432),
+        ("Cm(harm)", GuitarDropType::Drop24, GuitarStringSet::S5421),
+        ("F#m6", GuitarDropType::Drop24, GuitarStringSet::S6532),
+    ];
+
+    for (sym, dt, ss) in cases {
+        let study = solve_barry_guitar_voicings(sym, dt, ss).unwrap();
+        assert_eq!(study.voicings.len(), 8, "expected 8 inversions for {sym} {dt:?} {ss:?}");
+        for (idx, grip) in study.voicings.iter().enumerate() {
+            assert_eq!(grip.inversion, idx);
+            assert_eq!(grip.is_diminished, idx % 2 == 1);
+            assert_eq!(grip.midi_notes.len(), 4);
+            assert_eq!(grip.note_names.len(), 4);
+            assert_eq!(grip.roles.len(), 4);
+            let played_count = grip.frets.iter().filter(|f| f.is_some()).count();
+            assert_eq!(played_count, 4);
+            for &s_idx in &ss.indices() {
+                let f = grip.frets[s_idx].expect("active string must be fretted");
+                assert!(f <= MAX_GUITAR_FRET);
+            }
+            assert!((15.0..=100.0).contains(&grip.playability_score));
+        }
+    }
+}
+
+#[test]
+fn spaced_repetition_daily_barry_trainer_sm2_proof() {
+    use barry_core::{generate_barry_drill, grade_barry_drill};
+
+    let categories = [
+        "sixth_dim_inversion",
+        "borrow_chord",
+        "half_step_parity",
+        "dim_parent_ear",
+        "upper_structure",
+    ];
+    for cat in categories {
+        for diff in 1..=3u8 {
+            let d1 = generate_barry_drill(cat, diff, 77);
+            let d2 = generate_barry_drill(cat, diff, 77);
+            assert_eq!(d1.id, d2.id);
+            assert_eq!(d1.category, cat);
+            assert!(!d1.prompt.is_empty());
+            assert!(!d1.choices.is_empty());
+            assert!(d1.choices.iter().any(|c| c.value == d1.correct_value));
+            assert!(!d1.reference_midi.is_empty());
+
+            // 1. Multiple-choice correct advances SM-2 reps 0 -> 1 (1d) -> 2 (6d) -> 3 (>= 14d)
+            let g1 = grade_barry_drill(&d1, &d1.correct_value, &[], 2.5, 0.0, 0).unwrap();
+            assert!(g1.correct && g1.quality == 5 && g1.next_reps == 1 && g1.next_interval_days == 1.0);
+            let g2 = grade_barry_drill(
+                &d1,
+                &d1.correct_value,
+                &[],
+                g1.next_ease,
+                g1.next_interval_days,
+                g1.next_reps,
+            )
+            .unwrap();
+            assert!(g2.correct && g2.next_reps == 2 && g2.next_interval_days == 6.0);
+            let g3 = grade_barry_drill(
+                &d1,
+                &d1.correct_value,
+                &[],
+                g2.next_ease,
+                g2.next_interval_days,
+                g2.next_reps,
+            )
+            .unwrap();
+            assert!(g3.correct && g3.next_reps == 3 && g3.next_interval_days >= 14.0);
+
+            // 2. Wrong answer resets SM-2 reps to 0, interval to 1.0, ease >= 1.3
+            let gw = grade_barry_drill(&d1, "__wrong__", &[], 1.4, 15.0, 3).unwrap();
+            assert!(!gw.correct && gw.next_reps == 0 && gw.next_interval_days == 1.0 && gw.next_ease >= 1.3);
+
+            // 3. Live MIDI / Mic pitch-class grading matches expected_pcs
+            let live_midis: Vec<u8> = d1.expected_pcs.iter().map(|&pc| 60 + pc).collect();
+            let gm = grade_barry_drill(&d1, "", &live_midis, 2.5, 0.0, 0).unwrap();
+            assert!(gm.correct && gm.quality == 5);
+        }
+    }
+}
+
+#[test]
+fn concert_arc_and_ballad_rubato_solo_piano_proof() {
+    use barry_core::{
+        generate_ballad_rubato, generate_concert_arrangement, CompingStyle, ConcertSectionKind,
+        JamRequest, MinorSixthDimFlavor, SoloMode,
+    };
+
+    let req = JamRequest {
+        song_slug: "autumn-leaves".into(),
+        minor_sixth_dim_flavor: MinorSixthDimFlavor::HarmonicMinor6,
+        seed: 19,
+        ..JamRequest::default()
+    };
+
+    let concert = generate_concert_arrangement(&req).unwrap();
+    assert_eq!(concert.sections.len(), 6);
+    assert_eq!(concert.sections[0].kind, ConcertSectionKind::Intro);
+    assert_eq!(concert.sections[1].kind, ConcertSectionKind::Head);
+    assert_eq!(concert.sections[2].kind, ConcertSectionKind::SoloBuild);
+    assert_eq!(concert.sections[3].kind, ConcertSectionKind::TradingFours);
+    assert_eq!(concert.sections[4].kind, ConcertSectionKind::FiveHornShout);
+    assert_eq!(concert.sections[5].kind, ConcertSectionKind::TagEnding);
+    assert_eq!(concert.sections[4].intensity, 1.0);
+    assert!(concert.total_bars >= 100);
+    assert!(concert.notes.len() >= 1500);
+    for pair in concert.sections.windows(2) {
+        assert!((pair[0].end_beat - pair[1].start_beat).abs() < 1e-6);
+    }
+
+    let ballad = generate_ballad_rubato(&req).unwrap();
+    assert_eq!(ballad.comp_style, CompingStyle::BalladRubato);
+    assert_eq!(ballad.solo_mode, SoloMode::LockedHands);
+    assert!((60.0..=80.0).contains(&ballad.bpm));
+    assert!(!ballad.notes.is_empty());
+    assert!(ballad.cues.iter().any(|c| c.scale_name.contains("harmonic_minor_6th_diminished")));
+}
+
+#[test]
+fn empirical_dual_lens_corpus_benchmark_proof() {
+    use barry_core::run_dual_lens_corpus_benchmark;
+
+    let report = run_dual_lens_corpus_benchmark();
+    assert_eq!(report.idioms.len(), 5);
+    assert!(report.mean_parsimony_ratio > 0.0);
+    assert!(report.mean_spiral_tensile_strain > 0.0);
+    for row in &report.idioms {
+        assert!(row.spiral_tensile_strain.is_finite() && row.spiral_tensile_strain > 0.0);
+        assert!(row.spiral_cloud_diameter.is_finite() && row.spiral_cloud_diameter > 0.0);
+        assert!(row.weimar_interval_entropy.is_finite());
+    }
+    // Baroque diatonic cadences must have lower Spiral Array tensile strain than Post-Bop Coltrane major-third portals!
+    assert!(
+        report.idioms[0].spiral_tensile_strain < report.idioms[3].spiral_tensile_strain,
+        "Baroque ({:.3}) should have lower Spiral Array tensile strain than Coltrane ({:.3})",
+        report.idioms[0].spiral_tensile_strain,
+        report.idioms[3].spiral_tensile_strain
+    );
+    let md = report.to_markdown();
+    assert!(md.contains("Baroque Chorale Cadences"));
+    assert!(md.contains("Post-Bop Coltrane"));
+    assert!(md.contains("Monk Quartal"));
 }

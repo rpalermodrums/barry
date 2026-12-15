@@ -49,6 +49,8 @@ impl From<SpreadArg> for SpreadKind {
 enum ScaleKindArg {
     Major6,
     Minor6,
+    MelodicMinor6,
+    HarmonicMinor6,
     Dom7,
     Dom7b5,
 }
@@ -58,6 +60,8 @@ impl From<ScaleKindArg> for SixthDimKind {
         match k {
             ScaleKindArg::Major6 => SixthDimKind::Major6Dim,
             ScaleKindArg::Minor6 => SixthDimKind::Minor6Dim,
+            ScaleKindArg::MelodicMinor6 => SixthDimKind::MelodicMinor6Dim,
+            ScaleKindArg::HarmonicMinor6 => SixthDimKind::HarmonicMinor6Dim,
             ScaleKindArg::Dom7 => SixthDimKind::Dom7Dim,
             ScaleKindArg::Dom7b5 => SixthDimKind::Dom7b5Dim,
         }
@@ -466,6 +470,39 @@ enum Command {
         spread: SpreadArg,
         #[arg(long, default_value_t = 4)]
         octave: i16,
+    },
+    /// Run the empirical 5-idiom Dual-Lens (`amadeus` vs. `barry`) corpus benchmark (`markdown` or `json`)
+    BenchmarkCorpus {
+        #[arg(long, default_value = "markdown")]
+        format: String,
+    },
+    /// Alan Kingstone Barry Harris 6-string guitar fretboard solver (`drop2`, `drop3`, `drop24`)
+    Guitar {
+        chord: String,
+        #[arg(long, default_value = "drop2")]
+        drop: String,
+        #[arg(long)]
+        strings: Option<String>,
+    },
+    /// Generate a deterministic Daily Barry Trainer drill (`sixth_dim_inversion`, `borrow_chord`, `half_step_parity`, `dim_parent_ear`, `upper_structure`)
+    Drill {
+        #[arg(long, default_value = "sixth_dim_inversion")]
+        category: String,
+        #[arg(long, default_value_t = 1)]
+        difficulty: u8,
+        #[arg(long, default_value_t = 42)]
+        seed: u32,
+    },
+    /// Generate a cohesive 6-section Multi-Chorus Concert Arc (Intro -> Head -> Solo -> Trading 4s -> 5-Horn Shout -> Tag)
+    Concert {
+        #[arg(default_value = "autumn-leaves")]
+        slug: String,
+        #[arg(long, default_value = "swing")]
+        comp: String,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = 0)]
+        transpose: i8,
     },
 }
 
@@ -928,6 +965,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     comp_enabled: true,
                     solo_enabled: true,
                     custom_chart: Some(raw_text),
+                    ..JamRequest::default()
                 };
                 run_jam_request(&req, play, wav, midi, musicxml)?;
             }
@@ -964,6 +1002,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 comp_enabled: true,
                 solo_enabled: true,
                 custom_chart: None,
+                ..JamRequest::default()
             };
             run_jam_request(&req, play, wav, midi, musicxml)?;
         }
@@ -1303,6 +1342,84 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     ev.onset.to_f64(),
                     ev.duration.to_f64(),
                     ev.value
+                );
+            }
+        }
+        Command::BenchmarkCorpus { format } => {
+            let report = barry_core::run_dual_lens_corpus_benchmark();
+            if format.eq_ignore_ascii_case("json") {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!("{}", report.to_markdown());
+            }
+        }
+        Command::Guitar {
+            chord,
+            drop,
+            strings,
+        } => {
+            let dt = barry_core::GuitarDropType::from_str_loose(&drop);
+            let ss = barry_core::GuitarStringSet::from_str_for_drop(strings.as_deref(), dt);
+            let study = barry_core::solve_barry_guitar_voicings(&chord, dt, ss)?;
+            println!(
+                "Alan Kingstone Barry Guitar Study: {} ({}) | {} on strings {}",
+                study.chord, study.scale_name, study.drop_type, study.string_set
+            );
+            for v in &study.voicings {
+                let frets_str: Vec<String> = v
+                    .frets
+                    .iter()
+                    .map(|f| f.map(|n| n.to_string()).unwrap_or_else(|| "x".into()))
+                    .collect();
+                println!(
+                    "  {:28} frets [{}]  notes [{}]  span={}  playability={:.1}",
+                    v.label,
+                    frets_str.join("-"),
+                    v.note_names.join(" "),
+                    v.span,
+                    v.playability_score
+                );
+            }
+        }
+        Command::Drill {
+            category,
+            difficulty,
+            seed,
+        } => {
+            let drill = barry_core::generate_barry_drill(&category, difficulty, seed);
+            println!("{}", serde_json::to_string_pretty(&drill)?);
+        }
+        Command::Concert {
+            slug,
+            comp,
+            seed,
+            transpose,
+        } => {
+            let req = JamRequest {
+                song_slug: slug,
+                comp_style: CompingStyle::from_str_loose(&comp),
+                seed,
+                transpose_semitones: transpose.clamp(-6, 6),
+                ..JamRequest::default()
+            };
+            let concert = barry_core::generate_concert_arrangement(&req)?;
+            println!(
+                "Concert Arc: {} ({}) @ {:.0} BPM · {} bars · {} notes across {} sections:",
+                concert.song_title,
+                concert.key_label,
+                concert.bpm,
+                concert.total_bars,
+                concert.notes.len(),
+                concert.sections.len()
+            );
+            for sec in &concert.sections {
+                println!(
+                    "  [bars {:>3}..{:>3}] {:32} intensity={:.2}  frontline={:?}",
+                    sec.start_bar + 1,
+                    sec.start_bar + sec.bar_count,
+                    sec.label,
+                    sec.intensity,
+                    sec.frontline_mode
                 );
             }
         }

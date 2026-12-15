@@ -363,6 +363,8 @@ pub fn explain_any_voicing(pitches: &[Pitch]) -> UniversalVoicingProof {
     let kinds = [
         SixthDimKind::Major6Dim,
         SixthDimKind::Minor6Dim,
+        SixthDimKind::HarmonicMinor6Dim,
+        SixthDimKind::MelodicMinor6Dim,
         SixthDimKind::Dom7Dim,
         SixthDimKind::Dom7b5Dim,
     ];

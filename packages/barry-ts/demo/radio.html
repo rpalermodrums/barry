@@ -744,6 +744,33 @@
       <span style="margin-left:auto; font-size:0.73rem; color:var(--violet); font-weight:700;" id="ensembleMini">Stereo L/R + Multi-Ch MIDI</span>
     </section>
 
+    <!-- Horizon 2 Strip: Concert Arc Mode · Ballad & Rubato · Melodic/Harmonic Minor 6th-Dim · Link/OSC Sync -->
+    <section class="solo-pills" id="h2StudioBar" style="margin-top:-6px; border-color:rgba(245,158,11,0.28);">
+      <span class="sp-lbl" style="color:var(--gold)">🎭 Concert &amp; Feel:</span>
+      <button id="concertArcBtn" class="btn-sec" style="padding:5px 11px; font-size:0.77rem;" title="Sequence a full 6-section jazz concert form: Intro → Head → Solo Build → Trading 4s → 5-Horn Shout → Tag Ending!">🎭 Concert Arc: OFF</button>
+      <button id="balladRubatoBtn" class="btn-sec" style="padding:5px 11px; font-size:0.77rem;" title="One-click Ballad &amp; Rubato Solo Piano: open-10th stride spreads, Bill Evans inner voices &amp; Barry locked-hands!">🌙 Ballad &amp; Rubato Solo</button>
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.75rem; color:var(--sky); font-weight:650;">
+        Minor 6th-Dim:
+        <select id="minorFlavorSel" style="width:auto; padding:4px 8px; font-size:0.75rem; border-radius:7px; background:var(--panel-2); color:var(--ink); border:1px solid var(--border);">
+          <option value="minor6" selected>Classic Minor 6th-Dim</option>
+          <option value="melodic-minor6">Melodic Minor 6th-Dim (#5)</option>
+          <option value="harmonic-minor6">Harmonic Minor 6th-Dim (b6+♮7)</option>
+        </select>
+      </label>
+      <button id="linkOscBtn" class="btn-sec" style="margin-left:auto; padding:5px 10px; font-size:0.75rem;" title="Optional: connect to local Ableton Link + OSC WebSocket bridge (ws://127.0.0.1:9123)">🔗 Link/OSC: Standby</button>
+    </section>
+
+    <section class="solo-pills" id="concertArcBanner" style="display:none; margin-top:-6px; background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.38);">
+      <span class="sp-lbl" style="color:var(--gold)">Live Concert Form:</span>
+      <span class="st-tag" data-csec="0">1. Intro</span>
+      <span class="st-tag" data-csec="1">2. Head</span>
+      <span class="st-tag" data-csec="2">3. Solo Build</span>
+      <span class="st-tag" data-csec="3">4. Trading 4s</span>
+      <span class="st-tag" data-csec="4">5. 5-Horn Shout</span>
+      <span class="st-tag" data-csec="5">6. Tag Ending</span>
+      <span id="concertArcSummary" style="margin-left:auto; font-size:0.74rem; color:var(--mint); font-weight:650;"></span>
+    </section>
+
     <!-- Live 10-Channel Pro Mode Web MIDI Out + Opt-In Local .sf2 SoundFont -->
     <section class="midi-bar" id="midiOutBar">
       <span class="sp-lbl" style="color:var(--mint)">🎹 10-Ch Web MIDI Pro:</span>
@@ -993,7 +1020,7 @@
         </div>
 
         <div class="ctrl-group">
-          <div class="ctrl-label"><span>Comping Style (6 Idioms)</span></div>
+          <div class="ctrl-label"><span>Comping Style (7 Idioms incl. Ballad &amp; Rubato)</span></div>
           <select id="styleSel"></select>
           <div class="chk-row">
             <label><input type="checkbox" id="autoStyleChk" checked /> Auto-rotate comping styles</label>
@@ -1086,12 +1113,14 @@
       chartTemplates,
       clearJamSoundFont,
       exportJamMusicXml,
+      generateConcertArrangement,
       jamCatalog,
       parseCustomChart,
       previewJamChorus,
       renderSamplerPad,
       setJamCustomChart,
       setJamFrontline,
+      setJamMinorFlavor,
       setJamSoloInstrument,
       setJamSoloStretch,
       setJamSoloTaste,
@@ -1495,6 +1524,9 @@
       tempoScale: 1.0,
       customChartText: "",
       customChartTitle: "Custom Chart",
+      concertArcMode: false,
+      concertStageIdx: 0,
+      minorFlavor: "minor6",
       currentDisplay: null,
       history: [],
     };
@@ -1609,7 +1641,9 @@
         state.chorusesOnSong += 1;
         state.seed = ((state.seed * 1664525 + 1013904223) >>> 0) % 100000;
 
-        if (autoSongChk.checked && state.chorusesOnSong > 4) {
+        if (state.concertArcMode) {
+          applyConcertStage((state.concertStageIdx + 1) % CONCERT_STAGES.length);
+        } else if (autoSongChk.checked && state.chorusesOnSong > 4) {
           state.chorusesOnSong = 1;
           state.songIdx = (state.songIdx + 1) % stCfg.songs.length;
           songSel.value = stCfg.songs[state.songIdx];
@@ -1657,6 +1691,7 @@
       setJamSoloTaste(spec.soloTaste || "storyteller");
       setJamFrontline(spec.frontlineMode || "single");
       setJamSoloInstrument(spec.soloInstrument || "auto");
+      setJamMinorFlavor(state.minorFlavor || "minor6");
       setJamCustomChart(spec.songSlug === "__custom__" ? (spec.customChart || "") : "");
       return previewJamChorus(
         spec.songSlug,
@@ -2698,6 +2733,165 @@
         startRadio();
       }
     };
+
+    // =========================================================================
+    // Horizon 2 Controls: Concert Arc Mode, Ballad & Rubato, Minor 6th-Dim, Link/OSC
+    // =========================================================================
+    const concertArcBtn = document.getElementById("concertArcBtn");
+    const concertArcBanner = document.getElementById("concertArcBanner");
+    const concertArcSummary = document.getElementById("concertArcSummary");
+    const balladRubatoBtn = document.getElementById("balladRubatoBtn");
+    const minorFlavorSel = document.getElementById("minorFlavorSel");
+    const linkOscBtn = document.getElementById("linkOscBtn");
+    let syncBridgeClient = null;
+
+    const CONCERT_STAGES = [
+      { label: "Intro", mode: "comp", stretch: "inside", taste: "minimalist", frontline: "single" },
+      { label: "Head", mode: "lyrical", stretch: "inside", taste: "storyteller", frontline: "single" },
+      { label: "Solo Build", mode: "bebop", stretch: "develop", taste: "storyteller", frontline: "duet" },
+      { label: "Trading 4s", mode: "trading", stretch: "stretch", taste: "architect", frontline: "single" },
+      { label: "5-Horn Shout", mode: "bebop", stretch: "go-hard", taste: "virtuoso", frontline: "5horn" },
+      { label: "Tag Ending", mode: "lyrical", stretch: "inside", taste: "minimalist", frontline: "2horn" },
+    ];
+
+    function paintConcertBanner() {
+      concertArcBanner.style.display = state.concertArcMode ? "flex" : "none";
+      concertArcBtn.classList.toggle("on", state.concertArcMode);
+      concertArcBtn.textContent = state.concertArcMode
+        ? `🎭 Concert Arc: ${CONCERT_STAGES[state.concertStageIdx].label}`
+        : "🎭 Concert Arc: OFF";
+      concertArcBanner.querySelectorAll("[data-csec]").forEach((el) => {
+        const idx = Number(el.dataset.csec);
+        const active = idx === state.concertStageIdx;
+        el.style.background = active ? "rgba(245,158,11,0.32)" : "rgba(255,255,255,0.06)";
+        el.style.color = active ? "#fde68a" : "var(--muted)";
+        el.style.fontWeight = active ? "700" : "500";
+      });
+    }
+
+    function applyConcertStage(stageIdx) {
+      state.concertStageIdx = stageIdx % CONCERT_STAGES.length;
+      const st = CONCERT_STAGES[state.concertStageIdx];
+      modeSel.value = st.mode;
+      state.soloStretch = st.stretch;
+      state.soloTaste = st.taste;
+      state.frontlineMode = st.frontline;
+      paintConcertBanner();
+    }
+
+    concertArcBtn.onclick = () => {
+      state.concertArcMode = !state.concertArcMode;
+      if (state.concertArcMode) {
+        autoSongChk.checked = false;
+        autoModeChk.checked = false;
+        applyConcertStage(0);
+        try {
+          const arcJson = generateConcertArrangement(
+            songSel.value,
+            styleSel.value,
+            state.seed,
+            Number(transposeRng.value)
+          );
+          const arc = JSON.parse(arcJson);
+          concertArcSummary.textContent = `${arc.total_bars} bars · ${arc.notes.length} notes · 6 sections`;
+        } catch (_err) {
+          concertArcSummary.textContent = "6-Section Concert Form Active";
+        }
+        if (state.playing) jumpToFreshChorus();
+        else applyChorusHeader(previewSpec(computeNextSpec(false)));
+      } else {
+        paintConcertBanner();
+      }
+    };
+
+    concertArcBanner.querySelectorAll("[data-csec]").forEach((el) => {
+      el.style.cursor = "pointer";
+      el.onclick = () => {
+        if (!state.concertArcMode) return;
+        applyConcertStage(Number(el.dataset.csec));
+        if (state.playing) jumpToFreshChorus();
+        else applyChorusHeader(previewSpec(computeNextSpec(false)));
+      };
+    });
+
+    balladRubatoBtn.onclick = () => {
+      styleSel.value = "ballad-rubato";
+      modeSel.value = "locked";
+      patchSel.value = "piano";
+      state.soloTaste = "minimalist";
+      state.soloStretch = "inside";
+      state.frontlineMode = "single";
+      autoStyleChk.checked = false;
+      autoModeChk.checked = false;
+      balladRubatoBtn.classList.add("on");
+      if (state.playing) jumpToFreshChorus();
+      else applyChorusHeader(previewSpec(computeNextSpec(false)));
+    };
+
+    minorFlavorSel.addEventListener("change", () => {
+      state.minorFlavor = minorFlavorSel.value;
+      setJamMinorFlavor(state.minorFlavor);
+      if (state.playing) jumpToFreshChorus();
+      else applyChorusHeader(previewSpec(computeNextSpec(false)));
+    });
+
+    linkOscBtn.onclick = async () => {
+      if (syncBridgeClient && typeof syncBridgeClient.isConnected === "function" && syncBridgeClient.isConnected()) {
+        syncBridgeClient.disconnect();
+        linkOscBtn.classList.remove("on");
+        linkOscBtn.textContent = "🔗 Link/OSC: Standby";
+        return;
+      }
+      linkOscBtn.textContent = "🔗 Link/OSC: Connecting…";
+      try {
+        if (!syncBridgeClient) {
+          const mod = await import("./sync-bridge.js");
+          const BridgeCtor = mod.SyncBridgeClient || mod.default;
+          if (typeof BridgeCtor !== "function") {
+            throw new Error("sync-bridge module unavailable");
+          }
+          syncBridgeClient = new BridgeCtor({
+            onStatus: (st) => {
+              const state = typeof st === "string" ? st : st && st.state;
+              if (state === "connected") {
+                linkOscBtn.classList.add("on");
+                linkOscBtn.textContent = "🔗 Link/OSC: Connected";
+                if (typeof syncBridgeClient.sendTempo === "function") {
+                  syncBridgeClient.sendTempo(Number(tempoEl.value) || 140);
+                }
+              } else if (state === "connecting") {
+                linkOscBtn.classList.remove("on");
+                linkOscBtn.textContent = "🔗 Link/OSC: Connecting…";
+              } else if (state === "offline") {
+                linkOscBtn.classList.remove("on");
+                linkOscBtn.textContent = "🔗 Link/OSC: Standby (Local Bridge Off)";
+              } else {
+                linkOscBtn.classList.remove("on");
+                linkOscBtn.textContent = "🔗 Link/OSC: Standby";
+              }
+            },
+            onTempo: (msg) => {
+              if (msg && Number.isFinite(msg.bpm)) {
+                const clamped = Math.max(50, Math.min(260, Math.round(msg.bpm)));
+                tempoEl.value = String(clamped);
+                updateLabels();
+              }
+            },
+          });
+        }
+        syncBridgeClient.connect();
+      } catch (_err) {
+        linkOscBtn.classList.remove("on");
+        linkOscBtn.textContent = "🔗 Link/OSC: Standby (Local Bridge Off)";
+      }
+    };
+
+    window.addEventListener("pagehide", () => {
+      if (syncBridgeClient) {
+        if (typeof syncBridgeClient.dispose === "function") syncBridgeClient.dispose();
+        else if (typeof syncBridgeClient.disconnect === "function") syncBridgeClient.disconnect();
+      }
+    });
 
     // Boot initial preview (opens in 2-Voice Counterpoint Duet — immediately showcases Taste Critic + Stereo Bandstand!)
     updateLabels();

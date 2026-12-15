@@ -11,11 +11,14 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Ryan Palermo <ryan@ryanpalermo.dev>"]
 repository = "https://github.com/rpalermodrums/barry"
+homepage = "https://github.com/rpalermodrums/barry"
+keywords = ["music-theory", "jazz", "barry-harris", "harmony", "audio"]
+categories = ["multimedia::audio", "algorithms"]
 description = "Barry Harris harmonic and melodic superset built atop amadeus"
 
 [workspace.dependencies]

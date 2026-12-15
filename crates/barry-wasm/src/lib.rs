@@ -23,19 +23,21 @@ use barry_core::{
     cross_parent_hops, descend_with_half_steps, descend_with_metric_start, dominant_eight_triads,
     dominant_four_minors, double_diminished_scale, essential_scale_arpeggios,
     eval_movement_pattern, explain_any_voicing, export_improvisor_ls, export_ireal_url,
-    four_brothers, four_resolutions_to_tonic, generate_bebop_line, generate_jam_chorus,
-    generate_pcfg_solo, generate_phrased_bebop_line, guitar_drop_cycle,
+    four_brothers, four_resolutions_to_tonic, generate_ballad_rubato, generate_barry_drill,
+    generate_bebop_line, generate_concert_arrangement, generate_jam_chorus, generate_pcfg_solo,
+    generate_phrased_bebop_line, grade_barry_drill, guitar_drop_cycle,
     harmonize_line_locked_hands, improvise_barry_solo_with_taste, insert_diminished_bridges,
     learn_grammar_from_notes, lookup_solo_piece, lookup_standard, map_chord_to_scales,
     midi_channel_for_voice, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
-    parse_custom_chart,
-    parse_improvisor_ls, parse_ireal_url, pretty_chord_waterfall, put_minor_in_front_of_dominants,
-    realize_cell_over_chord, reharmonize_progression, respond_to_player_fours,
-    rhythm_before_notes_demo, sixth_dim_triads, sixth_dim_two_voice, voice_lead_progression_style,
-    AugmentedParent, BebopScaleFamily, BipolarMove, ChromaticSkipStyle, CompingStyle,
-    ContrarySplit, DiminishedParent, FrontlineMode, JamChorus, JamRequest, JazzVoicingStyle,
-    MetricStart, MotionMode, PlayerNote, RhythmLabMode, SixthDimKind, SixthDimScale, SoloMode,
-    SoloStretch, SoloStyle, SoloistStyle, SpreadKind, TasteProfile, TwoVoiceMode,
+    parse_custom_chart, parse_improvisor_ls, parse_ireal_url, pretty_chord_waterfall,
+    put_minor_in_front_of_dominants, realize_cell_over_chord, reharmonize_progression,
+    respond_to_player_fours, rhythm_before_notes_demo, run_dual_lens_corpus_benchmark,
+    sixth_dim_triads, sixth_dim_two_voice, solve_barry_guitar_voicings,
+    voice_lead_progression_style, AugmentedParent, BarryDrill, BebopScaleFamily, BipolarMove,
+    ChromaticSkipStyle, CompingStyle, ContrarySplit, DiminishedParent, FrontlineMode,
+    GuitarDropType, GuitarStringSet, JamChorus, JamRequest, JazzVoicingStyle, MetricStart,
+    MinorSixthDimFlavor, MotionMode, PlayerNote, RhythmLabMode, SixthDimKind, SixthDimScale,
+    SoloMode, SoloStretch, SoloStyle, SoloistStyle, SpreadKind, TasteProfile, TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
 
@@ -44,13 +46,8 @@ fn to_js_err(e: impl std::fmt::Display) -> JsValue {
 }
 
 fn parse_kind(kind: &str) -> Result<SixthDimKind, JsValue> {
-    match kind.to_ascii_lowercase().as_str() {
-        "major6" | "maj6" | "major_6th_diminished" => Ok(SixthDimKind::Major6Dim),
-        "minor6" | "min6" | "minor_6th_diminished" => Ok(SixthDimKind::Minor6Dim),
-        "dom7" | "dominant7" | "dominant_7th_diminished" => Ok(SixthDimKind::Dom7Dim),
-        "dom7b5" | "7b5" | "dominant_7b5_diminished" => Ok(SixthDimKind::Dom7b5Dim),
-        _ => Err(JsValue::from_str(&format!("unknown 6th-dim kind `{kind}`"))),
-    }
+    SixthDimKind::from_str_loose(kind)
+        .ok_or_else(|| JsValue::from_str(&format!("unknown 6th-dim kind `{kind}`")))
 }
 
 fn parse_spread(spread: &str) -> SpreadKind {
@@ -2637,6 +2634,7 @@ pub fn jam_catalog_js() -> Result<JsValue, JsValue> {
         JamOptionMeta { id: "bossa", label: "Bossa Nova Clave" },
         JamOptionMeta { id: "boombap", label: "Dusty Boom-Bap Chops" },
         JamOptionMeta { id: "open-tenth", label: "Open-10th Halo" },
+        JamOptionMeta { id: "ballad-rubato", label: "Ballad & Rubato Solo Piano" },
     ];
 
     let solo_modes = vec![
@@ -2692,6 +2690,27 @@ thread_local! {
     static JAM_SOLO_TASTE: Cell<u8> = const { Cell::new(0) };
     /// `0` = SingleSoloist, `1` = CounterpointDuet, `2` = TwoHornSoli, `3` = ThreeHornShout, `4` = DualSoloists, `5` = FiveHornSupersax
     static JAM_FRONTLINE_MODE: Cell<u8> = const { Cell::new(0) };
+    /// `0` = ClassicMinor6, `1` = MelodicMinor6, `2` = HarmonicMinor6
+    static JAM_MINOR_FLAVOR: Cell<u8> = const { Cell::new(0) };
+}
+
+/// Select minor 6th-Diminished symmetry flavor (`"minor6"`, `"melodic-minor6"`, or `"harmonic-minor6"`).
+#[wasm_bindgen(js_name = "setJamMinorFlavor")]
+pub fn set_jam_minor_flavor_js(flavor: &str) {
+    let code = match MinorSixthDimFlavor::from_str_loose(flavor) {
+        MinorSixthDimFlavor::ClassicMinor6 => 0,
+        MinorSixthDimFlavor::MelodicMinor6 => 1,
+        MinorSixthDimFlavor::HarmonicMinor6 => 2,
+    };
+    JAM_MINOR_FLAVOR.with(|c| c.set(code));
+}
+
+fn current_jam_minor_flavor() -> MinorSixthDimFlavor {
+    match JAM_MINOR_FLAVOR.with(|c| c.get()) {
+        1 => MinorSixthDimFlavor::MelodicMinor6,
+        2 => MinorSixthDimFlavor::HarmonicMinor6,
+        _ => MinorSixthDimFlavor::ClassicMinor6,
+    }
 }
 
 /// Optional swing pocket override for Jam/Radio rendering:
@@ -2994,6 +3013,9 @@ fn build_live_midi_events(
 }
 
 fn resolve_solo_patch(style: CompingStyle, mode: SoloMode, chorus_index: u32) -> (Option<SynthPatch>, &'static str) {
+    if style == CompingStyle::BalladRubato {
+        return (None, "🎹 Solo Piano (Ballad & Rubato)");
+    }
     if matches!(mode, SoloMode::LockedHands | SoloMode::SamplerChop | SoloMode::CompOnly) {
         return (None, "🎹 Keyboard Ensemble");
     }
@@ -3133,6 +3155,7 @@ pub fn story_concept_stretch_js(
         comp_enabled: true,
         solo_enabled: true,
         custom_chart: None,
+        minor_sixth_dim_flavor: current_jam_minor_flavor(),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let bpm = chorus.bpm;
@@ -3247,8 +3270,13 @@ pub fn render_jam_chorus_js(
         comp_enabled,
         solo_enabled,
         custom_chart: active_custom_chart_for(song_slug),
+        minor_sixth_dim_flavor: current_jam_minor_flavor(),
     };
-    let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
+    let chorus = if style == CompingStyle::BalladRubato {
+        generate_ballad_rubato(&req).map_err(to_js_err)?
+    } else {
+        generate_jam_chorus(&req).map_err(to_js_err)?
+    };
 
     let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
     let spb = 60.0 / bpm;
@@ -3443,6 +3471,7 @@ pub fn render_sampler_pad_js(
         comp_enabled: true,
         solo_enabled: true,
         custom_chart: active_custom_chart_for(song_slug),
+        minor_sixth_dim_flavor: current_jam_minor_flavor(),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let pad = chorus
@@ -3551,6 +3580,7 @@ pub fn preview_jam_chorus_js(
         comp_enabled: true,
         solo_enabled: true,
         custom_chart: active_custom_chart_for(song_slug),
+        minor_sixth_dim_flavor: current_jam_minor_flavor(),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let (solo_patch, solo_inst_base) = resolve_solo_patch(style, mode, chorus.chorus_index);
@@ -4627,6 +4657,7 @@ pub fn export_jam_musicxml_js(
         comp_enabled: true,
         solo_enabled: true,
         custom_chart: active_custom_chart_for(song_slug),
+        minor_sixth_dim_flavor: current_jam_minor_flavor(),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
@@ -4668,4 +4699,113 @@ pub fn export_chart_musicxml_js(chart_text: &str) -> Result<String, JsValue> {
     let tl = Timeline::from_events(score_evs);
     let score = Score::from_timeline(&parsed.title, &tl, Meter::COMMON, 0, parsed.default_bpm);
     Ok(encode_musicxml_score(&score))
+}
+
+// ============================================================================
+// Horizon 2: Guitar Fretboard Solver, Spaced-Repetition Trainer, Concert Arc & Benchmark
+// ============================================================================
+
+/// Alan Kingstone Barry Harris 6-string Guitar Fretboard Solver (`Drop-2`, `Drop-3`, `Drop-2+4`).
+///
+/// Returns JSON `{ chord, family, scale_name, drop_type, string_set, voicings: [{ inversion,
+/// is_diminished, label, frets, midi_notes, note_names, roles, min_fret, max_fret, span,
+/// playability_score }] }`.
+#[wasm_bindgen(js_name = "guitarBarryVoicings")]
+pub fn guitar_barry_voicings_js(
+    chord_symbol: &str,
+    drop_type: Option<String>,
+    string_set: Option<String>,
+) -> Result<String, JsValue> {
+    let dt = drop_type
+        .as_deref()
+        .map(GuitarDropType::from_str_loose)
+        .unwrap_or_default();
+    let ss = GuitarStringSet::from_str_for_drop(string_set.as_deref(), dt);
+    let study = solve_barry_guitar_voicings(chord_symbol, dt, ss).map_err(to_js_err)?;
+    serde_json::to_string(&study).map_err(to_js_err)
+}
+
+/// Deterministic Barry Harris Spaced-Repetition Trainer drill generator across 5 categories:
+/// `"sixth_dim_inversion"`, `"borrow_chord"`, `"half_step_parity"`, `"dim_parent_ear"`, `"upper_structure"`.
+#[wasm_bindgen(js_name = "generateBarryDrill")]
+pub fn generate_barry_drill_js(
+    category: &str,
+    difficulty: u8,
+    seed: u32,
+) -> Result<String, JsValue> {
+    let drill = generate_barry_drill(category, difficulty, seed);
+    serde_json::to_string(&drill).map_err(to_js_err)
+}
+
+/// SM-2 Spaced-Repetition drill grader accepting either a multiple-choice `answer_value` or
+/// JSON array of live MIDI/Mic note numbers `played_midi_json` (e.g. `"[60,64,67,69]"`).
+#[wasm_bindgen(js_name = "gradeBarryDrill")]
+pub fn grade_barry_drill_js(
+    drill_json: &str,
+    answer_value: &str,
+    played_midi_json: &str,
+    prev_ease: f64,
+    prev_interval_days: f64,
+    prev_reps: u32,
+) -> Result<String, JsValue> {
+    let drill: BarryDrill = serde_json::from_str(drill_json).map_err(to_js_err)?;
+    let played_midi: Vec<u8> = if played_midi_json.trim().is_empty() {
+        Vec::new()
+    } else {
+        serde_json::from_str(played_midi_json).unwrap_or_default()
+    };
+    let grade = grade_barry_drill(
+        &drill,
+        answer_value,
+        &played_midi,
+        prev_ease,
+        prev_interval_days,
+        prev_reps,
+    )
+    .map_err(to_js_err)?;
+    serde_json::to_string(&grade).map_err(to_js_err)
+}
+
+/// Generate a complete 6-section Multi-Chorus Narrative Concert Arc JSON:
+/// Intro -> Head -> Solo Build -> Trading 4s -> 5-Horn Supersax Shout Chorus -> Tag Ending!
+#[wasm_bindgen(js_name = "generateConcertArrangement")]
+pub fn generate_concert_arrangement_js(
+    song_slug: &str,
+    comp_style: &str,
+    seed: u32,
+    transpose_semitones: i8,
+) -> Result<String, JsValue> {
+    let req = JamRequest {
+        song_slug: song_slug.into(),
+        comp_style: CompingStyle::from_str_loose(comp_style),
+        solo_mode: SoloMode::BebopSolo,
+        solo_stretch: current_jam_solo_stretch(),
+        solo_taste: current_jam_solo_taste(),
+        frontline_mode: current_jam_frontline(),
+        chorus_index: 1,
+        seed: seed as u64,
+        transpose_semitones: transpose_semitones.clamp(-6, 6),
+        bpm_override: None,
+        swing_override: current_jam_swing_override(),
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+        custom_chart: active_custom_chart_for(song_slug),
+        minor_sixth_dim_flavor: current_jam_minor_flavor(),
+    };
+    let concert = generate_concert_arrangement(&req).map_err(to_js_err)?;
+    serde_json::to_string(&concert).map_err(to_js_err)
+}
+
+/// Run the empirical 5-idiom Dual-Lens (`amadeus` vs `barry`) corpus benchmark and return JSON.
+#[wasm_bindgen(js_name = "benchmarkCorpusJson")]
+pub fn benchmark_corpus_json_js() -> Result<String, JsValue> {
+    let report = run_dual_lens_corpus_benchmark();
+    serde_json::to_string(&report).map_err(to_js_err)
+}
+
+/// Run the empirical 5-idiom Dual-Lens (`amadeus` vs `barry`) corpus benchmark and return Markdown.
+#[wasm_bindgen(js_name = "benchmarkCorpusMarkdown")]
+pub fn benchmark_corpus_markdown_js() -> String {
+    run_dual_lens_corpus_benchmark().to_markdown()
 }

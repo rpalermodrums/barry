@@ -1,6 +1,6 @@
 //! `barry-core` — Pure-Rust Barry Harris harmonic and melodic superset built atop `amadeus-core`.
 //!
-//! Covers both harmonic and melodic pillars in tandem across 25 public modules:
+//! Covers both harmonic and melodic pillars in tandem across 28 public modules:
 //! - Harmonic: Chromatic Genesis, 3 Diminished Parents, 16-vertex Q4 Hypercube,
 //!   Full Bipolar `{-1, 0, +1}^4` Lattice, Monk Retained-Borrow Universal Voicing X-Ray,
 //!   Four Brothers, 4 Scales of Chords, 4 Minors & 8 Upper-Structure Triads of a Dominant,
@@ -17,6 +17,7 @@
 pub use amadeus_core as amadeus;
 
 pub mod analysis;
+pub mod benchmark;
 pub mod borrowing;
 pub mod chart;
 pub mod chart_interop;
@@ -25,6 +26,7 @@ pub mod ensemble;
 pub mod error;
 pub mod genesis;
 pub mod grammar;
+pub mod guitar;
 pub mod jam;
 pub mod lattice;
 pub mod melody;
@@ -38,12 +40,16 @@ pub mod soloist;
 pub mod standards;
 pub mod taste;
 pub mod theory;
+pub mod trainer;
 pub mod voicings;
 pub mod weimar;
 pub mod workshop;
 
 pub use analysis::{
     analyze_progression, audit_melody, MelodyAuditReport, ProgressionAnalysis, SpanAnalysis,
+};
+pub use benchmark::{
+    run_dual_lens_corpus_benchmark, CorpusBenchmarkReport, CorpusIdiomMetrics,
 };
 pub use borrowing::{
     all_borrows, borrow, expand_static_chord, explain_as_borrow, BorrowExplanation,
@@ -76,9 +82,15 @@ pub use grammar::{
     realize_cell_over_chord, AbstractRole, AbstractToken, BebopCell, CellContext, GrammarRule,
     GrammarSymbol, JazzGrammar, Slope,
 };
+pub use guitar::{
+    solve_barry_guitar_voicings, GuitarBarryGrip, GuitarBarryStudy, GuitarDropType,
+    GuitarStringSet, GUITAR_OPEN_MIDI, MAX_GUITAR_FRET,
+};
 pub use jam::{
-    generate_jam_chorus, generate_jam_chorus_for_standard, midi_channel_for_voice, CompingStyle,
-    JamChorus, JamCue, JamNote, JamRequest, ProgressionBarInfo, SamplerPadInfo, SoloMode,
+    generate_ballad_rubato, generate_concert_arrangement, generate_jam_chorus,
+    generate_jam_chorus_for_standard, midi_channel_for_voice, CompingStyle, ConcertArrangement,
+    ConcertSection, ConcertSectionKind, JamChorus, JamCue, JamNote, JamRequest,
+    MinorSixthDimFlavor, ProgressionBarInfo, SamplerPadInfo, SoloMode,
 };
 pub use lattice::{
     cross_parent_hops, dominant_eight_triads, dominant_four_minors, DiminishedTriad,
@@ -127,6 +139,9 @@ pub use theory::{
     bipolar_morph, closest_bipolar_origin, explain_any_voicing, monk_voicing_corpus, BipolarClass,
     BipolarMorphResult, BipolarMove, LhAnchorKind, MonkVoicingStudy, RetainedBorrowRub,
     UniversalVoicingProof,
+};
+pub use trainer::{
+    generate_barry_drill, grade_barry_drill, BarryDrill, BarryDrillGrade, DrillChoice,
 };
 pub use voicings::{
     voice_chord_style, voice_lead_progression_style, JazzVoicingStyle, VoicedChordSlice,

@@ -26,11 +26,12 @@ Most music software treats jazz harmony as static chord symbols or pre-recorded 
 | **Runtime & Audio** | Desktop-only or zero-audio npm packages | One `#![forbid(unsafe_code)]` Rust SSOT compiling to **CLI**, **Python (`PyO3`)**, **WASM/TS**, a **30 KB zero-alloc WASM `AudioWorklet`**, and **CLAP/VST3 DAW plugins** |
 | **Licensing & Provenance** | Bundled copyrighted charts or opaque weights | **100% clean-room `MIT OR Apache-2.0`**, audited CC0 pedagogical contrafacts, BYO user importers, zero reverse deps ([`docs/copyright-and-boundaries.md`](./docs/copyright-and-boundaries.md)) |
 
-### Hardened Quality & Measured Performance
+### Hardened `v0.2.0` Quality, Performance & Empirical Results
 
-- **102 Rust Tests across `amadeus` + `barry`** (`64` `amadeus` + `38` `barry`, including adversarial malformed-input, DSP bounds, and MIDI plugin NoteOn/NoteOff/CC123 stress tests; `-D warnings` clippy & rustdoc clean).
-- **`barry` Soloist, Jam & WASM Speedups (`--release`, 50 runs, bit-identical output)**: `improvise_barry_solo_with_taste` (6-candidate Taste Critic) **`8.97 ms` → `0.78 ms` (`11.5× faster`)**; `generate_jam_chorus` (`giant-steps` Counterpoint) **`19.59 ms` → `2.70 ms` (`7.3× faster`)**; `generate_jam_chorus` (`autumn-leaves` 5-Horn) **`7.59 ms` → `1.42 ms` (`5.4× faster`)**; `barry_wasm_bg.wasm` slimmed **`1,624 KB` → `1,479 KB` (`-145 KB` / `-9.0%`)**.
-- **`amadeus` DSP, Analysis & WASM Speedups**: 32-beat Quartet Audio Render (`44.1 kHz`, 670k frames) **`385.1 ms` → `175.8 ms` (`2.19× faster`)**; `PS13s1` Pitch Spelling (10k notes) **`9.34 ms` → `5.83 ms` (`1.60× faster`)**; `amadeus_wasm_bg.wasm` slimmed **`946 KB` → `789 KB` (`-157 KB` / `-16.6%`)**.
+- **117 / 117 Rust Tests Passing (`v0.2.0` Lockstep)** (`74` `amadeus` + `43` `barry`, including adversarial malformed-input, DSP bounds, and `[16][128]` refcounted MIDI plugin stress tests; `RUSTFLAGS="-D warnings"` clippy & `RUSTDOCFLAGS="-D warnings"` rustdoc clean across every crate).
+- **Empirical Dual-Lens Corpus Benchmark ([`docs/dual-lens-benchmark.md`](./docs/dual-lens-benchmark.md))**: Across 5 clean-room idioms (`barry-dual-lens-v0.2`), Barry's 3-Parent / 6th-Dim lens achieves **`1.81×` mean parsimony compression** (up to **`2.50×`** Romantic chromaticism & **`2.27×`** Coltrane/Giant Steps) and **`2.91` vs. `4.98` st/change** tighter voice-leading L1 (`-41.6%`), while `amadeus`'s Chew Spiral Array 3D tensile strain tracks tonal tension from **`0.672`** (Baroque) to **`1.288`** (Post-Bop).
+- **Measured Engine Speedups (`--release`, 50 runs, bit-identical output)**: `improvise_barry_solo_with_taste` (6-candidate Taste Critic) **`8.97 ms` → `0.78 ms` (`11.5× faster`)**; `generate_jam_chorus` (`giant-steps` Counterpoint) **`19.59 ms` → `2.70 ms` (`7.3× faster`)**; `generate_jam_chorus` (`autumn-leaves` 5-Horn) **`7.59 ms` → `1.42 ms` (`5.4× faster`)**; `amadeus` 32-beat Quartet DSP render **`385.1 ms` → `175.8 ms` (`2.19× faster`)**; `PS13s1` 10k-note spelling **`9.34 ms` → `5.83 ms` (`1.60× faster`)**.
+- **Lean WASM Artifacts**: `amadeus_worklet.wasm` **`30 KB`** (zero alloc, zero `exp`/`sqrt`), `amadeus_wasm_bg.wasm` **`867 KB`**, `barry_wasm_bg.wasm` **`1,613 KB`** (**104** WASM exports including `rustysynth` SF2, guitar solver, SM-2 trainer & benchmark).
 
 ---
 
@@ -57,12 +58,19 @@ Then open any studio in Chrome, Safari, or Firefox:
 # Run full workspace test suite (0 warnings)
 cargo test --workspace
 
-# Instant terminal audition & analysis
+# Instant terminal audition, arranging & analysis
 cargo run -p barry-cli -- cycle C --kind major6 --spread drop2 --play
 cargo run -p barry-cli -- compare --benchmark giant-steps
 cargo run -p barry-cli -- voice-prog --style rootless-ab Dm7 G7 Cmaj7 A7alt
 cargo run -p barry-cli -- pattern C --kind major6 "+1 +1 c(+1,-1) [-1 -1] b1"
 cargo run -p barry-cli -- jam autumn-leaves --frontline 5horn --musicxml out.musicxml
+cargo run -p barry-cli -- concert autumn-leaves
+cargo run -p barry-cli -- guitar Cmaj6 --drop drop2
+cargo run -p barry-cli -- drill --category sixth_dim_inversion
+cargo run -p barry-cli -- benchmark-corpus
+
+# Optional local Ableton Link + OSC 1.0 WebSocket sync bridge for browser studios
+node tools/link-osc-bridge.mjs
 ```
 
 ### 3. TypeScript & WebAssembly (`@rpalermodrums/barry`)
@@ -101,10 +109,10 @@ print(barry.weimar_standard_json("autumn-leaves"))
 
 ```bash
 cargo test --manifest-path crates/barry-plug/Cargo.toml
-cargo build --release --manifest-path crates/barry-plug/Cargo.toml
+./scripts/bundle-plugins.sh
 ```
 
-See [`crates/barry-plug/README.md`](./crates/barry-plug/README.md) (and [`../amadeus/crates/amadeus-plug/README.md`](../amadeus/crates/amadeus-plug/README.md)) for `.clap` and `.vst3` bundling instructions for Ableton Live, Logic Pro, Reaper, and Bitwig Studio.
+See [`crates/barry-plug/README.md`](./crates/barry-plug/README.md), [`../amadeus/crates/amadeus-plug/README.md`](../amadeus/crates/amadeus-plug/README.md), and [`docs/release-checklist.md`](./docs/release-checklist.md) for `.clap` and `.vst3` bundling, signing, and lockstep `v0.2.0` publishing.
 
 ---
 
@@ -114,16 +122,16 @@ See [`crates/barry-plug/README.md`](./crates/barry-plug/README.md) (and [`../ama
 
 | Crate / Package | Role | Key Highlights |
 |---|---|---|
-| **`crates/barry-core`** | Pure-Rust `#![forbid(unsafe_code)]` engine | 25 modules: Chromatic Genesis, 16-vertex $Q_4$ hypercube, Bipolar lattice, Monk X-Ray, 4 Scales of Chords, 1/2/3-note borrowing, Rosetta Stone, rhythmic-parity bebop lines, Weimar MLU analyzer, Impro-Visor PCFG + 12-Cell Vault + Grammar Learner, `irealb://`/`.ls` interop, Jazz Voicing Dictionary, 5-Horn Supersax Block, Movement Mini-DSL, 6-pillar Taste Critic, Jam Engine, Trading-4s Practice Partner, Dual-Lens Comparator. |
-| **`crates/barry-cli`** | Native terminal studio & exporter | 22+ subcommands for instant audio auditioning, WAV/MIDI/MusicXML/LilyPond export, iReal/Impro-Visor chart interop, Weimar analysis, PCFG generation, and Dual-Lens comparisons. |
-| **`crates/barry-wasm`** | WebAssembly bridge (`wasm-bindgen`) | Exports the complete engine to browsers with opt-in `rustysynth` SoundFont2 (`sf2` feature) and multi-part MusicXML 4.0 export via `amadeus-score`. |
-| **`packages/barry-ts`** | TypeScript SDK + 8 Web Studios | Typed ESM wrapper, official `@strudel/core` bridge (`src/strudel-bridge.ts`), zero-network Grand Staff SVG engraver (`demo/notation-engine.js`), Web Worker jam runner, and Rust→WASM `AudioWorklet` bridge. |
-| **`crates/barry-py`** | Python superset (`PyO3` `abi3-py311`) | Single `import barry` package re-exporting `amadeus` core types alongside Barry Harris harmonic, melodic, Weimar, PCFG, voicing, and chart interop functions. |
-| **`crates/barry-plug`** | Native DAW MIDI-FX (`nih-plug`) | Standalone CLAP + VST3 plugin for real-time Drop-2 6th-Dim harmonization, 1/2-note borrows, 5-Horn Supersax blocks, and Half-Step scale snapping with zero stuck notes. |
+| **`crates/barry-core`** | Pure-Rust `#![forbid(unsafe_code)]` engine | 28 modules: Chromatic Genesis, 16-vertex $Q_4$ hypercube, Bipolar lattice, Monk X-Ray, all 6 Scales of Chords (incl. Melodic & Harmonic Minor 6th-Dim), 1/2/3-note borrowing, Rosetta Stone, rhythmic-parity bebop lines, Weimar MLU analyzer, Impro-Visor PCFG + 12-Cell Vault + Grammar Learner, `irealb://`/`.ls` interop, Jazz Voicing Dictionary, 5-Horn Supersax Block, Multi-Chorus Concert Arcs, Ballad & Rubato Solo Piano, Alan Kingstone Guitar Fretboard Solver, SM-2 Daily Barry Trainer, Empirical Dual-Lens Corpus Benchmark, Movement Mini-DSL, Taste Critic, Jam Engine & Trading-4s Practice Partner. |
+| **`crates/barry-cli`** | Native terminal studio & exporter | 25+ subcommands for instant audio auditioning, WAV/MIDI/MusicXML/LilyPond export, Concert Arcs, Guitar necks, SM-2 drills, Empirical Dual-Lens corpus benchmarks, iReal/Impro-Visor interop, Weimar analysis, and PCFG generation. |
+| **`crates/barry-wasm`** | WebAssembly bridge (`wasm-bindgen`) | Exports **104 symbols** to browsers with opt-in `rustysynth` SoundFont2 (`sf2` feature), Concert Arcs, Guitar solver, SM-2 Trainer, Benchmark engine, and multi-part MusicXML 4.0 export via `amadeus-score`. |
+| **`packages/barry-ts`** | TypeScript SDK + 8 Web Studios | Typed ESM wrapper, official `@strudel/core` bridge (`src/strudel-bridge.ts`), zero-network Grand Staff SVG engraver (`demo/notation-engine.js`), pure Web Audio YIN Mic Pitch-to-MIDI (`demo/mic-pitch.js`), interactive 6-string Guitar Fretboard (`demo/guitar-fretboard.js`), Link+OSC bridge (`demo/sync-bridge.js` + `tools/link-osc-bridge.mjs`), Web Worker jam runner, and Rust→WASM `AudioWorklet` bridge. |
+| **`crates/barry-py`** | Python superset (`PyO3` `abi3-py311`) | Single `import barry` package with full `.pyi` typing stubs re-exporting `amadeus` core types alongside Barry Harris harmonic, melodic, Weimar, PCFG, voicing, guitar, trainer, and chart interop functions. |
+| **`crates/barry-plug`** | Native DAW MIDI-FX (`nih-plug`) | Standalone CLAP + VST3 plugin supporting all 6 Scales of Chords (incl. Melodic & Harmonic Minor 6th-Dim), Drop-2 6th-Dim harmonization, 1/2-note borrows, 5-Horn Supersax blocks, and Half-Step snap with `[16][128]` refcounted NoteOff tracking + CC120/CC123 (`scripts/bundle-plugins.sh`). |
 
 ### Companion Foundation (`../amadeus`)
 
-`barry` builds cleanly on [`amadeus`](../amadeus): `amadeus-core` ($SL_2(\mathbb{Z})$ pitch algebra, `PS13s1` pitch spelling, 3-profile Viterbi keys, all 224 Forte sets + `ToneRow`, `Dialect::Classical`/`Jazz`, Fux 1st/2nd/4th species, Viterbi Figured Bass, JI/EDO/Well-Temperaments/Scala `.kbm`), `amadeus-score` (hierarchical `Score` DOM), `amadeus-io` (MIDI/MPE, MusicXML 4.0, `.rntxt`, `**kern`, LilyPond, WAV), `amadeus-audio` (zero-asset DSP + `rustysynth` SF2), `amadeus-worklet` (30 KB zero-alloc C-ABI WASM `AudioWorklet`), and `amadeus-plug` (native CLAP/VST3 MIDI-FX).
+`barry` builds cleanly on [`amadeus`](../amadeus) (`v0.2.0`): `amadeus-core` ($SL_2(\mathbb{Z})$ pitch algebra, `PS13s1` pitch spelling, 3-profile Viterbi keys, all 224 Forte sets + `ToneRow`, `Dialect::Classical`/`Jazz`, Fux 1st–5th Florid Species counterpoint, Chew Spiral Array 3D Tonal Tension, Chew & Wu `VoSA` polyphonic voice separation, Viterbi Figured Bass, JI/EDO/Well-Temperaments/Scala `.kbm`), `amadeus-score` (hierarchical `Score` DOM), `amadeus-io` (MIDI/MPE, MTS `.syx` tuning dumps, OSC 1.0, MusicXML 4.0, `.rntxt`, `**kern`, LilyPond, WAV), `amadeus-audio` (zero-asset DSP + `rustysynth` SF2), `amadeus-worklet` (30 KB zero-alloc C-ABI WASM `AudioWorklet`), `amadeus-py` (`rayon` parallel batch corpus analyzer), and `amadeus-plug` (native CLAP/VST3 MIDI-FX + MTS-ESP tables).
 
 ---
 
@@ -131,15 +139,15 @@ See [`crates/barry-plug/README.md`](./crates/barry-plug/README.md) (and [`../ama
 
 | Studio | Path | Focus |
 |---|---|---|
-| **📻 Endless Radio & Sampler** | [`packages/barry-ts/demo/radio.html`](./packages/barry-ts/demo/radio.html) | Continuous jazz bandstand, 5-Horn Supersax, Taste Critic, 10-Ch Pro Web MIDI, opt-in `.sf2`, Copy Strudel Pattern, Full-Score Engraving |
-| **🎹 Trade 4s Practice Partner** | [`packages/barry-ts/demo/practice.html`](./packages/barry-ts/demo/practice.html) | Live Web MIDI Trading-4s, 30 KB Rust→WASM Rhodes/Piano `AudioWorklet`, paste any `irealb://`/`.ls` chart, Weimar MLU + Barry Coach |
+| **📻 Endless Radio & Sampler** | [`packages/barry-ts/demo/radio.html`](./packages/barry-ts/demo/radio.html) | Concert Arc Mode (Intro→Head→Solo→Trades→5-Horn Shout→Tag), Ballad & Rubato Solo Piano, Melodic/Harmonic Minor 6th-Dim, 10-Ch Pro Web MIDI, opt-in `.sf2`, Copy Strudel Pattern, opt-in Link/OSC Sync, Full-Score Engraving |
+| **🎹 Trade 4s Practice, Trainer & Guitar** | [`packages/barry-ts/demo/practice.html`](./packages/barry-ts/demo/practice.html) | 3-tab Studio: Live Web MIDI + **Acoustic Mic YIN Pitch-to-MIDI** (`C`/`Bb`/`Eb`), 30 KB Rust→WASM Rhodes/Piano, paste `irealb://`/`.ls` + Weimar Coach, **SM-2 Daily Barry Trainer**, **Alan Kingstone Guitar Neck** (Drop-2/3/2+4), opt-in Link/OSC Sync |
 | **⚖️ Dual Lens (`amadeus` vs `barry`)** | [`packages/barry-ts/demo/dual-lens.html`](./packages/barry-ts/demo/dual-lens.html) | Head-to-head functional/Tonnetz vs. Barry 6th-Dim/Parents on 6 benchmarks, custom charts, or dropped `.mid`/`.musicxml` + Full-Score Engraving |
 | **🌌 Theory of Theories (Rosetta)** | [`packages/barry-ts/demo/rosetta.html`](./packages/barry-ts/demo/rosetta.html) | Dual Genesis (3 Diminished + 4 Augmented Parents), 14-Mode & Classical Rosetta catalogs, Double-Diminished scale |
 | **✨ Guided Tour** | [`packages/barry-ts/demo/story.html`](./packages/barry-ts/demo/story.html) | Narrative interactive walkthrough of Chromatic Genesis, 6th-Dim breathing, Monk zoom, and swing parity |
 | **🎛️ Pro Studio** | [`packages/barry-ts/demo/index.html`](./packages/barry-ts/demo/index.html) | Direct workbench for cycles, borrowings, guitar Drop-2/3 fretboards, contrary motion, and bebop auditing |
-| **🔭 Future Vision** | [`packages/barry-ts/demo/vision.html`](./packages/barry-ts/demo/vision.html) | Interactive SVG architecture diagram, Horizon 1 shipped ledger, Horizon 2–3 roadmap, and 32-system Landscape Matrix |
+| **🔭 Future Vision** | [`packages/barry-ts/demo/vision.html`](./packages/barry-ts/demo/vision.html) | Interactive SVG architecture diagram, Horizon 1–2 shipped ledger, Horizon 3 roadmap, and 32-system Landscape Matrix |
 | **🧭 Locked ADRs (14/14)** | [`packages/barry-ts/demo/questions.html`](./packages/barry-ts/demo/questions.html) | Interactive Maintainer Decision Workbench pre-loaded with all 14 locked ADRs + Markdown export |
-| **🔬 `amadeus` Theory Lab** | [`../amadeus/packages/amadeus-ts/demo/lab.html`](../amadeus/packages/amadeus-ts/demo/lab.html) | Tonnetz composer, Fux 1st/2nd/4th-Species Counterpoint with engraved Grand Staff & MusicXML export, microtonal live worklet |
+| **🔬 `amadeus` Theory Lab** | [`../amadeus/packages/amadeus-ts/demo/lab.html`](../amadeus/packages/amadeus-ts/demo/lab.html) | Tonnetz composer, Fux 1st–5th Florid Counterpoint + Grand Staff & MusicXML, **Chew Spiral Array 3D Tension SVG + OSC**, **VoSA Voice Streams**, **MTS `.syx` tuning downloads**, microtonal live worklet |
 | **📐 `amadeus` Core Studio** | [`../amadeus/packages/amadeus-ts/demo/index.html`](../amadeus/packages/amadeus-ts/demo/index.html) | Algebraic chord/scale/key explorer, voice-leading lab, and temperament comparator |
 
 ---
@@ -148,9 +156,11 @@ See [`crates/barry-plug/README.md`](./crates/barry-plug/README.md) (and [`../ama
 
 Browse the full documentation index in [`docs/README.md`](./docs/README.md):
 
-- **[Technical Architecture](./docs/architecture.md)** — Mermaid diagrams for layered crates, Dual-Layer Score IR, 30 KB WASM `AudioWorklet` C-ABI, 10-Ch MIDI + `.sf2`, Hybrid Engraving, and `nih-plug` CLAP/VST3.
+- **[Technical Architecture](./docs/architecture.md)** — Mermaid diagrams for layered crates, Dual-Layer Score IR, 30 KB WASM `AudioWorklet` C-ABI, 10-Ch MIDI + `.sf2`, Hybrid Engraving, Link/OSC bridge, and `nih-plug` CLAP/VST3.
+- **[Empirical Dual-Lens Corpus Benchmark (`docs/dual-lens-benchmark.md`)](./docs/dual-lens-benchmark.md)** — Quantitative 5-idiom study comparing `amadeus` functional/Spiral-Array analysis vs. `barry` 6th-Dim/3-Parent compression (`1.81×` mean parsimony, `-41.6%` L1 distance).
+- **[Lockstep `v0.2.0` Release Checklist (`docs/release-checklist.md`)](./docs/release-checklist.md)** — End-to-end publishing runbook for `crates.io`, PyPI (`maturin`), npm (`wasm-pack`), and signed `.clap`/`.vst3` plugin bundles.
 - **[Architecture Decision Records (`docs/decisions.md`)](./docs/decisions.md)** — All 14 locked decisions (`ADR-001` through `ADR-014`).
-- **[Future Vision & Roadmap (`docs/future-vision.md`)](./docs/future-vision.md)** — Completed Horizon 1 ledger plus Horizons 2 & 3.
+- **[Future Vision & Roadmap (`docs/future-vision.md`)](./docs/future-vision.md)** — Completed Horizon 1 & Horizon 2 (`v0.2.0`) ledger plus Horizon 3 long arc.
 - **[Direction & Open Questions (`docs/direction-and-open-questions.md`)](./docs/direction-and-open-questions.md)** — Full option-by-option trade-offs behind each ADR.
 - **[Copyright, Provenance & Boundaries (`docs/copyright-and-boundaries.md`)](./docs/copyright-and-boundaries.md)** — Clean-room `MIT OR Apache-2.0` licensing, CC0 contrafacts, BYO importers, and strict decoupling from `pocket`.
 

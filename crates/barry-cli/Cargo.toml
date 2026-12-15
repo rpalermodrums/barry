@@ -3,6 +3,11 @@ name = "barry-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "Interactive Barry Harris 6th-diminished & bebop audition CLI"
 
 [[bin]]
@@ -16,3 +21,4 @@ amadeus-io.workspace = true
 amadeus-score.workspace = true
 barry-core.workspace = true
 clap.workspace = true
+serde_json.workspace = true
