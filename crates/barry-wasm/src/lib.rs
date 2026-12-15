@@ -8,7 +8,11 @@ use amadeus_audio::{
 use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
-use amadeus_io::{decode_midi_pitched, decode_musicxml, encode_midi_bytes, MidiOptions, NoteEvent};
+use amadeus_io::{
+    decode_midi_pitched, decode_musicxml, encode_midi_bytes, encode_musicxml_score, MidiOptions,
+    NoteEvent,
+};
+use amadeus_score::{Score, ScoreNote};
 use barry_core::{
     all_5432_phrases, all_borrows, analyze_chorus_weimar, analyze_progression, analyze_solo_weimar,
     arrange_solo_piano, augmented_three_majors, augmented_three_minors, barry_chromatic_scale,
@@ -4553,4 +4557,102 @@ pub fn eval_movement_pattern_js(
         })
         .collect();
     serde_wasm_bindgen::to_value(&rows).map_err(to_js_err)
+}
+
+/// Convert a generated `JamChorus` into a valid multi-part MusicXML 4.0 full score
+/// (`P1` Frontline Horns, `P2` Barry Comping Piano, `P3` Walking Upright Bass) via `amadeus-score`.
+fn jam_chorus_to_musicxml(chorus: &JamChorus, bpm: f64) -> String {
+    let mut score_evs: Vec<TimedEvent<ScoreNote>> = Vec::with_capacity(chorus.notes.len());
+    for n in &chorus.notes {
+        let (part_id, voice_id) = match n.voice_index {
+            0 => ("P3-Bass", "1"),
+            1..=4 => ("P2-Comp", "1"),
+            5 => ("P1-Frontline", "1"),
+            6 => ("P1-Frontline", "2"),
+            7 => ("P1-Frontline", "3"),
+            8 => ("P1-Frontline", "4"),
+            _ => ("P1-Frontline", "5"),
+        };
+        score_evs.push(TimedEvent::new(
+            n.onset,
+            n.duration,
+            ScoreNote::new(n.pitch, n.velocity)
+                .with_part(part_id)
+                .with_voice(voice_id),
+        ));
+    }
+    let tl = Timeline::from_events(score_evs);
+    let score = Score::from_timeline(&chorus.song_title, &tl, Meter::COMMON, 0, bpm);
+    encode_musicxml_score(&score)
+}
+
+/// Export a full Barry Harris ensemble jam chorus as valid multi-part MusicXML 4.0 (ADR-012).
+#[wasm_bindgen(js_name = "exportJamMusicXml")]
+#[allow(clippy::too_many_arguments)]
+pub fn export_jam_musicxml_js(
+    song_slug: &str,
+    comp_style: &str,
+    solo_mode: &str,
+    chorus_index: u32,
+    seed: u32,
+    transpose_semitones: i8,
+    tempo_scale: f64,
+) -> Result<String, JsValue> {
+    let req = JamRequest {
+        song_slug: song_slug.into(),
+        comp_style: CompingStyle::from_str_loose(comp_style),
+        solo_mode: SoloMode::from_str_loose(solo_mode),
+        solo_stretch: current_jam_solo_stretch(),
+        solo_taste: current_jam_solo_taste(),
+        frontline_mode: current_jam_frontline(),
+        chorus_index: chorus_index.max(1),
+        seed: seed as u64,
+        transpose_semitones: transpose_semitones.clamp(-6, 6),
+        bpm_override: None,
+        swing_override: current_jam_swing_override(),
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+        custom_chart: active_custom_chart_for(song_slug),
+    };
+    let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
+    let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
+    Ok(jam_chorus_to_musicxml(&chorus, bpm))
+}
+
+/// Export any custom chord chart (`| Dm7 | G7 | Cmaj7 |`, `irealb://`, or `.ls`) as a
+/// voice-led two-part (RH Comp + LH Bass) MusicXML 4.0 score for full-score engraving!
+#[wasm_bindgen(js_name = "exportChartMusicXml")]
+pub fn export_chart_musicxml_js(chart_text: &str) -> Result<String, JsValue> {
+    let parsed = parse_custom_chart(chart_text).map_err(to_js_err)?;
+    let slices = voice_lead_progression_style(
+        &parsed.progression,
+        JazzVoicingStyle::BarrySixthDimDrop2,
+        48,
+        74,
+    );
+    let mut score_evs: Vec<TimedEvent<ScoreNote>> = Vec::new();
+    for (ev, sl) in parsed.progression.events().iter().zip(slices.iter()) {
+        // LH Root Bass
+        score_evs.push(TimedEvent::new(
+            ev.onset,
+            ev.duration,
+            ScoreNote::new(ev.value.root.in_octave(2), 84)
+                .with_part("P2-Bass")
+                .with_voice("1"),
+        ));
+        // RH Barry Drop-2 voicing
+        for &p in &sl.pitches {
+            score_evs.push(TimedEvent::new(
+                ev.onset,
+                ev.duration,
+                ScoreNote::new(p, 90)
+                    .with_part("P1-Chords")
+                    .with_voice("1"),
+            ));
+        }
+    }
+    let tl = Timeline::from_events(score_evs);
+    let score = Score::from_timeline(&parsed.title, &tl, Meter::COMMON, 0, parsed.default_bpm);
+    Ok(encode_musicxml_score(&score))
 }

@@ -178,6 +178,12 @@
             <option value="vibes">✨ Vibraphone</option>
           </select>
         </label>
+        <label style="font-size:0.78rem; color:var(--muted)">Your Synth:
+          <select id="workletPatchSel" title="Switch live Rust/WASM AudioWorklet synth patch (set_patch)">
+            <option value="0" selected>🎹 Rhodes EP</option>
+            <option value="1">🎹 Warm Piano</option>
+          </select>
+        </label>
         <label style="font-size:0.78rem; color:var(--muted)">Tempo:
           <select id="tempoSel">
             <option value="0.78">Slow Practice (0.78×)</option>
@@ -312,6 +318,7 @@
     const songSel = document.getElementById("songSel");
     const compSel = document.getElementById("compSel");
     const instSel = document.getElementById("instSel");
+    const workletPatchSel = document.getElementById("workletPatchSel");
     const tempoSel = document.getElementById("tempoSel");
     const spotlight = document.getElementById("spotlight");
     const spotTitle = document.getElementById("spotTitle");
@@ -351,17 +358,23 @@
     }
 
     // -------------------------------------------------------------------------
-    // Real-Time AudioWorklet Rhodes Synth (with automatic WebAudio fallback)
+    // Real-Time Rust->WASM C-ABI AudioWorklet Synth (with JS Rhodes fallback)
     // -------------------------------------------------------------------------
     let audioCtx = null;
     let rhodesNode = null;
     let workletReady = false;
+    let rustWorkletActive = false;
+    let workletInitPromise = null;
     const fallbackOscs = new Map();
+    const WORKLET_WASM_URL = "../../../../amadeus/packages/amadeus-ts/pkg/amadeus_worklet.wasm";
 
-    async function ensureAudio() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
-        if (audioCtx.audioWorklet) {
+    async function initWorkletGraph() {
+      if (workletInitPromise) return workletInitPromise;
+      workletInitPromise = (async () => {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+        }
+        if (audioCtx.audioWorklet && !rhodesNode) {
           try {
             await audioCtx.audioWorklet.addModule("./rhodes-worklet.js");
             rhodesNode = new AudioWorkletNode(audioCtx, "rhodes-worklet-processor", {
@@ -372,13 +385,47 @@
             rhodesNode.connect(audioCtx.destination);
             workletReady = true;
             workletPill.textContent = "✓ AudioWorklet Rhodes Live";
-          } catch (e) {
+
+            rhodesNode.port.onmessage = (ev) => {
+              const msg = ev.data || {};
+              if (msg.type === "wasmReady" && msg.ok) {
+                rustWorkletActive = true;
+                workletPill.textContent = "✓ Rust/WASM AudioWorklet Live";
+                rhodesNode.port.postMessage({ type: "setPatch", patchId: Number(workletPatchSel.value) });
+              }
+            };
+
+            // Fetch sibling `amadeus_worklet.wasm` and transfer over MessagePort (zero COOP/COEP headers!)
+            try {
+              const res = await fetch(WORKLET_WASM_URL);
+              if (res.ok) {
+                const wasmBytes = await res.arrayBuffer();
+                rhodesNode.port.postMessage({ type: "loadWasm", wasmBytes }, [wasmBytes]);
+              }
+            } catch {
+              // Seamless fallback to pure-JS Rhodes DSP if sibling wasm is unavailable
+            }
+          } catch {
             workletPill.textContent = "WebAudio Rhodes Fallback";
           }
         }
-      }
-      if (audioCtx.state === "suspended") await audioCtx.resume();
+      })();
+      return workletInitPromise;
     }
+
+    async function ensureAudio() {
+      await initWorkletGraph();
+      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+    }
+
+    workletPatchSel.onchange = () => {
+      if (rhodesNode) {
+        rhodesNode.port.postMessage({ type: "setPatch", patchId: Number(workletPatchSel.value) });
+      }
+    };
+
+    // Eagerly wire the Rust/WASM AudioWorklet graph on boot (suspended until user gesture)
+    initWorkletGraph();
 
     function synthNoteOn(midi, vel = 96) {
       if (!audioCtx) return;

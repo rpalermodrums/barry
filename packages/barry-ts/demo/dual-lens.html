@@ -231,8 +231,11 @@
     <section class="input-grid">
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <h2>📝 Chord Chart Input (Real Book / iReal Pro)</h2>
-          <button id="analyzeChartBtn" class="btn-sky">⚖️ Compare Chart</button>
+          <h2>📝 Chord Chart Input (Real Book / iReal Pro / .ls)</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="engraveDualScoreBtn" class="btn-sec" style="padding:6px 11px; font-size:0.8rem;" title="Engrave the active chart as a Grand Staff + MusicXML 4.0 + opt-in Verovio WASM">🎼 Engrave Full Score</button>
+            <button id="analyzeChartBtn" class="btn-sky">⚖️ Compare Chart</button>
+          </div>
         </div>
         <textarea id="chartInput" spellcheck="false"></textarea>
       </div>
@@ -358,8 +361,11 @@
       compareMidiDualLens,
       compareMusicXmlDualLens,
       dualLensBenchmarks,
+      exportChartMusicXml,
       renderDualLensChartAudio,
+      voiceLeadProgression,
     } from "../pkg/barry_wasm.js";
+    import { openFullScoreModal } from "./notation-engine.js";
 
     await init();
     const wasmStatus = document.getElementById("wasmStatus");
@@ -369,6 +375,7 @@
     const benchGrid = document.getElementById("benchGrid");
     const chartInput = document.getElementById("chartInput");
     const analyzeChartBtn = document.getElementById("analyzeChartBtn");
+    const engraveDualScoreBtn = document.getElementById("engraveDualScoreBtn");
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
     const winBeatsSel = document.getElementById("winBeatsSel");
@@ -710,6 +717,36 @@
         renderReport(rep);
       } catch (err) {
         verdictBox.innerHTML = `<strong style="color:var(--rose)">Chart Parse Error:</strong> ${err}`;
+      }
+    };
+
+    engraveDualScoreBtn.onclick = () => {
+      try {
+        const rep = compareChartDualLens(chartInput.value);
+        const xml = exportChartMusicXml(chartInput.value);
+        const syms = (rep.bars || []).map(b => b.chord_symbol);
+        const voiced = syms.length > 0 ? voiceLeadProgression(syms, "barry-drop2", 4, 48, 74) : [];
+        const bars = (rep.bars || []).map((b, idx) => {
+          const v = voiced[idx] || { pitches: [], guide_tones: [] };
+          const rootLetter = (b.chord_symbol || "C").match(/^[A-G][#b]?/)?.[0] || "C";
+          return {
+            barNumber: (b.bar_index ?? idx) + 1,
+            chordSymbol: b.chord_symbol,
+            scaleName: `${b.amadeus_roman} · ${b.barry_scale_name}`,
+            bassPitches: [`${rootLetter}2`],
+            compPitches: v.pitches || [],
+            leadPitches: (v.guide_tones || []).slice(0, 1),
+            counterPitches: [],
+          };
+        });
+        openFullScoreModal({
+          title: `${rep.title || "Dual-Lens Chart"} (${rep.key_label})`,
+          subtitle: `Dual-Lens Barry Drop-2 Full Score · ${rep.bars.length} chord spans · MusicXML 4.0 + Opt-In Verovio WASM`,
+          bars,
+          musicXml: xml,
+        });
+      } catch (err) {
+        verdictBox.innerHTML = `<strong style="color:var(--rose)">Score Engraving Error:</strong> ${err}`;
       }
     };
 

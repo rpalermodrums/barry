@@ -6,8 +6,9 @@ use amadeus_core::{
 };
 use amadeus_io::{
     decode_midi_pitched, decode_musicxml, encode_lilypond, encode_midi_bytes, encode_musicxml,
-    write_wav_file, MidiOptions, NoteEvent,
+    encode_musicxml_score, write_wav_file, MidiOptions, NoteEvent,
 };
+use amadeus_score::{Score, ScoreNote};
 use barry_core::{
     all_borrows, analyze_chorus_weimar, analyze_progression, arrange_solo_piano, audit_melody,
     build_trio_arrangement, builtin_bebop_cells, builtin_chart_templates,
@@ -320,8 +321,10 @@ enum Command {
         wav: Option<PathBuf>,
         #[arg(long)]
         midi: Option<PathBuf>,
+        #[arg(long)]
+        musicxml: Option<PathBuf>,
     },
-    /// Full v6/v7 Barry Ensemble Jam (Taste Critic, 5 Frontline Modes, GO HARD, 5-channel DAW MIDI & WAV)
+    /// Full v6/v7 Barry Ensemble Jam (Taste Critic, 5 Frontline Modes, GO HARD, 10-channel DAW MIDI, MusicXML & WAV)
     Jam {
         #[arg(default_value = "autumn-leaves")]
         slug: String,
@@ -349,6 +352,8 @@ enum Command {
         wav: Option<PathBuf>,
         #[arg(long)]
         midi: Option<PathBuf>,
+        #[arg(long)]
+        musicxml: Option<PathBuf>,
     },
     /// Barry Harris "Theory of Theories" Rosetta Stone: translate Berklee modes, classical cadences, or any chord
     Rosetta {
@@ -858,6 +863,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             play,
             wav,
             midi,
+            musicxml,
         } => {
             let templates = builtin_chart_templates();
             if list_templates {
@@ -900,7 +906,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
 
-            if play || wav.is_some() || midi.is_some() {
+            if play || wav.is_some() || midi.is_some() || musicxml.is_some() {
                 let eff_comp = if comp == "swing" && parsed.suggested_comp_style != "swing" {
                     CompingStyle::from_str_loose(&parsed.suggested_comp_style)
                 } else {
@@ -923,7 +929,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     solo_enabled: true,
                     custom_chart: Some(raw_text),
                 };
-                run_jam_request(&req, play, wav, midi)?;
+                run_jam_request(&req, play, wav, midi, musicxml)?;
             }
         }
         Command::Jam {
@@ -940,6 +946,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             play,
             wav,
             midi,
+            musicxml,
         } => {
             let req = JamRequest {
                 song_slug: slug,
@@ -958,7 +965,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 solo_enabled: true,
                 custom_chart: None,
             };
-            run_jam_request(&req, play, wav, midi)?;
+            run_jam_request(&req, play, wav, midi, musicxml)?;
         }
         Command::Rosetta {
             tonic,
@@ -1308,6 +1315,7 @@ fn run_jam_request(
     play: bool,
     wav: Option<PathBuf>,
     midi: Option<PathBuf>,
+    musicxml: Option<PathBuf>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let chorus = generate_jam_chorus(req)?;
     println!(
@@ -1334,6 +1342,40 @@ fn run_jam_request(
             tc.melodic_singability,
             tc.tension_release
         );
+    }
+
+    if let Some(xp) = musicxml {
+        let score_evs: Vec<TimedEvent<ScoreNote>> = chorus
+            .notes
+            .iter()
+            .map(|n| {
+                let (part_id, voice_id) = match n.voice_index {
+                    0 => ("P3-Bass", "1"),
+                    1..=4 => ("P2-Comp", "1"),
+                    5 => ("P1-Frontline", "1"),
+                    6 => ("P1-Frontline", "2"),
+                    7 => ("P1-Frontline", "3"),
+                    8 => ("P1-Frontline", "4"),
+                    _ => ("P1-Frontline", "5"),
+                };
+                TimedEvent::new(
+                    n.onset,
+                    n.duration,
+                    ScoreNote::new(n.pitch, n.velocity)
+                        .with_part(part_id)
+                        .with_voice(voice_id),
+                )
+            })
+            .collect();
+        let score = Score::from_timeline(
+            &chorus.song_title,
+            &Timeline::from_events(score_evs),
+            Meter::COMMON,
+            0,
+            chorus.bpm,
+        );
+        std::fs::write(&xp, encode_musicxml_score(&score))?;
+        println!("Wrote MusicXML 4.0: {}", xp.display());
     }
 
     if play || wav.is_some() || midi.is_some() {

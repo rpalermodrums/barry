@@ -7,6 +7,7 @@ members = [
 ]
 exclude = [
     "crates/barry-py",
+    "crates/barry-plug",
 ]
 
 [workspace.package]
@@ -28,5 +29,6 @@ serde-wasm-bindgen = "0.6"
 js-sys = "0.3"
 amadeus-core = { path = "../amadeus/crates/amadeus-core" }
 amadeus-io = { path = "../amadeus/crates/amadeus-io" }
+amadeus-score = { path = "../amadeus/crates/amadeus-score" }
 amadeus-audio = { path = "../amadeus/crates/amadeus-audio" }
 barry-core = { path = "crates/barry-core" }

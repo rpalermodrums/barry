@@ -13,5 +13,6 @@ path = "src/main.rs"
 amadeus-audio.workspace = true
 amadeus-core.workspace = true
 amadeus-io.workspace = true
+amadeus-score.workspace = true
 barry-core.workspace = true
 clap.workspace = true

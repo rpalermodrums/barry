@@ -646,6 +646,7 @@
       <button id="skipNowBtn" class="btn-sec">⏭ Next Tune</button>
       <button id="flipSeedBtn" class="btn-sec">🎲 New Solo Idea</button>
       <button id="saveMidiBtn" class="btn-sec" title="Exports 10-channel Pro Mode Standard MIDI: Ch1 Bass · Ch2 Comp · Ch3-7 5-Horn Supersax · Ch8 Pad · Ch9 Chops · Ch10 Drums">↓ 10-Ch MIDI</button>
+      <button id="engraveScoreBtn" class="btn-sec" title="Engrave the active Barry Harris ensemble chorus as a multi-system Grand Staff + MusicXML 4.0 + opt-in Verovio WASM!">🎼 Engrave Full Score</button>
       <button id="copyStrudelBtn" class="btn-sec" title="Copy the current tune's voice-led Barry Harris progression as a ready-to-paste @strudel/core mini-notation pattern!">📋 Copy Strudel Pattern</button>
       <button id="toggleChartDrawerBtn" class="btn-sec" title="Paste ANY jazz progression (Real Book, irealb:// URL, or Impro-Visor .ls) and jam with Barry's full ensemble + Harmonic X-Ray!">📝 Custom Chart</button>
       <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; color:var(--mint); font-weight:650; cursor:pointer; padding:4px 8px; border-radius:8px; background:var(--mint-soft); border:1px solid rgba(52,211,153,0.35);">
@@ -1081,6 +1082,7 @@
     import init, {
       chartTemplates,
       clearJamSoundFont,
+      exportJamMusicXml,
       jamCatalog,
       parseCustomChart,
       previewJamChorus,
@@ -1094,6 +1096,7 @@
       setJamSwingOverride,
       voiceLeadProgression,
     } from "../pkg/barry_wasm.js";
+    import { openFullScoreModal } from "./notation-engine.js";
 
     await init();
     const catalog = jamCatalog();
@@ -2536,6 +2539,52 @@
         setTimeout(() => { copyStrudelBtn.textContent = prev; }, 1800);
       } catch (err) {
         clockInfo.textContent = `Strudel copy error: ${err}`;
+      }
+    };
+
+    const engraveScoreBtn = document.getElementById("engraveScoreBtn");
+    engraveScoreBtn.onclick = () => {
+      try {
+        const spec = computeNextSpec(false);
+        const data = previewSpec(spec);
+        const xml = exportJamMusicXml(
+          spec.songSlug,
+          spec.compStyle,
+          spec.soloMode,
+          spec.chorusIndex,
+          spec.seed,
+          spec.transposeSemitones,
+          spec.tempoScale
+        );
+        const cueByBar = new Map();
+        for (const c of (data.cues || [])) {
+          const entry = cueByBar.get(c.bar_index) || { bass: [], comp: [], lead: [], counter: [] };
+          if (c.lh_pitches && c.lh_pitches.length) entry.bass.push(c.lh_pitches[0]);
+          if (c.rh_pitches && c.rh_pitches.length && entry.comp.length === 0) entry.comp = c.rh_pitches.slice(0, 4);
+          if (c.solo_pitches && c.solo_pitches.length) entry.lead.push(c.solo_pitches[0]);
+          if (c.counter_pitches && c.counter_pitches.length) entry.counter.push(c.counter_pitches[0]);
+          cueByBar.set(c.bar_index, entry);
+        }
+        const bars = (data.progressionBars || []).map((b, idx) => {
+          const ce = cueByBar.get(b.bar_index) || { bass: [], comp: [], lead: [], counter: [] };
+          return {
+            barNumber: (b.bar_index ?? idx) + 1,
+            chordSymbol: b.chord_symbol,
+            scaleName: b.scale_name,
+            bassPitches: ce.bass,
+            compPitches: ce.comp,
+            leadPitches: ce.lead,
+            counterPitches: ce.counter,
+          };
+        });
+        openFullScoreModal({
+          title: `${data.songTitle} (${data.keyLabel})`,
+          subtitle: `${data.compStyleLabel || spec.compStyle} · ${data.ensembleTag || spec.frontlineMode} · ${Math.round(data.bpm)} BPM · Multi-Part MusicXML 4.0`,
+          bars,
+          musicXml: xml,
+        });
+      } catch (err) {
+        clockInfo.textContent = `Score engraving error: ${err}`;
       }
     };
 

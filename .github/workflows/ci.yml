@@ -49,7 +49,7 @@ jobs:
           node-version: "20"
       - name: Build barry-wasm package (wasm32 + rustysynth SF2)
         working-directory: barry
-        run: wasm-pack build crates/barry-wasm --target web --out-dir packages/barry-ts/pkg
+        run: wasm-pack build crates/barry-wasm --target web --out-dir ../../packages/barry-ts/pkg
       - name: Type-check barry-ts & Strudel bridge
         working-directory: barry/packages/barry-ts
         run: npx -y typescript@5 tsc --noEmit
