@@ -589,6 +589,21 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Transcribe a polyphonic `.wav` audio file via `amadeus-ml` into Barry Voicing X-Ray + Dual-Lens + MusicXML
+    TranscribeWav {
+        file: PathBuf,
+        #[arg(long)]
+        musicxml: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Invoke a `barry-mcp` JSON-RPC 2.0 request (or shorthand tool name + `--args '{...}'`)
+    McpCall {
+        /// Either a full JSON-RPC 2.0 string (starting with `{`) or a `barry-mcp` tool name (e.g. `barry_xray_voicing`)
+        request: String,
+        #[arg(long, default_value = "{}")]
+        args: String,
+    },
 }
 
 fn main() {
@@ -1799,6 +1814,51 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     title, key, unrolled_measures, report.ursatz_summary
                 );
                 println!("  {}", report.barry_comparison.commentary);
+            }
+        }
+        Command::TranscribeWav {
+            file,
+            musicxml,
+            json,
+        } => {
+            let bytes = std::fs::read(&file)?;
+            let rep = barry_mcp::transcribe_wav_bytes_to_dual_lens(&bytes)?;
+            if let Some(xp) = musicxml {
+                std::fs::write(&xp, &rep.musicxml)?;
+                println!("Wrote MusicXML: {}", xp.display());
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "Transcribed `{}` ({:.2}s) · {} notes · {} VoSA voices · key {}",
+                    file.display(),
+                    rep.duration_sec,
+                    rep.detected_notes_count,
+                    rep.voices_count,
+                    rep.estimated_key
+                );
+                println!("  Inferred Chart: {}", rep.chord_chart);
+                for (i, x) in rep.voicing_xrays.iter().take(6).enumerate() {
+                    println!("  Win {:>2}: {}", i + 1, x.coach_headline);
+                }
+            }
+        }
+        Command::McpCall { request, args } => {
+            let rpc = if request.trim().starts_with('{') {
+                request
+            } else {
+                let parsed_args: serde_json::Value = serde_json::from_str(&args)?;
+                serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": { "name": request.trim(), "arguments": parsed_args }
+                })
+                .to_string()
+            };
+            if let Some(reply) = barry_mcp::handle_barry_mcp_jsonrpc(&rpc) {
+                println!("{reply}");
             }
         }
     }

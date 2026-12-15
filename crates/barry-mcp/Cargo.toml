@@ -1,0 +1,29 @@
+[package]
+name = "barry-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["mcp", "json-rpc", "music-theory", "jazz", "barry-harris"]
+categories.workspace = true
+description = "Official Model Context Protocol (MCP) JSON-RPC 2.0 server for barry (Wave 5A)"
+
+[lib]
+name = "barry_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "barry-mcp"
+path = "src/main.rs"
+
+[dependencies]
+amadeus-audio = { path = "../../../amadeus/crates/amadeus-audio", default-features = false }
+amadeus-core.workspace = true
+amadeus-io.workspace = true
+amadeus-ml.workspace = true
+amadeus-score.workspace = true
+barry-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

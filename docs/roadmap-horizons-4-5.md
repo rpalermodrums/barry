@@ -1,6 +1,6 @@
 # Next-Generation Roadmap: Horizon 4 & Horizon 5 (`v0.4.0` → `v1.0.0`)
 
-> **Current Milestone (`v0.5.0` Lockstep — ALL of Horizon 4 Complete!):** Horizons 1–4 (Waves 4A–4D) delivered all **14 / 14 locked ADRs** ([`decisions.md`](./decisions.md)), **143 / 143 Rust tests** (`90` `amadeus` + `53` `barry`) + **6 / 6 `@barry-jazz/strudel`**, **`0` clippy/rustdoc warnings**, **11 live web studios + `v0.5.0` Offline PWA**, **GTTM / Schenkerian vs. Barry 3-Parent Structural Reduction** (`reduction.rs` + `prolongation.rs`), **`amadeus-score` v2 (`unroll_repeats`, tuplets, slurs, hairpins) + zero-dep `.abc` & `.mei` 5.0 codecs**, **60 FPS lock-free native `nih-plug` `Editor` GUIs (RGBA + SVG) + runtime `dlopen` `MTS-ESP` Master IPC + cross-OS `plugins.yml` CI**, **`49.8 KB` 6-Bus 32-Voice `amadeus_worklet.wasm` v2**, **Polyphonic CQT Voicing X-Ray Coach**, **2-Hand Piano Masters & `MotifMemory`**, **`amadeus-xenharmonic`**, **MIDI 2.0 UMP `.midi2`**, and **6 Open Educator Curriculum Kits**. **Next up: Horizon 5 (`v0.6.0` → `v1.0.0`)!**
+> **Current Milestone (`v0.7.0` Lockstep — ALL Horizons 1–4 + Horizon 5 Waves 5A & 5B Complete!):** Delivered all **14 / 14 locked ADRs** ([`decisions.md`](./decisions.md)), **152 / 152 Rust tests** (`94` `amadeus` across 12 crates + `58` `barry` across 7 crates) + **6 / 6 `@barry-jazz/strudel`**, **`0` clippy/rustdoc warnings**, **20 deterministic MCP tools** (`amadeus-mcp` + `barry-mcp` over `stdio` & WASM), **out-of-core polyphonic `.wav` audio-to-score transcription (`amadeus-ml`)** & **hard-masked `<32 KB` bebop co-pilot + `barry-ml-sidecar` HTTP server (`barry-ml`)** ([`mcp-and-sidecars.md`](./mcp-and-sidecars.md)), **11 live web studios + `v0.7.0` Offline PWA**, **GTTM / Schenkerian vs. Barry 3-Parent Reduction**, **`amadeus-score` v2 + `.abc`/`.mei` 5.0**, **60 FPS native `nih-plug` `Editor` GUIs + `dlopen` `MTS-ESP` IPC**, **`49.8 KB` 6-Bus `amadeus_worklet.wasm` v2**, **Polyphonic CQT Voicing X-Ray**, **`amadeus-xenharmonic`**, **MIDI 2.0 UMP `.midi2`**, and **6 Open Educator Curriculum Kits**. **Next up: Horizon 5 Waves 5C–5E (`v0.8.0` → `v1.0.0`)!**
 
 Stepping back from `v0.3.0`, a clear structural boundary emerges between what we have already solved (**local/chorus-level algebraic theory, deterministic synthesis, and browser/plugin foundations**) and the two leaps required to turn `amadeus` + `barry` into a **generational standard for musicians, DAW producers, musicologists, and AI systems**:
 
@@ -70,21 +70,22 @@ flowchart LR
 
 ## Horizon 5 (`v0.6.0`–`v1.0.0`): Agentic Grounding, Constrained Neural Sidecars, Collaborative Jam & `1.0`
 
-### Wave 5A — `amadeus-mcp` & `barry-mcp`: Hallucination-Free Music Intelligence for AI Agents
-**Strategic Thesis:** Foundation models routinely hallucinate enharmonic pitch spellings, parallel fifths, unplayable guitar stretches, and Barry Harris diminished parents. `amadeus` + `barry` can become the **universal symbolic music verification and generation tool layer for AI agents**.
+### [x] Wave 5A — `amadeus-mcp` & `barry-mcp`: Hallucination-Free Music Intelligence for AI Agents *(SHIPPED in `v0.7.0`)*
+**Shipped:** Both `#![forbid(unsafe_code)]` JSON-RPC 2.0 MCP servers (`protocolVersion: "2024-11-05"`) live over newline-delimited `stdio`, CLI (`mcp-call`), Python (`PyO3`), and browser WASM (`callAmadeusMcpJson` / `callBarryMcpJson`) — exposing **20 deterministic tools** (`10` `amadeus-mcp` + `10` `barry-mcp`) plus built-in MCP resources & prompts. See **[`docs/mcp-and-sidecars.md`](./mcp-and-sidecars.md)** for ready-to-paste `mcp_config.json` configs!
 
-- **New Crates `amadeus-mcp` & `barry-mcp` (JSON-RPC 2.0 over `stdio` & SSE/WASM)**:
-  - Expose deterministic tools for any MCP client (Claude, Gemini, Antigravity, Cursor, custom agents):
-    - `verify_counterpoint_and_voice_leading`, `realize_figured_bass`, `spell_and_separate_midi`, `reduce_score_hierarchy`
-    - `xray_voicing_barry`, `solve_guitar_sixth_dim`, `compose_verified_concert_chorus`, `audit_bebop_line_parity`, `engrave_musicxml_and_midi2`
-  - Every tool returns both **machine-actionable symbolic artifacts** (`.musicxml`, `.midi2`, Strudel DSL) and **mathematically verified musicological proofs**.
+- [x] **`crates/amadeus-mcp` (10 tools + 3 theory resources + 3 musicology prompts)**:
+  - `amadeus_verify_counterpoint`, `amadeus_realize_figured_bass`, `amadeus_spell_and_separate_midi`, `amadeus_analyze_spiral_and_tonnetz`, `amadeus_reduce_gttm_hierarchy`, `amadeus_xenharmonic_explore`, `amadeus_analyze_pcset_and_row`, `amadeus_convert_notation`, `amadeus_export_midi2_and_mts`, `amadeus_parse_roman_dialect` — testable live in **LAB 9** of `amadeus/lab.html`.
+- [x] **`crates/barry-mcp` (10 tools + 3 resources + 2 prompts)**:
+  - `barry_xray_voicing`, `barry_solve_guitar_fretboard`, `barry_audit_bebop_parity`, `barry_compose_concert_arrangement`, `barry_dual_lens_compare`, `barry_dual_geometry_inspect`, `barry_weimar_solo_forensics`, `barry_import_convert_chart`, `barry_generate_drill`, `barry_transcribe_wav_xray` — testable live in **Tab 4** of `barry/index.html` with 1-click Copy `mcp_config.json`.
 
-### Wave 5B — Optional Out-of-Core Neural Sidecars Under Hard Symbolic Verification (Full ADR-010)
-**Strategic Thesis:** Execute the optional neural tier of ADR-010 without adding a single byte of model weights or non-determinism to `amadeus-core` or `barry-core`.
+### [x] Wave 5B — Optional Out-of-Core Neural Sidecars Under Hard Symbolic Verification (Full ADR-010) *(SHIPPED in `v0.7.0`)*
+**Shipped:** `amadeus-core` and `barry-core` remain 100% pure, deterministic, and weight-free while two new `#![forbid(unsafe_code)]` out-of-core workspace crates execute polyphonic audio transcription and hard-masked bebop co-pilot generation (`152 / 152` Rust tests passing):
 
-- **`amadeus-ml` & `barry-ml` Optional Sidecar Crates (`Candle` / ONNX / Browser WebGPU)**:
-  1. **Local Polyphonic Audio-to-Score Transcription Sidecar**: Drop any raw `.wav`/`.mp3` piano, horn, or guitar recording into `dual-lens.html` or `barry-cli`; local ONNX/WebGPU onset-and-pitch inference feeds directly into `PS13s1` pitch spelling + `VoSA` voice separation + Barry Monk X-Ray.
-  2. **Constrained Neural Groove & Motif Co-Pilot**: Compact `<5 MB` expressive timing & phrase-proposal model connected via Horizon 3's `ExpressiveSidecar` protocol — **hard-masked at every token step** by `barry-core`'s 6th-dim parity, chord-scale lattice, and `validate_sidecar_output` guard.
+- [x] **`crates/amadeus-ml` — Local Polyphonic `.wav` / PCM Audio-to-Score Transcription**:
+  - Multi-frame Hann-windowed log-frequency CQT + Klapuri `2nd..6th` iterative overtone peeling + hysteresis note tracker → `PS13s1` enharmonic spelling → `VoSA` voice separation → `amadeus-score` v2 + MusicXML 4.0 + `.abc` 2.1 (`>= 85%` pitch-class recall verified end-to-end), plus pluggable `TranscriptionBackend` (`CqtKlapuriBackend`) & `ExternalSidecarFrameSpec` for optional ONNX/Candle/WebGPU frame posteriors.
+  - Wired into `dual-lens.html` (`.wav` drag-drop + 1-click **🎙️ Synthesize & Transcribe Demo Jazz `.wav`**), `lab.html` (LAB 9), `barry_transcribe_wav_xray`, CLIs (`transcribe-wav`), and `PyO3`.
+- [x] **`crates/barry-ml` & `barry-ml-sidecar` — Hard-Masked `<32 KB` Groove/Motif Co-Pilot**:
+  - Compact factored Markov-attention co-pilot (`ConstrainedMarkovSidecar` implementing `barry_core::ExpressiveEngine`) hard-masked at every step by `barry-core`'s 6th-dim lattice + `validate_sidecar_output` (`guard_verified: true`, `hard_mask_rejections`), paired with zero-dep HTTP server `barry-ml-sidecar` (`127.0.0.1:9124`, CORS `*`, `GET /health`, `POST /v1/expressive`, `POST /v1/propose`, `POST /v1/mcp`) and live Tab 4 Co-Pilot in `barry/index.html`.
 
 ### Wave 5C — Low-Latency WebRTC Symbolic Jam Rooms (`jam.html` — 12th Studio)
 **Strategic Thesis:** Audio-stream jamming over the internet struggles with bandwidth and codec latency, whereas **symbolic MIDI 2.0 UMP + beat-clock packets** take `<2 KB/s` and render locally in crystal-clear stereo via each player's `amadeus_worklet.wasm`.
@@ -114,5 +115,5 @@ flowchart LR
 |---:|---|---|---|
 | **1** | **✓ [DONE] Wave 4A + 4B** — 6-Bus Real-Time Ensemble `AudioWorklet` (`49.8 KB`), Beat-Lookahead Streaming Jam, 6-Stem Mixer, Polyphonic CQT Chord Coach, 2-Hand Piano Masters & Multi-Chorus `MotifMemory` | **`v0.4.0`** | **Shipped & Verified (`133/133` tests)** — `radio.html` & `practice.html` now stream live on every beat with polyphonic CQT X-Ray. |
 | **2** | **✓ [DONE] Wave 4C + 4D** — GTTM/Schenker Structural Reduction, ABC/MEI + Repeats/Tuplets (`amadeus-score` v2), 60 FPS Native Plugin GUIs, Live `MTS-ESP` IPC & Cross-OS `plugins.yml` | **`v0.5.0`** | **Shipped & Verified (`143/143` tests)** — completes ALL of Horizon 4! |
-| **3** | **Wave 5A + 5B** — `amadeus-mcp` & `barry-mcp` AI Agent Servers + Optional `Candle`/ONNX/WebGPU Audio-to-Score & Groove Sidecars | **`v0.6.0`–`v0.7.0`** | **Next up** — positions `amadeus` + `barry` as the definitive symbolic music engine for the AI ecosystem + local audio transcription X-Ray. |
-| **4** | **Wave 5C + 5D + 5E** — WebRTC Collaborative Jam Room, 1,000-Work Corpus Monograph, Parser Fuzzing, Tauri App & Lockstep `1.0` | **`v0.8.0` → `v1.0.0`** | Multi-player social musicianship, landmark empirical publication, and rock-solid `1.0` public launch. |
+| **3** | **✓ [DONE] Wave 5A + 5B** — `amadeus-mcp` & `barry-mcp` (20 AI Agent Tools) + `amadeus-ml` Polyphonic `.wav` Transcriber + `barry-ml` Hard-Masked Co-Pilot & `barry-ml-sidecar` HTTP Server | **`v0.7.0`** | **Shipped & Verified (`152/152` tests)** — positions `amadeus` + `barry` as the definitive symbolic music engine for AI agents + local `.wav` transcription X-Ray. |
+| **4** | **Wave 5C + 5D + 5E** — WebRTC Collaborative Jam Room, 1,000-Work Corpus Monograph, Parser Fuzzing, Tauri App & Lockstep `1.0` | **`v0.8.0` → `v1.0.0`** | **Next up** — multi-player social musicianship, landmark empirical publication, and rock-solid `1.0` public launch. |

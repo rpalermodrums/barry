@@ -14,32 +14,38 @@ Both repositories share one strict rule: **`amadeus` never depends on `barry`**,
 flowchart TD
   subgraph Targets["Delivery Targets & Interactive Studios"]
     WEB["11 Web Studios + Offline PWA\n(barry-ts 9 pages + amadeus-ts 2 pages)"]
+    MCP["Official MCP AI Agent Servers (Wave 5A)\n(amadeus-mcp & barry-mcp · 20 Tools · stdio/WASM)"]
     STRUDEL["@barry-jazz/strudel (ADR-003)\nOfficial Strudel Combinators"]
     CLI["CLIs\n(amadeus-cli & barry-cli)"]
     PY["Python MIR\n(amadeus-py & barry-py · PyO3 abi3-py311)"]
     PLUG["Native DAW Plugins\n(amadeus-plug & barry-plug · nih-plug CLAP+VST3)"]
   end
 
-  subgraph Barry["barry Workspace v0.5.0 (MIT OR Apache-2.0)"]
-    BC["barry-core (35 modules)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad · Guitar · SM-2 · Benchmark · Dual-Geometry\nVoicing X-Ray · Piano Masters · MotifMemory · Prolongation · Plug GUI"]
-    BW["barry-wasm (116 exports · 1,892 KB)\nwasm-bindgen + GTTM + ABC/MEI + Plug GUI + Bar-Slice + SF2 + MIDI 2.0"]
+  subgraph Barry["barry Workspace v0.7.0 (7 Crates · MIT OR Apache-2.0)"]
+    BC["barry-core (35 modules · Weight-Free)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad · Guitar · SM-2 · Benchmark · Dual-Geometry\nVoicing X-Ray · Piano Masters · MotifMemory · Prolongation · Plug GUI"]
+    BMCP["barry-mcp (10 Tools + Resources + Prompts)\n+ barry-ml (<32 KB Hard-Masked Sidecar & HTTP :9124)"]
+    BW["barry-wasm (120 exports · 2,140 KB)\nwasm-bindgen + MCP + Sidecar + WAV Transcribe + GTTM + SF2 + MIDI 2.0"]
   end
 
-  subgraph Amadeus["amadeus Workspace v0.5.0 (MIT OR Apache-2.0)"]
-    AC["amadeus-core\nSL2(Z) Pitch · Rational Time · GTTM/Schenker Reduction · PS13s1 · 224 Forte\nFux 1st-5th Florid · Chew Spiral Array · VoSA · Dialect · Tuning"]
+  subgraph Amadeus["amadeus Workspace v0.7.0 (12 Crates · MIT OR Apache-2.0)"]
+    AC["amadeus-core (Weight-Free)\nSL2(Z) Pitch · Rational Time · GTTM/Schenker Reduction · PS13s1 · 224 Forte\nFux 1st-5th Florid · Chew Spiral Array · VoSA · Dialect · Tuning"]
+    AMCP["amadeus-mcp (10 Tools + Resources + Prompts)\n+ amadeus-ml (CQT/Klapuri Polyphonic .wav → Score)"]
     AX["amadeus-xenharmonic (ADR-005)\n128-bit EdoSet · Erv Wilson MOS · CPS · Regular Temperaments"]
     AS["amadeus-score v2 (ADR-001 · Wave 4C)\nScore→Part→Measure DOM + unroll_repeats · Tuplets · Slurs · Hairpins"]
     AIO["amadeus-io\nMIDI/MPE · MIDI 2.0 .midi2 · MTS .syx · OSC · MXML 4 · .abc · .mei 5 · .rntxt · **kern"]
     AA["amadeus-audio\nZero-Asset Rhodes/Piano + opt-in rustysynth SF2"]
     AWK["amadeus-worklet v2 (ADR-002 · Wave 4A)\n49.8 KB 6-Bus 32-Voice 512-Slot C-ABI WASM Synth"]
-    AW["amadeus-wasm (1,156 KB)\nwasm-bindgen"]
+    AW["amadeus-wasm (1,413 KB)\nwasm-bindgen + MCP + WAV/PCM Transcriber"]
   end
 
   WEB --> BW
   WEB --> AW
   WEB --> AWK
+  MCP --> BMCP
+  MCP --> AMCP
   STRUDEL --> BW
   CLI --> BC
+  CLI --> BMCP
   CLI --> AIO
   CLI --> AA
   PY --> BC
@@ -49,15 +55,22 @@ flowchart TD
   PLUG --> AC
 
   BW --> BC
+  BW --> BMCP
   BW --> AS
   BW --> AIO
   BW --> AA
   AW --> AC
+  AW --> AMCP
   AW --> AX
   AW --> AS
   AW --> AIO
   AW --> AA
 
+  BMCP --> BC
+  BMCP --> AMCP
+  AMCP --> AC
+  AMCP --> AS
+  AMCP --> AIO
   BC --> AC
   AS --> AC
   AIO --> AC
@@ -233,4 +246,18 @@ Horizon 3 completes all 14 ADRs while preserving a zero-weight deterministic Rus
    - `amadeus-plug::mts_master` dynamically loads ODDSound `libMTS.dylib`/`libMTS.so` via `libc::dlopen`/`dlsym` to broadcast live microtonal tables DAW-wide with graceful `Standby` mode when `libMTS` is absent.
    - `.github/workflows/plugins.yml` in both repos automates macOS Universal (`aarch64`+`x86_64`), Linux `x86_64`, and Windows `x86_64` `.clap` + `.vst3` releases.
 
-- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for Horizon 5 (`v0.6.0`–`v1.0.0`), and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.5.0` publishing.
+## 11. Horizon 5 Waves 5A & 5B (`v0.7.0`) Subsystems: Official MCP Servers & Constrained ML Sidecars
+
+See **[`docs/mcp-and-sidecars.md`](./mcp-and-sidecars.md)** for full tool catalogs, `mcp_config.json` setups, and HTTP API examples.
+
+1. **Official MCP AI Agent Servers (`crates/amadeus-mcp` & `crates/barry-mcp`, `#![forbid(unsafe_code)]`)**:
+   - Both crates implement spec-compliant **Model Context Protocol (`protocolVersion: "2024-11-05"`)** JSON-RPC 2.0 dispatch (`handle_mcp_jsonrpc` / `handle_barry_mcp_jsonrpc`) over newline-delimited `stdio` binaries, CLIs (`mcp-call`), `PyO3`, and browser WASM (`callAmadeusMcpJson` / `callBarryMcpJson`), exposing **20 deterministic tools** (`10` general theory + `10` Barry Harris/jazz) plus built-in MCP resources and prompts.
+   - Live interactive MCP JSON-RPC 2.0 explorers run in-browser in **Tab 4 of `barry/packages/barry-ts/demo/index.html`** and **LAB 9 of `amadeus/packages/amadeus-ts/demo/lab.html`**.
+2. **Out-of-Core Polyphonic `.wav` Audio-to-Score Transcription (`crates/amadeus-ml`, ADR-010)**:
+   - Layers above `amadeus-core`/`score`/`io` without adding weights or non-determinism to core: multi-frame Hann-windowed log-frequency CQT + Klapuri `2nd..6th` iterative overtone peeling + onset/sustain/offset hysteresis tracker → `PS13s1` enharmonic pitch spelling → `VoSA` polyphonic S/A/T/B voice separation → `amadeus-score` v2 `Score` + MusicXML 4.0 + `.abc` 2.1 (`>= 85%` end-to-end pitch-class recall), plus pluggable `TranscriptionBackend` (`CqtKlapuriBackend`) & `ExternalSidecarFrameSpec` for external ONNX/Candle/WebGPU posteriors.
+   - Wired directly into `dual-lens.html` (`.wav` drag-drop + 1-click `synthesizeDemoChordProgressionWav` → `transcribeWavBytesToDualLens`), `lab.html` (LAB 9), `barry_transcribe_wav_xray`, and CLIs (`transcribe-wav`).
+3. **Hard-Masked Bebop Co-Pilot & Local HTTP Sidecar (`crates/barry-ml`, ADR-010)**:
+   - Compact `<32 KB` factored Markov-attention co-pilot (`ConstrainedMarkovSidecar` implementing `barry_core::ExpressiveEngine` + `propose_constrained_sidecar_phrase`), **hard-masked at every token step** by `barry-core`'s 6th-Dim scale lattice and `validate_sidecar_output` (`guard_verified: true`, live `hard_mask_rejections` counter).
+   - Ships with zero-dep `barry-ml-sidecar` (`std::net::TcpListener` on `127.0.0.1:9124`, CORS `*`, serving `GET /health`, `POST /v1/expressive`, `POST /v1/propose`, and `POST /v1/mcp`).
+
+- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for Horizon 5 Waves 5C–5E (`v0.8.0`–`v1.0.0`), and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.7.0` publishing.

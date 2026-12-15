@@ -1122,6 +1122,43 @@ fn render_barry_plug_gui_svg(
     barry_core::render_barry_plug_gui_svg(&snap)
 }
 
+#[pyfunction]
+fn call_barry_mcp_json(jsonrpc_request: &str) -> String {
+    barry_mcp::handle_barry_mcp_jsonrpc(jsonrpc_request).unwrap_or_default()
+}
+
+#[pyfunction]
+#[pyo3(signature = (chord_symbol, next_chord=None, tempo_bpm=152.0, temperature=0.85, seed=1))]
+fn propose_constrained_sidecar_phrase_json(
+    chord_symbol: &str,
+    next_chord: Option<&str>,
+    tempo_bpm: f64,
+    temperature: f64,
+    seed: u32,
+) -> PyResult<String> {
+    let rep = barry_ml::propose_constrained_sidecar_phrase(
+        chord_symbol,
+        next_chord,
+        tempo_bpm,
+        temperature,
+        seed,
+    )
+    .map_err(to_py_err)?;
+    serde_json::to_string(&rep).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn transcribe_wav_bytes_to_dual_lens_json(wav_bytes: &[u8]) -> PyResult<String> {
+    let rep = barry_mcp::transcribe_wav_bytes_to_dual_lens(wav_bytes).map_err(to_py_err)?;
+    serde_json::to_string(&rep).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (chart_text="Dm7 | G7 | Cmaj6 | A7", bpm=112.0))]
+fn synthesize_demo_chord_progression_wav(chart_text: &str, bpm: f64) -> PyResult<Vec<u8>> {
+    barry_mcp::synthesize_demo_chord_progression_wav(chart_text, bpm).map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -1190,5 +1227,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(reduce_dual_lens_hierarchy_json, m)?)?;
     m.add_function(wrap_pyfunction!(parse_abc_or_mei_to_dual_lens_json, m)?)?;
     m.add_function(wrap_pyfunction!(render_barry_plug_gui_svg, m)?)?;
+    m.add_function(wrap_pyfunction!(call_barry_mcp_json, m)?)?;
+    m.add_function(wrap_pyfunction!(propose_constrained_sidecar_phrase_json, m)?)?;
+    m.add_function(wrap_pyfunction!(transcribe_wav_bytes_to_dual_lens_json, m)?)?;
+    m.add_function(wrap_pyfunction!(synthesize_demo_chord_progression_wav, m)?)?;
     Ok(())
 }

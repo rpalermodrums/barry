@@ -1,6 +1,6 @@
-# Lockstep `v0.5.0` Release Checklist (`amadeus` + `barry`)
+# Lockstep `v0.7.0` Release Checklist (`amadeus` + `barry`)
 
-> **Governance:** Implements **ADR-013** (Unified Tri-Target Flagship — `crates.io` + PyPI + npm in Lockstep, including `@barry-jazz/strudel` & `amadeus-xenharmonic`), **ADR-007** (Native `nih-plug` CLAP + VST3 DAW MIDI-FX bundles), and **ADR-014** (Clean-Room `MIT OR Apache-2.0` provenance audit).
+> **Governance:** Implements **ADR-013** (Unified Tri-Target Flagship — `crates.io` + PyPI + npm in Lockstep, including `amadeus-mcp`, `amadeus-ml`, `barry-mcp`, `barry-ml`, `@barry-jazz/strudel` & `amadeus-xenharmonic`), **ADR-010** (weight-free core + out-of-core ML sidecars), **ADR-007** (Native `nih-plug` CLAP + VST3 DAW MIDI-FX bundles), and **ADR-014** (Clean-Room `MIT OR Apache-2.0` provenance audit).
 
 Because `barry` depends on `amadeus` (`amadeus-core`, `amadeus-score`, `amadeus-io`, `amadeus-audio`), releases **must** publish `amadeus` first and `barry` second in strict topological order.
 
@@ -44,14 +44,14 @@ node packages/barry-strudel/test/smoke.mjs
 
 ---
 
-## 2. Version Lockstep Audit (`0.5.0`)
+## 2. Version Lockstep Audit (`0.7.0`)
 
-Verify that every manifest carries `version = "0.5.0"` and complete `crates.io` metadata (`description`, `license`, `repository`, `keywords`, `categories`):
+Verify that every manifest carries `version = "0.7.0"` and complete `crates.io` metadata (`description`, `license`, `repository`, `keywords`, `categories`):
 
 | Repository | Manifests to Verify |
 |---|---|
-| **`amadeus`** | `Cargo.toml` (`[workspace.package]`), `pyproject.toml` (`amadeus-music`), `packages/amadeus-ts/package.json` (`@rpalermodrums/amadeus`), `crates/amadeus-xenharmonic/Cargo.toml`, `crates/amadeus-worklet/Cargo.toml`, `crates/amadeus-plug/Cargo.toml`, `crates/amadeus-py/Cargo.toml` |
-| **`barry`** | `Cargo.toml` (`[workspace.package]`, plus versioned `amadeus-* = { version = "0.5.0", path = "..." }`), `pyproject.toml` (`barry-harmony`), `packages/barry-ts/package.json` (`@rpalermodrums/barry`), `packages/barry-strudel/package.json` (`@barry-jazz/strudel`), `crates/barry-plug/Cargo.toml`, `crates/barry-py/Cargo.toml` |
+| **`amadeus`** (12 crates) | `Cargo.toml` (`[workspace.package]`), `pyproject.toml` (`amadeus-music`), `packages/amadeus-ts/package.json` (`@rpalermodrums/amadeus`), `crates/amadeus-{xenharmonic,mcp,ml,worklet,plug,py}/Cargo.toml` |
+| **`barry`** (7 crates) | `Cargo.toml` (`[workspace.package]`, plus versioned `amadeus-* = { version = "0.7.0", path = "..." }`), `pyproject.toml` (`barry-harmony`), `packages/barry-ts/package.json` (`@rpalermodrums/barry`), `packages/barry-strudel/package.json` (`@barry-jazz/strudel`), `crates/barry-{mcp,ml,plug,py}/Cargo.toml` |
 
 ---
 
@@ -68,6 +68,8 @@ cargo publish -p amadeus-xenharmonic
 cargo publish -p amadeus-score
 cargo publish -p amadeus-io
 cargo publish -p amadeus-audio
+cargo publish -p amadeus-ml
+cargo publish -p amadeus-mcp
 cargo publish -p amadeus-cli
 cargo publish -p amadeus-wasm
 ```
@@ -77,6 +79,8 @@ cargo publish -p amadeus-wasm
 cd /path/to/barry
 cargo publish -p barry-core
 # Wait ~30s for crates.io index propagation
+cargo publish -p barry-ml
+cargo publish -p barry-mcp
 cargo publish -p barry-cli
 cargo publish -p barry-wasm
 ```
@@ -94,13 +98,13 @@ Build & verify cross-platform `abi3` wheels (macOS arm64/x86_64, Linux `manylinu
 cd /path/to/amadeus
 maturin build --release --strip
 # Smoke test wheel in a clean venv, verify `import amadeus` & `.pyi` typing stubs
-maturin upload target/wheels/amadeus_music-0.5.0-*.whl
+maturin upload target/wheels/amadeus_music-0.7.0-*.whl
 
 # 2. barry-harmony
 cd /path/to/barry
 maturin build --release --strip
 # Smoke test wheel in a clean venv, verify `import barry` & `.pyi` typing stubs
-maturin upload target/wheels/barry_harmony-0.5.0-*.whl
+maturin upload target/wheels/barry_harmony-0.7.0-*.whl
 ```
 
 ---
@@ -157,7 +161,7 @@ cd /path/to/barry
 - [ ] Codesign `.clap` and `.vst3` bundles with Developer ID Application certificate (`codesign --force --deep --options runtime --timestamp --sign "$DEV_ID" ...`).
 - [ ] Notarize zipped archives via `xcrun notarytool submit ... --wait` and staple (`xcrun stapler staple`).
 - [ ] Validate plugin scanning & live MIDI pass-through (zero stuck notes, CC123 All Notes Off, mode switch mid-chord) in at least two DAWs (Reaper, Bitwig Studio, Ableton Live, or Logic Pro via AU wrapper).
-- [ ] Verify `.github/workflows/plugins.yml` passes across `macos-latest` (Universal `aarch64`+`x86_64`), `ubuntu-latest`, and `windows-latest`, attaching checksummed `.zip` archives (`SHA256SUMS.txt`) to GitHub Releases `v0.5.0` on both repositories.
+- [ ] Verify `.github/workflows/plugins.yml` passes across `macos-latest` (Universal `aarch64`+`x86_64`), `ubuntu-latest`, and `windows-latest`, attaching checksummed `.zip` archives (`SHA256SUMS.txt`) to GitHub Releases `v0.7.0` on both repositories.
 
 ---
 
@@ -165,9 +169,9 @@ cd /path/to/barry
 
 ```bash
 # Tag & push both repositories after all registries report green
-git -C /path/to/amadeus tag -a v0.5.0 -m "amadeus v0.5.0" && git -C /path/to/amadeus push origin v0.5.0
-git -C /path/to/barry   tag -a v0.5.0 -m "barry v0.5.0"   && git -C /path/to/barry   push origin v0.5.0
+git -C /path/to/amadeus tag -a v0.7.0 -m "amadeus v0.7.0" && git -C /path/to/amadeus push origin v0.7.0
+git -C /path/to/barry   tag -a v0.7.0 -m "barry v0.7.0"   && git -C /path/to/barry   push origin v0.7.0
 ```
 
-- [ ] Smoke-install fresh packages in a scratch environment (`cargo add amadeus-core amadeus-xenharmonic barry-core`, `pip install amadeus-music barry-harmony`, `npm i @rpalermodrums/amadeus @rpalermodrums/barry @barry-jazz/strudel`).
-- [ ] Verify GitHub Releases contain changelog highlights, empirical Dual-Lens benchmark summary ([`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md)), Open Educator Curriculum Kits ([`docs/curriculum/README.md`](./curriculum/README.md)), and plugin bundle checksums.
+- [ ] Smoke-install fresh packages in a scratch environment (`cargo add amadeus-core amadeus-xenharmonic amadeus-mcp amadeus-ml barry-core barry-mcp barry-ml`, `pip install amadeus-music barry-harmony`, `npm i @rpalermodrums/amadeus @rpalermodrums/barry @barry-jazz/strudel`).
+- [ ] Verify GitHub Releases contain changelog highlights, MCP & Sidecar guide ([`docs/mcp-and-sidecars.md`](./mcp-and-sidecars.md)), empirical Dual-Lens benchmark summary ([`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md)), Open Educator Curriculum Kits ([`docs/curriculum/README.md`](./curriculum/README.md)), and plugin bundle checksums.

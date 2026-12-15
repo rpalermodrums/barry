@@ -4,6 +4,8 @@ members = [
     "crates/barry-core",
     "crates/barry-cli",
     "crates/barry-wasm",
+    "crates/barry-mcp",
+    "crates/barry-ml",
 ]
 exclude = [
     "crates/barry-py",
@@ -11,7 +13,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.7.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Ryan Palermo <ryan@ryanpalermo.dev>"]
@@ -34,7 +36,10 @@ amadeus-core = { path = "../amadeus/crates/amadeus-core" }
 amadeus-io = { path = "../amadeus/crates/amadeus-io" }
 amadeus-score = { path = "../amadeus/crates/amadeus-score" }
 amadeus-audio = { path = "../amadeus/crates/amadeus-audio" }
+amadeus-ml = { path = "../amadeus/crates/amadeus-ml" }
 barry-core = { path = "crates/barry-core" }
+barry-mcp = { path = "crates/barry-mcp" }
+barry-ml = { path = "crates/barry-ml" }
 
 [profile.release]
 opt-level = "s"

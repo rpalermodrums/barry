@@ -20,5 +20,7 @@ amadeus-core.workspace = true
 amadeus-io.workspace = true
 amadeus-score.workspace = true
 barry-core.workspace = true
+barry-mcp.workspace = true
+barry-ml.workspace = true
 clap.workspace = true
 serde_json.workspace = true

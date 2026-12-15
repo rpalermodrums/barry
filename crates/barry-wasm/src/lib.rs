@@ -5351,3 +5351,54 @@ pub fn render_barry_plug_gui_svg_js(
     let snap = barry_plug_gui_snapshot(root_pc, scale_idx, mode_idx, &active_midi, None);
     render_barry_plug_gui_svg(&snap)
 }
+
+// ============================================================================
+// Horizon 5 (v0.7.0 — Waves 5A & 5B): Agentic MCP, Constrained Sidecar & WAV-to-Score X-Ray
+// ============================================================================
+
+/// Execute any MCP (`2024-11-05`) JSON-RPC 2.0 request (`initialize`, `tools/list`, `tools/call`,
+/// `resources/list`, `resources/read`, `prompts/list`, `prompts/get`) directly inside WebAssembly!
+#[wasm_bindgen(js_name = "callBarryMcpJson")]
+pub fn call_barry_mcp_json_js(jsonrpc_request: &str) -> String {
+    barry_mcp::handle_barry_mcp_jsonrpc(jsonrpc_request).unwrap_or_default()
+}
+
+/// Propose a hard-masked Markov-attention bebop phrase via `barry-ml` (ADR-010) verified at every
+/// decoding step by `barry-core`'s 6th-Dim scale lattice and `validate_sidecar_output` guard.
+#[wasm_bindgen(js_name = "proposeConstrainedSidecarPhrase")]
+pub fn propose_constrained_sidecar_phrase_js(
+    chord_symbol: &str,
+    next_chord: Option<String>,
+    tempo_bpm: f64,
+    temperature: f64,
+    seed: u32,
+) -> Result<String, JsValue> {
+    let report = barry_ml::propose_constrained_sidecar_phrase(
+        chord_symbol,
+        next_chord.as_deref(),
+        tempo_bpm,
+        temperature,
+        seed,
+    )
+    .map_err(to_js_err)?;
+    serde_json::to_string(&report).map_err(to_js_err)
+}
+
+/// Transcribe raw `.wav` audio bytes through `amadeus-ml` (CQT + Klapuri overtone peeling +
+/// `PS13s1` spelling + `VoSA` voice separation) into Barry Voicing X-Rays, Dual-Lens audit,
+/// and engraved MusicXML 4.0.
+#[wasm_bindgen(js_name = "transcribeWavBytesToDualLens")]
+pub fn transcribe_wav_bytes_to_dual_lens_js(wav_bytes: &[u8]) -> Result<String, JsValue> {
+    let report = barry_mcp::transcribe_wav_bytes_to_dual_lens(wav_bytes).map_err(to_js_err)?;
+    serde_json::to_string(&report).map_err(to_js_err)
+}
+
+/// Synthesize a crisp 4-bar polyphonic jazz progression to 16-bit PCM `.wav` bytes directly in WASM
+/// so users in `dual-lens.html` can test audio-to-score transcription with one click!
+#[wasm_bindgen(js_name = "synthesizeDemoChordProgressionWav")]
+pub fn synthesize_demo_chord_progression_wav_js(
+    chart_text: &str,
+    bpm: f64,
+) -> Result<Vec<u8>, JsValue> {
+    barry_mcp::synthesize_demo_chord_progression_wav(chart_text, bpm).map_err(to_js_err)
+}
