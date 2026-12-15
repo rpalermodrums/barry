@@ -13,7 +13,7 @@ Lightweight (`<15 MB`) native desktop (macOS Universal `.dmg`/`.app`, Windows `.
 
 ```bash
 # 1. Ensure fresh v1.0.0 WASM binaries exist
-wasm-pack build crates/barry-wasm --target web --out-dir packages/barry-ts/pkg
+wasm-pack build crates/barry-wasm --target web --out-dir ../../packages/barry-ts/pkg
 
 # 2. Install Tauri v2 CLI once
 cargo install tauri-cli --version "^2"

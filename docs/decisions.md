@@ -47,8 +47,8 @@
 - **Consequences:** Self-documenting API across `amadeus-core::harmony`, `amadeus-io::romantext`, and `barry::dual_lens`.
 
 ### ADR-005 (Q5): Keep `PCSet` 12-TET Fast (`u16`) + Optional `amadeus-xenharmonic` Crate Later
-- **Status:** Locked — **Option A**
-- **Decision:** Keep `amadeus-core::pcset::PCSet` backed by a 12-bit `u16` bitmask (all 224 Forte classes, 23 Z-pairs, `ToneRow` serialism) and keep microtonal pitch frequencies in `tuning.rs`; reserve N-EDO set-class theory, MOS scales, and Wilson lattices for an optional `amadeus-xenharmonic` crate in Horizon 3.
+- **Status:** Locked — **Option A** *(Shipped in `v1.0.0` via `crates/amadeus-xenharmonic`)*
+- **Decision:** Keep `amadeus-core::pcset::PCSet` backed by a 12-bit `u16` bitmask (all 224 Forte classes, 23 Z-pairs, `ToneRow` serialism) and keep microtonal pitch frequencies in `tuning.rs`; deliver N-EDO set-class theory (`u128` `EdoSet` for `5..=128`-EDO), Erv Wilson MOS scales, Wilson CPS lattices, and Regular Temperaments in the optional `amadeus-xenharmonic` crate.
 - **Consequences:** Zero WASM/PyO3 FFI bloat while preserving a clean expansion path for xenharmonic research.
 
 ### ADR-006 (Q6): "Barry as Rosetta Lens" — Broad Modern Jazz Superset Inside `barry`
@@ -62,8 +62,8 @@
 - **Consequences:** One Rust SSOT runs natively inside Reaper, Bitwig, Ableton Live, FL Studio, and Logic (via AU wrapper) with full CLAP per-note expression.
 
 ### ADR-008 (Q8): Tiered Microtonal Output Standard (MPE → `MTS-ESP` → MIDI 2.0 UMP)
-- **Status:** Locked — **Option A**
-- **Decision:** Deliver microtonality in three clean stages: **MPE MIDI export** now (`encode_mpe_midi_bytes`, shipped), **ODDSound `MTS-ESP` Master** plugin in Horizon 2 for vibrato-safe DAW-wide microtuning, and **MIDI 2.0 UMP** 32-bit per-note pitch in Horizon 3.
+- **Status:** Locked — **Option A** *(All 3 tiers shipped in `v1.0.0`: MPE `.mid`, 408-byte MTS `.syx` + `dlopen` `MTS-ESP` Master IPC in `amadeus-plug`, and Native MIDI 2.0 UMP `.midi2`)*
+- **Decision:** Deliver microtonality in three clean stages: **MPE MIDI export** (`encode_mpe_midi_bytes`), **ODDSound `MTS-ESP` Master** plugin (`amadeus-plug/src/mts_master.rs`) for vibrato-safe DAW-wide microtuning, and **MIDI 2.0 UMP** 32-bit Pitch 7.25 (`amadeus-io/src/midi2.rs`).
 - **Consequences:** Universal DAW compatibility immediately with a clean path beyond MIDI 1.0 channel limits.
 
 ### ADR-009 (Q9): Zero-Asset Rust/WASM DSP Default + Opt-In Local `.sf2` & 10-Ch Web MIDI Pro Mode
@@ -81,10 +81,10 @@
 - **Decision:** Lead `barry`'s user-facing product identity as an interactive practice & jam companion (`radio.html` + `practice.html` + `irealb://` / `.ls` custom chart paste + Web MIDI Trading-4s + live Barry X-Ray & Weimar feedback), supported underneath by DAW/MIDI exports and Python research APIs.
 - **Consequences:** Strongest daily musician habit and lowest onboarding friction.
 
-### ADR-012 (Q12): Hybrid Browser Notation Stack (`VexFlow` Inline + Lazy `Verovio WASM` Full Scores)
-- **Status:** Locked — **Option A**
-- **Decision:** Pair `VexFlow` (lightweight inline chord/voicing/figured-bass/fretboard widgets) with lazy-loaded `Verovio WASM` (fed directly by `amadeus-io::encode_musicxml` / `amadeus-score` for publication-grade multi-bar scores with SVG note-ID playback cursors).
-- **Consequences:** Best visual quality per kilobyte across both flashcards and full printable lead sheets/counterpoint scores.
+### ADR-012 (Q12): Hybrid Browser Notation Stack (Zero-Dep Custom Inline SVG + Lazy `Verovio WASM` Full Scores)
+- **Status:** Locked — **Option A** *(Implemented in `v1.0.0` using zero-dependency custom inline SVG engravers `notation-engine.js` & `guitar-fretboard.js` rather than external `VexFlow`, keeping initial page loads 100% CDN-free while lazy-loading `Verovio WASM` on explicit user click)*
+- **Decision:** Pair instant zero-network inline SVG Grand Staff / counterpoint / guitar fretboard widgets with opt-in lazy-loaded `Verovio WASM` (fed directly by `amadeus-io::encode_musicxml_score` / `amadeus-score` for publication-grade multi-bar scores).
+- **Consequences:** Best visual quality per kilobyte across both flashcards and full printable lead sheets/counterpoint scores with zero unwanted network requests.
 
 ### ADR-013 (Q13): Unified Tri-Target Flagship (`crates.io` + PyPI + npm in Lockstep)
 - **Status:** Locked — **Option A**

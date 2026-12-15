@@ -106,7 +106,7 @@ flowchart LR
 
 ## 3. Zero-Allocation 6-Bus `amadeus-worklet` v2 & Beat-Lookahead Scheduler (ADR-002 · Wave 4A)
 
-Browser audio runs on a real-time thread where JavaScript garbage collection causes clicks and `SharedArrayBuffer` requires `COOP`/`COEP` headers that break static hosts like GitHub Pages. `crates/amadeus-worklet` v2 (`v0.4.0`) delivers a full **6-bus multi-timbral jazz ensemble** in one lean, zero-allocation WASM module:
+Browser audio runs on a real-time thread where JavaScript garbage collection causes clicks and `SharedArrayBuffer` requires `COOP`/`COEP` headers that break static hosts like GitHub Pages. `crates/amadeus-worklet` v2 (`v1.0.0`) delivers a full **6-bus multi-timbral jazz ensemble** in one lean, zero-allocation WASM module:
 
 - **Artifact**: `amadeus/packages/amadeus-ts/pkg/amadeus_worklet.wasm` (**49.8 KB / `50,970` bytes `< 64 KB`**, **`0` WASM imports**, zero heap allocations and zero `exp()`/`sqrt()` calls inside `process()`).
 - **32-Voice 6-Bus DSP Engine**:
@@ -143,7 +143,7 @@ sequenceDiagram
   end
 ```
 
-All four live-audio pages (`lab.html`, `radio.html`, `practice.html`, and `geometry.html`) share this exact `49.8 KB` binary; mid-bar chord/tempo/style changes send `{ type: "clearSchedule" }` for sub-10ms responsiveness while keeping offline HQ WAV/SF2/MIDI/MIDI2/MusicXML export intact.
+All six live-audio pages (`lab.html`, `radio.html`, `jam.html`, `practice.html`, `geometry.html`, and `dual-lens.html`) share this exact `49.8 KB` binary; mid-bar chord/tempo/style changes send `{ type: "clearSchedule" }` for sub-10ms responsiveness while keeping offline HQ WAV/SF2/MIDI/MIDI2/MusicXML export intact.
 
 ---
 
@@ -176,7 +176,7 @@ Notation stays fast and **100% zero-network on initial load** while still delive
 
 1. **Instant Zero-Network Grand Staff SVG**:
    - `barry/packages/barry-ts/demo/notation-engine.js` renders exact spelled diatonic positions, accidentals, ledger lines, barlines, chord symbols, and color-coded Barry voices straight into an inline SVG Grand Staff modal inside `radio.html` and `dual-lens.html`.
-   - `amadeus/packages/amadeus-ts/demo/lab.html` renders an inline 2-voice Grand Staff SVG for 1st/2nd/4th-Species Counterpoint (including cross-barline suspension ties).
+   - `amadeus/packages/amadeus-ts/demo/lab.html` renders an inline 2-voice Grand Staff SVG for Fux 1st–5th (Florid) Species Counterpoint (including cross-barline suspension ties).
 2. **Lossless MusicXML 4.0 Export**:
    - Powered by `amadeus-score` + `amadeus-io::encode_musicxml_score` via `exportJamMusicXml`, `exportChartMusicXml`, and `counterpointToMusicXml` (plus `barry jam --musicxml` / `barry chart --musicxml` in CLI).
 3. **Opt-In Lazy Verovio WASM**:
@@ -186,7 +186,7 @@ Notation stays fast and **100% zero-network on initial load** while still delive
 
 ## 6. Native `nih-plug` CLAP + VST3 DAW MIDI-FX Pipeline (ADR-007)
 
-Both `crates/amadeus-plug` and `crates/barry-plug` wrap the pure-Rust core crates directly inside [`nih-plug`](https://github.com/robbert-vdh/nih-plug) exporting both **CLAP** (`nih_export_clap!`) and **VST3** (`nih_export_vst3!`) with zero GUI dependencies and deterministic audio-thread behavior:
+Both `crates/amadeus-plug` and `crates/barry-plug` wrap the pure-Rust core crates directly inside [`nih-plug`](https://github.com/robbert-vdh/nih-plug) exporting both **CLAP** (`nih_export_clap!`) and **VST3** (`nih_export_vst3!`) with lock-free 60 FPS pure-Rust `Editor` GUIs (zero external GUI crates) and deterministic audio-thread behavior:
 
 ```mermaid
 flowchart LR
@@ -220,7 +220,7 @@ Horizon 3 completes all 14 ADRs while preserving a zero-weight deterministic Rus
 1. **Optional `crates/amadeus-xenharmonic` (ADR-005)**: Keeps `amadeus-core`'s 12-bit `u16` `PCSet` untouched while providing `u128` `EdoSet` (`5..=128`-EDO), Erv Wilson **Moment of Symmetry (`MOS`)** generators & 7 presets (`12`/`19`/`22`/`31`/`53`-EDO), **Wilson CPS** (`Hexany` 6 pitches / 12 edges, `Eikosany` 20 pitches / 90 edges), and rank-2 **Regular Temperament** comma-vanishing proofs (`Meantone`, `Porcupine`, `Miracle`, `Blackwood`).
 2. **Native MIDI 2.0 UMP & `SMF2CLIP` (`.midi2`) Engine (`amadeus-io/src/midi2.rs`, ADR-008)**: Encodes & decodes 64-bit UMP Channel Voice Messages (`MT=0x4`) with 16-bit velocity, Attribute `0x03` Pitch 7.9, and Per-Note Pitch Management (`0x6`) **Pitch 7.25** (`<0.0001¢` verified accuracy, supporting simultaneous 31-EDO enharmonic diesis pitches) — wired to **↓ `.midi2`** downloads in both `amadeus/lab.html` and `barry/radio.html` (`exportJamMidi2Clip`).
 3. **Adaptive Empirical Swing, ReaLJam Band Reactivity & Out-of-Core Sidecar Protocol (`barry-core/src/expressive.rs`, ADR-010)**: Ships a `<50 KB` tempo-vs-swing curve (`60..=320 BPM`), role micro-groove laybacks, `compute_reactive_comping` driving the live Band Reactivity HUD in `practice.html`, and an `ExpressiveSidecarRequest`/`Response` + `validate_sidecar_output` symbolic guardrail so optional out-of-core neural models can never violate harmonic/register invariants.
-4. **Dual-Geometry Interactive Canvas (`geometry.rs` + `demo/geometry.html`) & Offline PWA (`manifest.webmanifest`, `sw.js`, `pwa-register.js`)**: Synchronizes `amadeus` Neo-Riemannian Tonnetz + rotatable 3D Chew Spiral Array Helix alongside `barry`'s rotatable 4D $Q_4$ Diminished Hypercube + Bipolar borrow vectors on a single animated canvas, backed by a network-first Service Worker caching all 11 studios, JS modules, and WASM files for offline iPad/desktop rehearsal.
+4. **Dual-Geometry Interactive Canvas (`geometry.rs` + `demo/geometry.html`) & Offline PWA (`manifest.webmanifest`, `sw.js`, `pwa-register.js`)**: Synchronizes `amadeus` Neo-Riemannian Tonnetz + rotatable 3D Chew Spiral Array Helix alongside `barry`'s rotatable 4D $Q_4$ Diminished Hypercube + Bipolar borrow vectors on a single animated canvas, backed by a network-first Service Worker caching all 12 studios, JS modules, and WASM files for offline iPad/desktop rehearsal.
 5. **Official `@barry-jazz/strudel` (`packages/barry-strudel/`, ADR-003)**: Publishable ESM + TS package exposing `barry6dim`, `borrow`, `supersax`, `tonnetzWalk`, `movementPattern`, and `registerBarryCombinators` for `@strudel/core`.
 
 ## 9. Horizon 4 Wave 4B (`v0.4.0`) Subsystems: Polyphonic CQT X-Ray, Piano Masters & `MotifMemory`

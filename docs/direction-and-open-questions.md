@@ -3,7 +3,7 @@
 > **Status: ✓ 14 / 14 DECISIONS LOCKED** — All strategic forks below have been decided and codified as **ADR-001 through ADR-014** in [`docs/decisions.md`](./decisions.md).  
 > **Interactive Decision Workbench:** Open [`packages/barry-ts/demo/questions.html`](../packages/barry-ts/demo/questions.html) to review the 14 locked selections (pre-selected with **Q1 = Option C**, **Q2–Q14 = Option A**), revise any choice in the future, and click **"Copy Decision Summary (Markdown)"**.
 
-Every Clear Win, Wave 1–2 ADR milestone, and Hardening Pass upgrade has been implemented (**102 Rust tests** across `amadeus` `64` + `barry` `38`, `-D warnings` clippy & rustdoc clean). The **14 Strategic Questions** below — now all **DECIDED** — govern Horizon 2–3 execution across both repositories. See [`docs/architecture.md`](./architecture.md) and [`docs/future-vision.md`](./future-vision.md) for the live system architecture and forward roadmap.
+Every Clear Win, Wave 1–2 ADR milestone, and Horizons 2–5 (`v1.0.0` GA) upgrade has been implemented (**175 Rust tests** across 20 crates: `amadeus` `105` across 13 crates + `barry` `70` across 7 crates, incl. 17 `proptest` fuzz campaigns; `-D warnings` clippy & rustdoc clean). The **14 Strategic Questions** below — all **DECIDED** and shipped — record the option-by-option trade-offs behind each ADR. See [`docs/architecture.md`](./architecture.md) and [`docs/future-vision.md`](./future-vision.md) for the `v1.0.0` GA system architecture.
 
 ---
 
@@ -261,7 +261,7 @@ Every Clear Win, Wave 1–2 ADR milestone, and Hardening Pass upgrade has been i
 **Context:** `symusic` owns fast Python MIDI, `music21` owns academic Python, and `tonal` owns npm TS/JS. `amadeus` + `barry` compile cleanly to Rust, Python, and TS/WASM, but launch docs and registries benefit from a clear flagship story.
 
 - **Option A (Recommended):** **Unified Tri-Target Flagship ("`symusic`-Fast, `music21`-Deep, `tonal`-Easy — Rust Core + PyPI + npm")**.
-  - *Pros:* Showcases the genuine architectural superpower (identical verified results across Rust `crates.io`, Python `amadeus-theory`/`barry-jazz`, and npm `@amadeus-music/core`/`@barry-music/core`) with thin idiomatic wrappers (`amadeus-py` NumPy/dict batch helpers, `amadeus-ts` ergonomic helpers).
+  - *Pros:* Showcases the genuine architectural superpower (identical verified results across Rust `crates.io`, Python `amadeus-music`/`barry-harmony`, and npm `@rpalermodrums/amadeus`, `@rpalermodrums/barry`, & `@barry-jazz/strudel`) with thin idiomatic wrappers (`amadeus-py` Rayon batch helpers, `amadeus-ts`/`barry-ts` ergonomic helpers).
   - *Cons:* Requires disciplined release automation across three package registries simultaneously.
 - **Option B:** **Lead with TypeScript/WASM + Interactive Web Studios** (replacing `tonal` with zero-asset audio + deep theory), keeping Python secondary.
   - *Pros:* Immediate zero-install viral demos on the web.

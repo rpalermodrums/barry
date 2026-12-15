@@ -293,7 +293,7 @@ pub fn compare_progression_dual_lens(
         let is_bro = idx > 0 && are_brothers(&evs[idx - 1].value, chord);
         let parent_hop = match prev_parent {
             None => format!("Anchor {}", parent),
-            Some(pp) if is_bro => {
+            Some(_pp) if is_bro => {
                 barry_same_parent_links += 1;
                 barry_collapsed_moves += 1;
                 format!("Four Brothers ({parent} — same parent!)")

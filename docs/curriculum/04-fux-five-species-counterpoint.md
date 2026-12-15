@@ -19,7 +19,7 @@ By the end of this module, students will be able to:
 ## 2. Guided Studio Walkthrough
 
 1. **Five-Species Counterpoint Lab (`amadeus/lab.html` → Lab 2)**:
-   - Choose the classic **Fux D-Dorian Cantus Firmus**. Generate and audition **1st → 2nd → 3rd → 4th (Suspensions) → 5th (Florid)** species on the live 30 KB Rust/WASM `AudioWorklet`.
+   - Choose the classic **Fux D-Dorian Cantus Firmus**. Generate and audition **1st → 2nd → 3rd → 4th (Suspensions) → 5th (Florid)** species on the live 49.8 KB 6-bus Rust/WASM `AudioWorklet` v2.
    - Inspect the live engraved **2-voice Grand Staff SVG** (exact accidentals, cross-barline suspension ties in green, rhythmic diminutions) and click **↓ MusicXML** to open the 2-part score in MuseScore, Dorico, or Finale.
 2. **Polyphonic Voice Separation (`amadeus/lab.html` → VoSA Inspector)**: Feed a polyphonic chorale chord progression or MIDI excerpt and inspect how `VoSA` partitions overlapping notes into non-crossing SATB streams.
 3. **Core Theory Explorer (`amadeus/index.html`)**: Compare Classical vs. Jazz Roman numeral dialects (`I6` first-inversion triad vs. major 6th) and verify Baroque well-temperaments (`Werckmeister III`, `Vallotti`, `Kirnberger III`).
@@ -29,18 +29,18 @@ By the end of this module, students will be able to:
 ## 3. Printable CLI & MusicXML Worksheet Commands
 
 ```bash
-# 1. Solve Fux D-Dorian across all 5 species and export MusicXML 4.0 worksheets
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- counterpoint --species first
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- counterpoint --species third
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- counterpoint --species fourth
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- counterpoint --species fifth
+# 1. Solve Fux D-Dorian across all 5 species
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- counterpoint --key "D dorian" --species first D4 F4 E4 D4 G4 F4 A4 G4 F4 E4 D4
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- counterpoint --key "D dorian" --species third D4 F4 E4 D4 G4 F4 A4 G4 F4 E4 D4
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- counterpoint --key "D dorian" --species fourth D4 F4 E4 D4 G4 F4 A4 G4 F4 E4 D4
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- counterpoint --key "D dorian" --species fifth D4 F4 E4 D4 G4 F4 A4 G4 F4 E4 D4
 
 # 2. Realize a classic Rule-of-the-Octave / Baroque figured bass line in SATB
 cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- figured-bass \
-  "C3, B2:6, C3, F2:65, G2:7, C3" --key "C major"
+  --key "C major" "C3: B2:6 C3: F2:65 G2:7 C3:"
 
-# 3. Run Chew-Wu VoSA polyphonic voice separation on a MIDI / kern score
-cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- separate-voices
+# 3. Run Chew-Wu VoSA polyphonic voice separation on a MIDI / MusicXML / **kern score
+cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- separate-voices path/to/chorale.krn --max-voices 4
 
 # 4. Contextually spell raw MIDI with Meredith PS13s1 and inspect classical RomanText / **kern
 cargo run --manifest-path ../amadeus/Cargo.toml -p amadeus-cli -- spell 61 63 64 66 68 69 72 73

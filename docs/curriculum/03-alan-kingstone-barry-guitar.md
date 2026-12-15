@@ -20,7 +20,7 @@ By the end of this module, guitarists will be able to:
 ## 2. Guided Studio Walkthrough
 
 1. **Interactive 6-String Neck (`practice.html` → Barry Guitar Neck tab)**:
-   - Select `Cmaj6` on `Drop-2` (`4321` top four strings). Toggle between **Note Names** and **Role Badges** (Root / Chord Tone / Dim7 Passing Tone) and click **Walk Full 8-Chord 6th-Dim Scale Up Neck** to hear the alternating grips on the 30 KB Rust/WASM Rhodes.
+   - Select `Cmaj6` on `Drop-2` (`4321` top four strings). Toggle between **Note Names** and **Role Badges** (Root / Chord Tone / Dim7 Passing Tone) and click **Walk Full 8-Chord 6th-Dim Scale Up Neck** to hear the alternating grips on the 49.8 KB 6-bus Rust/WASM `AudioWorklet` v2.
    - Switch to `Drop-3` (`6432`) and `Drop-2+4` (`6532`) to compare open-voiced guitar spreads, fret spans, and playability ratings across frets `0–17`.
    - Repeat with `Cm6`, `G7`, and `G7b5` (and practice connecting `Dm6` → `G7` → `Cmaj6` on a single string set!).
 2. **Contrary Motion & Under-Melody (`index.html`)**: Practice holding a fixed high-E melody pitch while moving strings `2–4` through alternating 6th-dim and dim7 grips.
@@ -40,7 +40,7 @@ cargo run -p barry-cli -- fret-cycle C --kind minor6 --spread drop2 --max-span 4
 cargo run -p barry-cli -- fret-cycle G --kind dom7 --spread drop2 --max-span 4
 
 # 3. Generate static-melody inner movement & contrary-motion guitar studies
-cargo run -p barry-cli -- under-melody C --kind major6 --melody G4
+cargo run -p barry-cli -- under-melody C --kind major6 --spread drop2 --steps 4
 cargo run -p barry-cli -- contrary C --kind major6 --spread drop2
 
 # 4. Evaluate a Strudel/Alda Barry Movement Mini-DSL exercise

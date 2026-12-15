@@ -1,4 +1,4 @@
-# `barry-plug` — Native CLAP & VST3 Barry Harris MIDI-FX Plugin (`v0.5.0`, ADR-007)
+# `barry-plug` — Native CLAP & VST3 Barry Harris MIDI-FX Plugin (`v1.0.0`, ADR-007)
 
 Real-time native DAW MIDI-FX plugin powered directly by `barry-core` via [`nih-plug`](https://github.com/robbert-vdh/nih-plug) with a **lock-free 60 FPS native `Editor` GUI** (zero external GUI dependencies, zero audio-thread heap allocations, cross-platform macOS Universal / Linux / Windows).
 

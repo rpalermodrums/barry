@@ -47,7 +47,7 @@ cargo run -p barry-cli -- borrow C --kind major6 --count 2
 
 # 5. Voicing X-Ray: decompose a Thelonious Monk retained-borrow voicing
 cargo run -p barry-cli -- monk
-cargo run -p barry-cli -- xray "C3 E3 Bb3 D4 F#4"
+cargo run -p barry-cli -- xray C3 E3 Bb3 D4 F#4
 ```
 
 ---

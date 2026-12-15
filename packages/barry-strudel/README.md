@@ -1,4 +1,4 @@
-# `@barry-jazz/strudel` (`v0.3.0`)
+# `@barry-jazz/strudel` (`v1.0.0`)
 
 Official Barry Harris 6th-Diminished, Borrowing, 5-Horn Supersax, and Neo-Riemannian Tonnetz live-coding combinators for [Strudel](https://strudel.cc/) (`@strudel/core`).
 

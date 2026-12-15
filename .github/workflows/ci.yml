@@ -44,6 +44,8 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: "v0.13.1"
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -52,7 +54,7 @@ jobs:
         run: wasm-pack build crates/barry-wasm --target web --out-dir ../../packages/barry-ts/pkg
       - name: Type-check barry-ts & Strudel bridge
         working-directory: barry/packages/barry-ts
-        run: npx -y typescript@5 tsc --noEmit
+        run: npx --yes --package=typescript@5 tsc --noEmit
 
   python:
     name: Python PyO3 Superset Bindings
