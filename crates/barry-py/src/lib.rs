@@ -7,17 +7,21 @@ use amadeus_core::{
 };
 use amadeus_io::{decode_midi_pitched, decode_musicxml, encode_midi_bytes, MidiOptions, NoteEvent};
 use barry_core::{
-    all_borrows, arrange_solo_piano, barry_chromatic_scale, build_trio_arrangement,
-    builtin_chart_templates, builtin_dual_lens_benchmarks, builtin_standards,
+    all_borrows, analyze_chorus_weimar, analyze_solo_weimar, arrange_solo_piano,
+    barry_chromatic_scale, build_trio_arrangement, builtin_bebop_cells, builtin_chart_templates,
+    builtin_dual_lens_benchmarks, builtin_jazz_grammars, builtin_standards,
     classical_rosetta_catalog, compare_chart_dual_lens, compare_notes_dual_lens,
     contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads, dominant_four_minors,
-    explain_any_voicing, explain_as_borrow, explain_chord_via_rosetta,
-    four_brothers as core_four_brothers, four_resolutions_to_tonic, generate_bebop_line,
-    generate_jam_chorus, generate_phrased_bebop_line, guitar_drop_cycle, lookup_solo_piece,
-    lookup_standard, map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus,
-    move_under_melody, parse_custom_chart, reharmonize_progression, BebopScaleFamily,
-    ChromaticSkipStyle, CompingStyle, FrontlineMode, JamRequest, SixthDimKind, SixthDimScale,
-    SoloMode, SoloStretch, SoloStyle, SpreadKind, TasteProfile,
+    eval_movement_pattern, explain_any_voicing, explain_as_borrow, explain_chord_via_rosetta,
+    export_improvisor_ls, export_ireal_url, four_brothers as core_four_brothers,
+    four_resolutions_to_tonic, generate_bebop_line, generate_jam_chorus, generate_pcfg_solo,
+    generate_phrased_bebop_line, guitar_drop_cycle, improvise_barry_solo_with_taste,
+    learn_grammar_from_notes, lookup_solo_piece, lookup_standard, map_chord_to_scales,
+    modal_rosetta_catalog, monk_voicing_corpus, move_under_melody, parse_custom_chart,
+    parse_improvisor_ls, parse_ireal_url, realize_cell_over_chord, reharmonize_progression,
+    voice_lead_progression_style, BebopScaleFamily, ChromaticSkipStyle, CompingStyle,
+    FrontlineMode, JamRequest, JazzVoicingStyle, PlayerNote, SixthDimKind, SixthDimScale, SoloMode,
+    SoloStretch, SoloStyle, SoloistStyle, SpreadKind, TasteProfile,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -506,7 +510,9 @@ fn jam_midi_bytes(
                 1..=4 => 1,
                 5 => 2,
                 6 => 3,
-                _ => 4,
+                7 => 4,
+                8 => 5,
+                _ => 6,
             };
             TimedEvent::new(
                 n.onset,
@@ -649,6 +655,185 @@ fn compare_musicxml_json(xml_text: &str, window_beats: i64) -> PyResult<String> 
     serde_json::to_string(&rep).map_err(to_py_err)
 }
 
+#[pyfunction]
+fn parse_ireal_url_json(url: &str) -> PyResult<String> {
+    let charts = parse_ireal_url(url).map_err(to_py_err)?;
+    serde_json::to_string(&charts).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (chart_text, composer="Barry Export"))]
+fn export_ireal_url_str(chart_text: &str, composer: &str) -> PyResult<String> {
+    let chart = parse_custom_chart(chart_text).map_err(to_py_err)?;
+    Ok(export_ireal_url(&chart, composer))
+}
+
+#[pyfunction]
+fn parse_improvisor_ls_json(text: &str) -> PyResult<String> {
+    let chart = parse_improvisor_ls(text).map_err(to_py_err)?;
+    serde_json::to_string(&chart).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (chart_text, composer="Barry Export"))]
+fn export_improvisor_ls_str(chart_text: &str, composer: &str) -> PyResult<String> {
+    let chart = parse_custom_chart(chart_text).map_err(to_py_err)?;
+    Ok(export_improvisor_ls(&chart, composer))
+}
+
+#[pyfunction]
+fn analyze_solo_weimar_json(notes_json: &str, total_beats: f64) -> PyResult<String> {
+    let notes: Vec<PlayerNote> = serde_json::from_str(notes_json).map_err(to_py_err)?;
+    let prof = analyze_solo_weimar(&notes, total_beats);
+    serde_json::to_string(&prof).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (slug="autumn-leaves", seed=1))]
+fn weimar_standard_json(slug: &str, seed: u64) -> PyResult<String> {
+    let std = lookup_standard(slug).ok_or_else(|| PyValueError::new_err("unknown standard"))?;
+    let solo = improvise_barry_solo_with_taste(
+        &std.progression,
+        std.start_solo_pitch,
+        SoloistStyle::Bebop,
+        SoloStretch::Develop,
+        TasteProfile::Storyteller,
+        2,
+        seed,
+    );
+    let prof = analyze_chorus_weimar(&solo, std.progression.total_duration().to_f64());
+    serde_json::to_string(&prof).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn list_jazz_grammars_json() -> PyResult<String> {
+    serde_json::to_string(&builtin_jazz_grammars()).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn list_bebop_cells_json() -> PyResult<String> {
+    serde_json::to_string(&builtin_bebop_cells()).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (grammar_name="BarryBebop", chords=vec!["Dm7".into(), "G7".into(), "Cmaj7".into(), "A7alt".into()], beats_per_chord=4, start_pitch="A4", seed=1))]
+fn generate_pcfg_solo_json(
+    grammar_name: &str,
+    chords: Vec<String>,
+    beats_per_chord: i64,
+    start_pitch: &str,
+    seed: u64,
+) -> PyResult<String> {
+    let grammar = builtin_jazz_grammars()
+        .into_iter()
+        .find(|g| g.name.eq_ignore_ascii_case(grammar_name))
+        .unwrap_or_else(|| builtin_jazz_grammars().into_iter().next().unwrap());
+    let dur = Rational::from_int(beats_per_chord.max(1));
+    let mut evs = Vec::with_capacity(chords.len());
+    for (i, sym) in chords.iter().enumerate() {
+        evs.push(TimedEvent::new(
+            Rational::from_int(i as i64) * dur,
+            dur,
+            sym.parse::<Chord>().map_err(to_py_err)?,
+        ));
+    }
+    let prog = Timeline::from_events(evs);
+    let start: Pitch = start_pitch.parse().map_err(to_py_err)?;
+    let notes = generate_pcfg_solo(&grammar, &prog, start, seed).map_err(to_py_err)?;
+    serde_json::to_string(&notes).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (cell_id, chord_symbol="G7", anchor_pitch="B4"))]
+fn realize_bebop_cell_json(cell_id: &str, chord_symbol: &str, anchor_pitch: &str) -> PyResult<String> {
+    let cell = builtin_bebop_cells()
+        .into_iter()
+        .find(|c| c.id.eq_ignore_ascii_case(cell_id))
+        .ok_or_else(|| PyValueError::new_err(format!("unknown bebop cell `{cell_id}`")))?;
+    let chord: Chord = chord_symbol.parse().map_err(to_py_err)?;
+    let anchor: Pitch = anchor_pitch.parse().map_err(to_py_err)?;
+    let notes = realize_cell_over_chord(&cell, &chord, anchor);
+    serde_json::to_string(&notes).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (name, notes_json, chords, beats_per_chord=4))]
+fn learn_grammar_from_take_json(
+    name: &str,
+    notes_json: &str,
+    chords: Vec<String>,
+    beats_per_chord: i64,
+) -> PyResult<String> {
+    let notes: Vec<PlayerNote> = serde_json::from_str(notes_json).map_err(to_py_err)?;
+    let dur = Rational::from_int(beats_per_chord.max(1));
+    let mut evs = Vec::with_capacity(chords.len());
+    for (i, sym) in chords.iter().enumerate() {
+        evs.push(TimedEvent::new(
+            Rational::from_int(i as i64) * dur,
+            dur,
+            sym.parse::<Chord>().map_err(to_py_err)?,
+        ));
+    }
+    let prog = Timeline::from_events(evs);
+    let g = learn_grammar_from_notes(name, &notes, &prog);
+    serde_json::to_string(&g).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (chords, style="rootless-ab", beats_per_chord=4, low_midi=48, high_midi=76))]
+fn voice_lead_progression_json(
+    chords: Vec<String>,
+    style: &str,
+    beats_per_chord: i64,
+    low_midi: u8,
+    high_midi: u8,
+) -> PyResult<String> {
+    let dur = Rational::from_int(beats_per_chord.max(1));
+    let mut evs = Vec::with_capacity(chords.len());
+    for (i, sym) in chords.iter().enumerate() {
+        evs.push(TimedEvent::new(
+            Rational::from_int(i as i64) * dur,
+            dur,
+            sym.parse::<Chord>().map_err(to_py_err)?,
+        ));
+    }
+    let prog = Timeline::from_events(evs);
+    let slices = voice_lead_progression_style(
+        &prog,
+        JazzVoicingStyle::from_str_loose(style),
+        low_midi,
+        high_midi,
+    );
+    serde_json::to_string(&slices).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (tonic, dsl, kind="major6", spread="drop2", octave=4))]
+fn eval_movement_pattern_json(
+    tonic: &str,
+    dsl: &str,
+    kind: &str,
+    spread: &str,
+    octave: i16,
+) -> PyResult<String> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_py_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let start = sd.chord_at(0, parse_spread(spread), octave);
+    let tl = eval_movement_pattern(&start, &sd, dsl).map_err(to_py_err)?;
+    let rows: Vec<(f64, f64, Vec<String>)> = tl
+        .events()
+        .iter()
+        .map(|ev| {
+            (
+                ev.onset.to_f64(),
+                ev.duration.to_f64(),
+                ev.value.pitches().iter().map(|p| p.to_string()).collect(),
+            )
+        })
+        .collect();
+    serde_json::to_string(&rows).map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -687,5 +872,18 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compare_chart_json, m)?)?;
     m.add_function(wrap_pyfunction!(compare_midi_json, m)?)?;
     m.add_function(wrap_pyfunction!(compare_musicxml_json, m)?)?;
+    m.add_function(wrap_pyfunction!(parse_ireal_url_json, m)?)?;
+    m.add_function(wrap_pyfunction!(export_ireal_url_str, m)?)?;
+    m.add_function(wrap_pyfunction!(parse_improvisor_ls_json, m)?)?;
+    m.add_function(wrap_pyfunction!(export_improvisor_ls_str, m)?)?;
+    m.add_function(wrap_pyfunction!(analyze_solo_weimar_json, m)?)?;
+    m.add_function(wrap_pyfunction!(weimar_standard_json, m)?)?;
+    m.add_function(wrap_pyfunction!(list_jazz_grammars_json, m)?)?;
+    m.add_function(wrap_pyfunction!(list_bebop_cells_json, m)?)?;
+    m.add_function(wrap_pyfunction!(generate_pcfg_solo_json, m)?)?;
+    m.add_function(wrap_pyfunction!(realize_bebop_cell_json, m)?)?;
+    m.add_function(wrap_pyfunction!(learn_grammar_from_take_json, m)?)?;
+    m.add_function(wrap_pyfunction!(voice_lead_progression_json, m)?)?;
+    m.add_function(wrap_pyfunction!(eval_movement_pattern_json, m)?)?;
     Ok(())
 }

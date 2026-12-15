@@ -233,6 +233,9 @@
         <div style="font-size:0.8rem; color:#fde68a; background:var(--gold-soft); border:1px solid rgba(245,158,11,0.35); padding:8px 11px; border-radius:9px;" id="motifSummaryBox">
           Play 4 bars (or click <strong>🎭 Demo Trade</strong>) to see Barry extract your melodic DNA and answer your exact motif!
         </div>
+        <div style="font-size:0.76rem; color:#bae6fd; background:rgba(56,189,248,0.09); border:1px solid rgba(56,189,248,0.3); padding:7px 10px; border-radius:8px;" id="weimarSummaryBox">
+          📊 <strong>Weimar / Jazzomat Fingerprint</strong>: Play a take to measure Beat-Class Syncopation, Interval Entropy, Midlevel Units &amp; closest historical jazz archetype.
+        </div>
         <ul class="tip-list" id="coachTipsList">
           <li>Tip: Start your phrase with 3–5 clear notes and leave space so Barry can quote &amp; develop your idea!</li>
         </ul>
@@ -501,6 +504,17 @@
       cGuides.textContent = String(a.guide_tone_hits);
       cSpace.textContent = `${Math.round(a.space_ratio * 100)}%`;
       motifSummaryBox.textContent = a.motif_summary;
+      const weimarBox = document.getElementById("weimarSummaryBox");
+      if (weimarBox && resp.weimar) {
+        const w = resp.weimar;
+        const topArch = (w.closest_archetypes && w.closest_archetypes[0])
+          ? `${w.closest_archetypes[0].archetype} (${Math.round(w.closest_archetypes[0].similarity)}%)`
+          : "—";
+        const mlus = (w.midlevel_units || []).map(u => u.category).slice(0, 6).join(" · ") || "Void";
+        weimarBox.innerHTML = w.note_count > 0
+          ? `📊 <strong>Weimar Fingerprint</strong>: Syncopation <strong>${Math.round(w.syncopation_index * 100)}%</strong> · Offbeat <strong>${Math.round(w.offbeat_ratio * 100)}%</strong> · Entropy <strong>${w.interval_entropy_bits.toFixed(2)} bits</strong> · Archetype: <strong>${topArch}</strong><br><span style="color:var(--muted)">MLUs: ${mlus}</span>`
+          : `📊 <strong>Weimar Fingerprint</strong>: 0 notes recorded — play a 4-bar phrase to compute your Beat-Class &amp; MLU profile.`;
+      }
       coachTipsList.innerHTML = a.coaching_tips.map(t => `<li>${t}</li>`).join("");
       answerStratPill.textContent = resp.answerStrategy;
       answerBarsList.innerHTML = resp.answerBarSummaries.map(s => `<div style="padding:5px 8px; border-radius:7px; background:var(--soft); border:1px solid var(--border); color:var(--text)">${s}</div>`).join("");

@@ -9,16 +9,19 @@ use amadeus_io::{
     write_wav_file, MidiOptions, NoteEvent,
 };
 use barry_core::{
-    all_borrows, analyze_progression, arrange_solo_piano, audit_melody, build_trio_arrangement,
-    builtin_chart_templates, builtin_dual_lens_benchmarks, builtin_solo_pieces, builtin_standards,
+    all_borrows, analyze_chorus_weimar, analyze_progression, arrange_solo_piano, audit_melody,
+    build_trio_arrangement, builtin_bebop_cells, builtin_chart_templates,
+    builtin_dual_lens_benchmarks, builtin_jazz_grammars, builtin_solo_pieces, builtin_standards,
     classical_rosetta_catalog, compare_chart_dual_lens, compare_notes_dual_lens,
     contrary_motion_cycle, descend_with_half_steps, dominant_eight_triads, dominant_four_minors,
-    explain_any_voicing, explain_chord_via_rosetta, four_brothers, generate_bebop_line,
-    generate_jam_chorus, guitar_drop_cycle, harmonize_melody, lookup_solo_piece, lookup_standard,
-    map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
-    parse_custom_chart, reharmonize_progression, BebopScaleFamily, CompingStyle, FrontlineMode,
-    HarmonizeConfig, JamRequest, LensRelation, SixthDimKind, SixthDimScale, SoloMode, SoloStretch,
-    SoloStyle, SpreadKind, TasteProfile,
+    eval_movement_pattern, explain_any_voicing, explain_chord_via_rosetta, export_improvisor_ls,
+    export_ireal_url, four_brothers, generate_bebop_line, generate_jam_chorus, generate_pcfg_solo,
+    guitar_drop_cycle, harmonize_melody, improvise_barry_solo_with_taste, lookup_solo_piece,
+    lookup_standard, map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus,
+    move_under_melody, parse_custom_chart, parse_ireal_url, realize_cell_over_chord,
+    reharmonize_progression, voice_lead_progression_style, BebopScaleFamily, CompingStyle,
+    FrontlineMode, HarmonizeConfig, JamRequest, JazzVoicingStyle, LensRelation, SixthDimKind,
+    SixthDimScale, SoloMode, SoloStretch, SoloStyle, SoloistStyle, SpreadKind, TasteProfile,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -377,6 +380,87 @@ enum Command {
         /// List all 6 cross-genre Dual-Lens benchmarks
         #[arg(long)]
         list: bool,
+    },
+    /// Import an iReal Pro URL (`irealb://` / `irealbook://`), Impro-Visor `.ls`, or custom text chart
+    ImportChart {
+        /// Inline `irealb://` URL, `.ls` text, or chart text (omit if using `--file`)
+        input: Option<String>,
+        /// Read chart/URL from a file
+        #[arg(long)]
+        file: Option<PathBuf>,
+    },
+    /// Export a chart (inline, `--file`, or `--template`) to `irealb://` URL or Impro-Visor `.ls`
+    ExportChart {
+        /// Output format: `ireal` or `ls`
+        #[arg(long, default_value = "ireal")]
+        format: String,
+        /// Inline chart string
+        text: Option<String>,
+        /// Read input chart from file
+        #[arg(long)]
+        file: Option<PathBuf>,
+        /// Export a built-in template (e.g. `blue-bossa`, `solar`)
+        #[arg(long)]
+        template: Option<String>,
+        /// Composer metadata field
+        #[arg(long, default_value = "Barry Export")]
+        composer: String,
+    },
+    /// Weimar / Jazzomat empirical solo fingerprint & Midlevel Unit analysis over a built-in standard
+    Weimar {
+        #[arg(default_value = "autumn-leaves")]
+        standard: String,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
+    /// Declarative Impro-Visor-style Probabilistic Jazz Grammar (PCFG) solo generator
+    Grammar {
+        /// Grammar name (`BarryBebop`, `BirdParker`, `MilesSpace`, `ColtraneDigital`)
+        #[arg(long, default_value = "BarryBebop")]
+        name: String,
+        /// List available built-in grammars
+        #[arg(long)]
+        list: bool,
+        /// Chord progression symbols (default: `Dm7 G7 Cmaj7 A7alt`)
+        chords: Vec<String>,
+        #[arg(long, default_value = "A4")]
+        start: String,
+        #[arg(long, default_value_t = 4)]
+        beats_per_chord: i64,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
+    /// Browse and realize Barry Harris / Bebop idiom cells over any chord
+    Cells {
+        /// Realize a specific cell by id (omit to list all 12 cells)
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long, default_value = "G7")]
+        chord: String,
+        #[arg(long, default_value = "B4")]
+        anchor: String,
+    },
+    /// Voice-lead a jazz chord progression (`rootless-ab`, `shell`, `so-what`, `kenny-barron`, `drop2`, `drop3`, `ust`)
+    VoiceProg {
+        #[arg(long, default_value = "rootless-ab")]
+        style: String,
+        #[arg(long, default_value_t = 48)]
+        low_midi: u8,
+        #[arg(long, default_value_t = 76)]
+        high_midi: u8,
+        #[arg(required = true)]
+        chords: Vec<String>,
+    },
+    /// Evaluate a Strudel/Alda-inspired Barry Movement Mini-DSL pattern (`"+1 +1 c(+1,-1) [-1 -1] b1"`)
+    Pattern {
+        tonic: String,
+        dsl: String,
+        #[arg(long, value_enum, default_value_t = ScaleKindArg::Major6)]
+        kind: ScaleKindArg,
+        #[arg(long, value_enum, default_value_t = SpreadArg::Drop2)]
+        spread: SpreadArg,
+        #[arg(long, default_value_t = 4)]
+        octave: i16,
     },
 }
 
@@ -1006,6 +1090,215 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 println!("  + {w}");
             }
         }
+        Command::ImportChart { input, file } => {
+            let raw = if let Some(p) = file {
+                std::fs::read_to_string(&p)?
+            } else if let Some(s) = input {
+                s
+            } else {
+                return Err("provide an inline `irealb://` URL / chart string or `--file <path>`".into());
+            };
+            let trimmed = raw.trim();
+            let lower_head: String = trimmed.chars().take(16).collect::<String>().to_ascii_lowercase();
+            let charts = if lower_head.starts_with("irealb://") || lower_head.starts_with("irealbook://") {
+                parse_ireal_url(trimmed)?
+            } else {
+                vec![parse_custom_chart(trimmed)?]
+            };
+            println!("Decoded {} chart(s):", charts.len());
+            for (ci, c) in charts.iter().enumerate() {
+                println!(
+                    "\n[{}] {} | Key: {} | {} bars ({:.0} beats) | {:.0} BPM",
+                    ci + 1,
+                    c.title,
+                    c.key_label,
+                    c.total_bars,
+                    c.total_beats,
+                    c.default_bpm
+                );
+                for b in c.bars.iter().take(16) {
+                    println!(
+                        "  Bar {:>2} [{}] {:<10} -> {:<22} | {}",
+                        b.bar_index + 1,
+                        b.section_label,
+                        b.chord_symbol,
+                        b.scale_name,
+                        b.movement_hint
+                    );
+                }
+            }
+        }
+        Command::ExportChart {
+            format,
+            text,
+            file,
+            template,
+            composer,
+        } => {
+            let raw = if let Some(slug) = template {
+                builtin_chart_templates()
+                    .into_iter()
+                    .find(|t| t.slug.eq_ignore_ascii_case(&slug))
+                    .ok_or_else(|| format!("unknown template `{slug}`"))?
+                    .chart_text
+            } else if let Some(p) = file {
+                std::fs::read_to_string(&p)?
+            } else if let Some(s) = text {
+                s
+            } else {
+                builtin_chart_templates()[0].chart_text.clone()
+            };
+            let chart = parse_custom_chart(&raw)?;
+            let out = match format.to_ascii_lowercase().as_str() {
+                "ls" | "improvisor" | "impro-visor" => export_improvisor_ls(&chart, &composer),
+                _ => export_ireal_url(&chart, &composer),
+            };
+            println!("{out}");
+        }
+        Command::Weimar { standard, seed } => {
+            let std = lookup_standard(&standard)
+                .ok_or_else(|| format!("unknown standard `{standard}`"))?;
+            let solo = improvise_barry_solo_with_taste(
+                &std.progression,
+                std.start_solo_pitch,
+                SoloistStyle::Bebop,
+                SoloStretch::Develop,
+                TasteProfile::Storyteller,
+                2,
+                seed,
+            );
+            let prof = analyze_chorus_weimar(&solo, std.progression.total_duration().to_f64());
+            println!("=== Weimar / Jazzomat Solo Fingerprint: {} ===", std.title);
+            println!(
+                "Notes: {} | Density: {:.2} notes/beat | Offbeat: {:.1}% | Syncopation: {:.2}",
+                prof.note_count,
+                prof.notes_per_beat,
+                prof.offbeat_ratio * 100.0,
+                prof.syncopation_index
+            );
+            println!(
+                "Stepwise: {:.1}% | Leap: {:.1}% | Interval Entropy: {:.2} bits | Contour: {:?}",
+                prof.stepwise_ratio * 100.0,
+                prof.leap_ratio * 100.0,
+                prof.interval_entropy_bits,
+                prof.global_contour
+            );
+            println!("Beat-Class Histogram [1, 1&, 2, 2&, 3, 3&, 4, 4&]: {:?}",
+                prof.beat_class_histogram.map(|v| (v * 100.0).round() / 100.0)
+            );
+            println!("Midlevel Units ({}):", prof.midlevel_units.len());
+            for (cat, share) in &prof.mlu_category_shares {
+                println!("  {:<15} {:.1}%", cat.label(), share * 100.0);
+            }
+            println!("Closest Historical Archetypes:");
+            for a in &prof.closest_archetypes {
+                println!("  {:.1}%  {:<38} ({}) — {}", a.similarity, a.archetype, a.era, a.rationale);
+            }
+        }
+        Command::Grammar {
+            name,
+            list,
+            chords,
+            start,
+            beats_per_chord,
+            seed,
+        } => {
+            let grammars = builtin_jazz_grammars();
+            if list {
+                println!("Built-in Probabilistic Jazz Grammars (PCFG):");
+                for g in grammars {
+                    println!("  {:<18} ({} rules) — {}", g.name, g.rules.len(), g.description);
+                }
+                return Ok(());
+            }
+            let grammar = grammars
+                .into_iter()
+                .find(|g| g.name.eq_ignore_ascii_case(&name))
+                .ok_or_else(|| format!("unknown grammar `{name}`; use `--list`"))?;
+            let syms = if chords.is_empty() {
+                vec!["Dm7".into(), "G7".into(), "Cmaj7".into(), "A7alt".into()]
+            } else {
+                chords
+            };
+            let prog = build_prog(&syms, beats_per_chord)?;
+            let start_p: Pitch = start.parse()?;
+            let notes = generate_pcfg_solo(&grammar, &prog, start_p, seed)?;
+            println!("PCFG Solo [{}] ({} notes over {}):", grammar.name, notes.len(), syms.join(" | "));
+            for n in notes.iter().take(24) {
+                println!(
+                    "  beat {:>5.2} (dur {:>4.2}): {:<4} [{}] {}",
+                    n.onset.to_f64(),
+                    n.duration.to_f64(),
+                    n.pitch,
+                    n.detail,
+                    n.period_role
+                );
+            }
+        }
+        Command::Cells { id, chord, anchor } => {
+            let cells = builtin_bebop_cells();
+            if let Some(cid) = id {
+                let cell = cells
+                    .into_iter()
+                    .find(|c| c.id.eq_ignore_ascii_case(&cid))
+                    .ok_or_else(|| format!("unknown cell `{cid}`"))?;
+                let ch: Chord = chord.parse()?;
+                let anc: Pitch = anchor.parse()?;
+                let realized = realize_cell_over_chord(&cell, &ch, anc);
+                println!("Cell: {} ({}) over {ch}:", cell.name, cell.origin);
+                for n in realized {
+                    println!("  beat {:>4.2} (dur {:>4.2}): {}", n.onset.to_f64(), n.duration.to_f64(), n.pitch);
+                }
+            } else {
+                println!("Curated 12-Cell Bebop & Jazz Idiom Vault:");
+                for c in cells {
+                    println!("  {:<24} [{:?}] {:<36} ({})", c.id, c.context, c.name, c.origin);
+                }
+            }
+        }
+        Command::VoiceProg {
+            style,
+            low_midi,
+            high_midi,
+            chords,
+        } => {
+            let prog = build_prog(&chords, 4)?;
+            let st = JazzVoicingStyle::from_str_loose(&style);
+            let slices = voice_lead_progression_style(&prog, st, low_midi, high_midi);
+            println!("Voice-Led Jazz Progression ({}):", st.label());
+            for sl in slices {
+                let ps: Vec<String> = sl.pitches.iter().map(|p| p.to_string()).collect();
+                println!(
+                    "  {:<9} [{:<20}] -> [ {} ]  (L1={}st | Barry: {})",
+                    sl.chord_symbol,
+                    sl.style_used,
+                    ps.join(" "),
+                    sl.vl_l1_from_prev,
+                    sl.barry_scale_hint
+                );
+            }
+        }
+        Command::Pattern {
+            tonic,
+            dsl,
+            kind,
+            spread,
+            octave,
+        } => {
+            let spc: SpelledPitchClass = tonic.parse()?;
+            let sd = SixthDimScale::new(spc, kind.into());
+            let start = sd.chord_at(0, spread.into(), octave);
+            let tl = eval_movement_pattern(&start, &sd, &dsl)?;
+            println!("Barry Movement Pattern `{dsl}` in {sd} (start = {start}):");
+            for ev in tl.events() {
+                println!(
+                    "  beat {:>5.2} (dur {:>4.2}): {}",
+                    ev.onset.to_f64(),
+                    ev.duration.to_f64(),
+                    ev.value
+                );
+            }
+        }
     }
     Ok(())
 }
@@ -1053,7 +1346,9 @@ fn run_jam_request(
                     1..=4 => 1,
                     5 => 2,
                     6 => 3,
-                    _ => 4,
+                    7 => 4,
+                    8 => 5,
+                    _ => 6,
                 };
                 TimedEvent::new(
                     n.onset,

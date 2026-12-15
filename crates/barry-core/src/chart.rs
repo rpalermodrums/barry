@@ -467,7 +467,34 @@ fn classify_movement(prev: Option<&Chord>, cur: &Chord, next: Option<&Chord>) ->
 }
 
 /// Parse a custom jazz lead sheet / chord chart string into a [`CustomChart`] with full Barry X-Ray.
+///
+/// Automatically detects and dispatches:
+/// - iReal Pro URLs (`irealb://...` or `irealbook://...`) -> returns first decoded song
+/// - Impro-Visor `.ls` S-expression leadsheets (starting with `(` containing `(title` or `(section`)
+/// - Standard human-friendly Real Book / barline text charts (`| Dm7 | G7 | Cmaj7 |`)
 pub fn parse_custom_chart(input: &str) -> Result<CustomChart, BarryError> {
+    let trimmed = input.trim();
+    let lower_head: String = trimmed.chars().take(16).collect::<String>().to_ascii_lowercase();
+    if lower_head.starts_with("irealb://") || lower_head.starts_with("irealbook://") {
+        let mut songs = crate::chart_interop::parse_ireal_url(trimmed)?;
+        return songs.drain(..).next().ok_or_else(|| {
+            BarryError::InvalidHalfStepRule("iReal URL contained no songs".into())
+        });
+    }
+    if trimmed.starts_with('(')
+        && (trimmed.contains("(title")
+            || trimmed.contains("(TITLE")
+            || trimmed.contains("(section")
+            || trimmed.contains("(SECTION")
+            || trimmed.contains("(part"))
+    {
+        return crate::chart_interop::parse_improvisor_ls(trimmed);
+    }
+    parse_custom_chart_text(input)
+}
+
+/// Core text-chart parser (Real Book barlines, headers, section labels, `%`/`/` repeats).
+pub(crate) fn parse_custom_chart_text(input: &str) -> Result<CustomChart, BarryError> {
     let mut title = String::from("Custom Chart");
     let mut key_override: Option<String> = None;
     let mut bpm: f64 = 144.0;

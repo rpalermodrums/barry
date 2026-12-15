@@ -36,6 +36,9 @@ pub enum FrontlineMode {
     TwoHornSoli,
     /// Supersax / Thad Jones 3-horn Barry 6th-Diminished open-triad shout soli (`voice_index = 5, 6, 7`).
     ThreeHornShout,
+    /// Full 5-horn Supersax / George Shearing big-band block soli: Lead Alto (`5`) + 3 inner Barry
+    /// 6th-Diminished horns (`6..=8`) + Baritone Sax doubling Lead an octave down (`9`, `-12` st).
+    FiveHornSupersax,
     /// Two contrasting front-line soloists trading 4-bar solos (`5` ↔ `6`) + 2-horn harmonized tag!
     DualSoloists,
 }
@@ -52,6 +55,9 @@ impl FrontlineMode {
             "3horn" | "3-horn" | "three-horn" | "three-horn-shout" | "shout" | "supersax" => {
                 Self::ThreeHornShout
             }
+            "5horn" | "5-horn" | "five-horn" | "five-horn-supersax" | "supersax-5" | "big-band" => {
+                Self::FiveHornSupersax
+            }
             "dual" | "dual-soloists" | "battle" | "chase" | "two-soloists" => Self::DualSoloists,
             _ => Self::SingleSoloist,
         }
@@ -63,6 +69,7 @@ impl FrontlineMode {
             Self::CounterpointDuet => "🗣️ Counterpoint Duet (2 Voices)",
             Self::TwoHornSoli => "🎺 2-Horn Barry 6th-Dim Soli",
             Self::ThreeHornShout => "🎷 3-Horn Supersax Shout Soli",
+            Self::FiveHornSupersax => "🎷 5-Horn Supersax Block Soli",
             Self::DualSoloists => "🎙️ Dual Soloists (Horn Chase)",
         }
     }
@@ -73,6 +80,7 @@ impl FrontlineMode {
             Self::CounterpointDuet => "duet",
             Self::TwoHornSoli => "2horn",
             Self::ThreeHornShout => "3horn",
+            Self::FiveHornSupersax => "5horn",
             Self::DualSoloists => "dual",
         }
     }
@@ -199,6 +207,90 @@ pub fn harmonize_barry_horn_below(lead: Pitch, chord: &Chord, count: usize) -> V
     }
 
     chosen.into_iter().map(midi_to_pitch).collect()
+}
+
+/// Build the 4 harmony horns below `lead` for a true 5-Horn Supersax / Big-Band Block Soli:
+/// returns `[alto2, tenor1, tenor2, baritone_sax]` where `baritone_sax == lead - 12` (exact
+/// octave double of Lead!) and all 5 simultaneous voices (`[lead, alto2, tenor1, tenor2, bari]`)
+/// stay strictly `>= 3` semitones apart (zero `< 3` st rubs, using Drop-2 open spread when needed).
+pub fn harmonize_five_horn_supersax(lead: Pitch, chord: &Chord) -> Vec<Pitch> {
+    let lead_m = pitch_midi(lead);
+    let bari_m = (lead_m - 12).max(40);
+    let lead_pc = lead_m.rem_euclid(12) as u8;
+    let scale = primary_barry_scale(chord);
+    let tonic_pcs = scale.tonic_chord().pcset();
+    let dim_pcs = scale.diminished_chord().pcset();
+
+    let pcset = if tonic_pcs.contains(lead_pc) {
+        Some(tonic_pcs)
+    } else if dim_pcs.contains(lead_pc) {
+        Some(dim_pcs)
+    } else {
+        None
+    };
+
+    let mut used = vec![lead_m, bari_m];
+    let mut inner: Vec<i32> = Vec::with_capacity(3);
+    let mut used_pcs = vec![lead_pc];
+
+    // Candidate search order: inside `(bari_m..lead_m)` first (descending), then Drop-2 below `bari_m` down to F#2 (42)
+    let mut search_range: Vec<i32> = ((bari_m + 3)..=(lead_m - 3)).rev().collect();
+    search_range.extend((42..=(bari_m - 3)).rev());
+
+    // Pass 1: Distinct pitch classes strictly from Barry's active 6th-dim chord
+    if let Some(pcs) = pcset {
+        for &m in &search_range {
+            if inner.len() >= 3 {
+                break;
+            }
+            let pc = m.rem_euclid(12) as u8;
+            if pcs.contains(pc)
+                && !used_pcs.contains(&pc)
+                && used.iter().all(|&u| (u - m).abs() >= 3)
+            {
+                inner.push(m);
+                used.push(m);
+                used_pcs.push(pc);
+            }
+        }
+        // Pass 2: Allow doubling a non-lead chord tone in open position if 2-semitone lock-out occurred
+        for &m in &search_range {
+            if inner.len() >= 3 {
+                break;
+            }
+            let pc = m.rem_euclid(12) as u8;
+            if pcs.contains(pc) && pc != lead_pc && used.iter().all(|&u| (u - m).abs() >= 3) {
+                inner.push(m);
+                used.push(m);
+            }
+        }
+    }
+
+    // Pass 3: Chromatic passing lead or extreme register fallback — clean parallel thirds/fourths >= 3st apart
+    for &m in &search_range {
+        if inner.len() >= 3 {
+            break;
+        }
+        let pc = m.rem_euclid(12) as u8;
+        if pc != lead_pc && used.iter().all(|&u| (u - m).abs() >= 3) {
+            inner.push(m);
+            used.push(m);
+        }
+    }
+
+    inner.sort_unstable_by(|a, b| b.cmp(a));
+    let mut out: Vec<Pitch> = inner
+        .into_iter()
+        .map(|m| {
+            Pitch::from_midi(m.clamp(38, 94) as u8, SpellingPreference::Flat)
+                .unwrap_or_else(|_| "C4".parse().unwrap())
+        })
+        .collect();
+    out.push(
+        Pitch::from_midi(bari_m.clamp(38, 94) as u8, SpellingPreference::Flat)
+            .unwrap_or_else(|_| "C3".parse().unwrap()),
+    );
+    out
 }
 
 fn nearest_guide_below(chord: &Chord, ref_midi: i32, max_midi: i32, lo: i32) -> i32 {
@@ -502,6 +594,39 @@ pub fn apply_frontline_arrangement(
                 notes: combined,
                 counter_voice_events: counter_events,
                 ensemble_tag: "🎷 3-Horn Supersax Barry 6th-Diminished Shout Section".into(),
+            }
+        }
+        FrontlineMode::FiveHornSupersax => {
+            let mut combined = Vec::with_capacity(lead_notes.len() * 5);
+            let mut counter_events = Vec::with_capacity(lead_notes.len() * 4);
+            for n in lead_notes {
+                let ch = chord_at_beat(progression, n.onset.to_f64());
+                let harm = harmonize_five_horn_supersax(n.pitch, ch);
+                // harm = [alto2 (v6), tenor1 (v7), tenor2 (v8), baritone_double_lead (v9)]
+                for (hi, &hp) in harm.iter().enumerate() {
+                    counter_events.push((n.onset.to_f64(), hp));
+                    let vel_drop = match hi {
+                        0 => 8,
+                        1 => 11,
+                        2 => 13,
+                        _ => 6, // Baritone doubling Lead sits warmly anchored on bottom!
+                    };
+                    combined.push(JamNote {
+                        onset: n.onset,
+                        duration: n.duration,
+                        pitch: hp,
+                        velocity: n.velocity.saturating_sub(vel_drop).max(54),
+                        voice_index: 6 + hi,
+                    });
+                }
+                combined.push(n);
+            }
+            combined.sort_by(|a, b| a.onset.cmp(&b.onset));
+            FrontlineArrangement {
+                notes: combined,
+                counter_voice_events: counter_events,
+                ensemble_tag: "🎷 5-Horn Supersax Barry 6th-Dim Block Soli (Alto·Alto·Tenor·Tenor·Bari -8va)"
+                    .into(),
             }
         }
         FrontlineMode::DualSoloists => {

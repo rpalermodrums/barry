@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::jam::JamNote;
 use crate::sixth_dim::map_chord_to_scales;
+use crate::weimar::{analyze_solo_weimar, WeimarSoloProfile};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct PlayerNote {
@@ -37,6 +38,7 @@ pub struct PlayerTakeAudit {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReactiveTradeResponse {
     pub audit: PlayerTakeAudit,
+    pub weimar_profile: WeimarSoloProfile,
     pub answer_start_bar: usize,
     pub answer_bar_count: usize,
     pub answer_strategy: String,
@@ -351,6 +353,8 @@ pub fn respond_to_player_fours(
         ));
     }
 
+    let weimar_profile = analyze_solo_weimar(&sorted, trade_beats);
+
     ReactiveTradeResponse {
         audit: PlayerTakeAudit {
             note_count: sorted.len(),
@@ -364,6 +368,7 @@ pub fn respond_to_player_fours(
             motif_summary,
             coaching_tips: tips,
         },
+        weimar_profile,
         answer_start_bar,
         answer_bar_count: bars,
         answer_strategy,

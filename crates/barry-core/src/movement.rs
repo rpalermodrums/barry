@@ -2,8 +2,8 @@
 //! independent voice deltas, 2/3-voice reductions, and Viterbi DP melody harmonization.
 
 use amadeus_core::{
-    analyze_voice_leading, Chord, Fretboard, FretboardVoicing, Interval, Pitch, TimedEvent,
-    Timeline, Voicing,
+    analyze_voice_leading, Chord, Fretboard, FretboardVoicing, Interval, Pitch, Rational,
+    TimedEvent, Timeline, Voicing,
 };
 use serde::{Deserialize, Serialize};
 
@@ -427,4 +427,196 @@ fn unary_cost(slice: &HarmonizedSlice, cfg: &HarmonizeConfig) -> f64 {
         cost += 4.0;
     }
     cost
+}
+
+// ============================================================================
+// Strudel / Alda-Inspired Barry Movement Mini-DSL
+// ============================================================================
+
+#[derive(Debug, Clone)]
+enum DslNode {
+    Atom(String),
+    Group(Vec<DslNode>),
+}
+
+fn parse_dsl_nodes(input: &str) -> Result<Vec<DslNode>, BarryError> {
+    let chars: Vec<char> = input.chars().collect();
+    let mut pos = 0usize;
+
+    fn parse_seq(chars: &[char], pos: &mut usize, stop_bracket: bool) -> Result<Vec<DslNode>, BarryError> {
+        let mut nodes = Vec::new();
+        while *pos < chars.len() {
+            let c = chars[*pos];
+            if c.is_whitespace() {
+                *pos += 1;
+            } else if c == '[' {
+                *pos += 1;
+                let inner = parse_seq(chars, pos, true)?;
+                if inner.is_empty() {
+                    return Err(BarryError::InvalidMovement("empty `[...]` subdivision in movement DSL".into()));
+                }
+                nodes.push(DslNode::Group(inner));
+            } else if c == ']' {
+                if stop_bracket {
+                    *pos += 1;
+                    return Ok(nodes);
+                } else {
+                    return Err(BarryError::InvalidMovement("unmatched `]` in movement DSL".into()));
+                }
+            } else {
+                let start = *pos;
+                let mut paren_depth = 0usize;
+                while *pos < chars.len() {
+                    let ch = chars[*pos];
+                    if ch == '(' {
+                        paren_depth += 1;
+                    } else if ch == ')' {
+                        paren_depth = paren_depth.saturating_sub(1);
+                    } else if paren_depth == 0 && (ch.is_whitespace() || ch == '[' || ch == ']') {
+                        break;
+                    }
+                    *pos += 1;
+                }
+                nodes.push(DslNode::Atom(chars[start..*pos].iter().collect()));
+            }
+        }
+        if stop_bracket {
+            return Err(BarryError::InvalidMovement("unclosed `[` in movement DSL".into()));
+        }
+        Ok(nodes)
+    }
+
+    parse_seq(&chars, &mut pos, false)
+}
+
+fn apply_dsl_atom(
+    atom: &str,
+    cur: &Voicing,
+    start: &Voicing,
+    scale: &SixthDimScale,
+) -> Result<Option<Voicing>, BarryError> {
+    let tok = atom.trim();
+    if tok == "~" {
+        return Ok(None);
+    }
+    if tok == "." || tok.eq_ignore_ascii_case("hold") || tok == "0" {
+        return Ok(Some(cur.clone()));
+    }
+    if tok.eq_ignore_ascii_case("reset") || tok.eq_ignore_ascii_case("r") {
+        return Ok(Some(start.clone()));
+    }
+    // Parallel signed integer step: `+1`, `-2`, `1`
+    if let Ok(delta) = tok.parse::<i32>() {
+        return Ok(Some(step_parallel(cur, scale, delta)?));
+    }
+    // Contrary motion: `c(+1,-1)` or `c(1, -1)`
+    if let Some(inner) = tok
+        .strip_prefix("c(")
+        .or_else(|| tok.strip_prefix("C("))
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
+        if parts.len() != 2 {
+            return Err(BarryError::InvalidMovement(format!(
+                "contrary op `{tok}` requires 2 deltas `c(upper,lower)`"
+            )));
+        }
+        let up: i32 = parts[0]
+            .parse()
+            .map_err(|_| BarryError::InvalidMovement(format!("invalid upper delta in `{tok}`")))?;
+        let lo: i32 = parts[1]
+            .parse()
+            .map_err(|_| BarryError::InvalidMovement(format!("invalid lower delta in `{tok}`")))?;
+        let split = (cur.len() / 2).max(1);
+        return Ok(Some(step_contrary(cur, scale, up, lo, split)?));
+    }
+    // Per-voice deltas: `v(0,0,+1,+1)`
+    if let Some(inner) = tok
+        .strip_prefix("v(")
+        .or_else(|| tok.strip_prefix("V("))
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        let deltas: Vec<i32> = inner
+            .split(',')
+            .map(|p| {
+                p.trim()
+                    .parse::<i32>()
+                    .map_err(|_| BarryError::InvalidMovement(format!("invalid voice delta `{p}` in `{tok}`")))
+            })
+            .collect::<Result<_, _>>()?;
+        return Ok(Some(move_voices(cur, scale, &deltas)?));
+    }
+    // Borrow 1/2/3 notes: `b1`, `b2`, `b3`
+    if let Some(rest) = tok.strip_prefix('b').or_else(|| tok.strip_prefix('B')) {
+        if let Ok(cnt) = rest.parse::<u8>() {
+            if (1..=3).contains(&cnt) {
+                let b = all_borrows(cur, scale, cnt).into_iter().next().ok_or_else(|| {
+                    BarryError::InvalidMovement(format!("no valid {cnt}-note borrow from {cur}"))
+                })?;
+                return Ok(Some(b.voicing));
+            }
+        }
+    }
+    Err(BarryError::InvalidMovement(format!(
+        "unknown movement DSL token `{tok}` (expected `±n`, `c(u,l)`, `v(...)`, `b1`..`b3`, `.`, `~`, or `[...]`)"
+    )))
+}
+
+/// Evaluate a Strudel/Alda-inspired Barry Harris voice-movement pattern into an exact rational [`Timeline<Voicing>`].
+///
+/// Syntax (each top-level token occupies `1` beat; `[...]` subdivides its slot equally using `amadeus_core::Rational`):
+/// - `±n` (e.g. `+1`, `-1`, `+2`): parallel step through `scale`
+/// - `c(u,l)` (e.g. `c(+1,-1)`): contrary motion (`upper` voices by `u`, `lower` voices by `l`)
+/// - `v(d0,d1,...)` (e.g. `v(0,0,+1,+1)`): independent per-voice deltas
+/// - `b1`, `b2`, `b3`: 1-, 2-, or 3-note Barry borrowing inside `scale`
+/// - `.` / `0`: hold current voicing; `r`: reset to `start`; `~`: rest
+/// - `[a b ...]`: equal rational subdivision (nestable)
+pub fn eval_movement_pattern(
+    start: &Voicing,
+    scale: &SixthDimScale,
+    dsl: &str,
+) -> Result<Timeline<Voicing>, BarryError> {
+    let nodes = parse_dsl_nodes(dsl)?;
+    if nodes.is_empty() {
+        return Err(BarryError::InvalidMovement(
+            "empty movement pattern DSL".into(),
+        ));
+    }
+
+    let mut events: Vec<TimedEvent<Voicing>> = Vec::new();
+    let mut cur = start.clone();
+    let mut onset = Rational::ZERO;
+
+    fn eval_list(
+        nodes: &[DslNode],
+        slot_dur: Rational,
+        cur: &mut Voicing,
+        start: &Voicing,
+        scale: &SixthDimScale,
+        onset: &mut Rational,
+        events: &mut Vec<TimedEvent<Voicing>>,
+    ) -> Result<(), BarryError> {
+        for node in nodes {
+            match node {
+                DslNode::Atom(tok) => {
+                    if let Some(next_v) = apply_dsl_atom(tok, cur, start, scale)? {
+                        events.push(TimedEvent::new(*onset, slot_dur, next_v.clone()));
+                        *cur = next_v;
+                    }
+                    *onset = *onset + slot_dur;
+                }
+                DslNode::Group(children) => {
+                    let sub_dur = slot_dur
+                        * Rational::new(1, children.len() as i64).map_err(|_| {
+                            BarryError::InvalidMovement("invalid subdivision length".into())
+                        })?;
+                    eval_list(children, sub_dur, cur, start, scale, onset, events)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    eval_list(&nodes, Rational::ONE, &mut cur, start, scale, &mut onset, &mut events)?;
+    Ok(Timeline::from_events(events))
 }

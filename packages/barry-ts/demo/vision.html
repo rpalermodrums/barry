@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Future Vision · amadeus + barry Dual-Engine Architecture &amp; Roadmap</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b12'/%3E%3Ccircle cx='12' cy='16' r='6' fill='none' stroke='%2338bdf8' stroke-width='2.4'/%3E%3Ccircle cx='20' cy='16' r='6' fill='none' stroke='%23f59e0b' stroke-width='2.4'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0c0b12;
+      --bg-soft: #13111c;
+      --card: #181524;
+      --card-hi: #211d31;
+      --border: #2c2740;
+      --text: #f3f0ea;
+      --muted: #9e97b3;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.14);
+      --sky: #38bdf8;
+      --sky-soft: rgba(56, 189, 248, 0.14);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.14);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.14);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.15);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 80% 45% at 15% 0%, rgba(56, 189, 248, 0.11), transparent 60%),
+        radial-gradient(ellipse 80% 45% at 85% 0%, rgba(245, 158, 11, 0.11), transparent 60%),
+        radial-gradient(ellipse 60% 35% at 50% 45%, rgba(167, 139, 250, 0.06), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    a { color: inherit; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84em;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: #e9e4f8;
+    }
+
+    /* Sticky Studio Navbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(12, 11, 18, 0.90);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 850; letter-spacing: -0.02em; font-size: 1rem; }
+    .brand .ama { color: var(--sky); }
+    .brand .plus { color: var(--muted); font-weight: 600; }
+    .brand .bar { color: var(--gold); }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .nav-link {
+      color: var(--muted); text-decoration: none; font-size: 0.78rem; font-weight: 650;
+      padding: 5px 10px; border-radius: 999px; border: 1px solid transparent; transition: 0.14s;
+      white-space: nowrap;
+    }
+    .nav-link:hover { color: var(--text); border-color: var(--border); background: var(--card); }
+    .nav-link.active { color: #ddd6fe; border-color: var(--violet); background: var(--violet-soft); }
+    .nav-link.lab-link { border-color: rgba(56, 189, 248, 0.35); color: #bae6fd; background: rgba(56, 189, 248, 0.07); }
+    .nav-link.lab-link:hover { border-color: var(--sky); background: var(--sky-soft); }
+
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 22px 20px 72px; display: flex; flex-direction: column; gap: 22px; }
+
+    /* Pills & Buttons */
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.73rem; font-weight: 750;
+      padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--muted);
+    }
+    .pill.sky { color: #bae6fd; background: var(--sky-soft); border-color: rgba(56,189,248,0.42); }
+    .pill.gold { color: #fde68a; background: var(--gold-soft); border-color: rgba(245,158,11,0.42); }
+    .pill.mint { color: #a7f3d0; background: var(--mint-soft); border-color: rgba(52,211,153,0.42); }
+    .pill.violet { color: #ddd6fe; background: var(--violet-soft); border-color: rgba(167,139,250,0.45); }
+    .pill.rose { color: #fecdd3; background: var(--rose-soft); border-color: rgba(251,113,133,0.42); }
+
+    button {
+      font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card-hi); color: var(--text); padding: 7px 13px; font-weight: 650; font-size: 0.82rem;
+      transition: 0.14s;
+    }
+    button:hover { border-color: var(--violet); transform: translateY(-1px); }
+    button.active { background: var(--violet-soft); border-color: var(--violet); color: #ede9fe; }
+    button.active-sky { background: var(--sky-soft); border-color: var(--sky); color: #e0f2fe; }
+    button.active-gold { background: var(--gold-soft); border-color: var(--gold); color: #fef3c7; }
+    button.active-mint { background: var(--mint-soft); border-color: var(--mint); color: #d1fae5; }
+    .btn-cta {
+      display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+      background: linear-gradient(135deg, #f59e0b, #ea580c); color: #120d06;
+      border-radius: 10px; padding: 10px 18px; font-weight: 850; font-size: 0.88rem;
+      box-shadow: 0 6px 22px rgba(245, 158, 11, 0.25); transition: 0.15s;
+    }
+    .btn-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.09), rgba(167, 139, 250, 0.09), rgba(245, 158, 11, 0.09));
+      border: 1px solid var(--border); border-radius: 16px; padding: 24px 26px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .hero h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 3vw, 2.35rem); letter-spacing: -0.03em; line-height: 1.15; }
+    .hero p { margin: 0; color: var(--muted); font-size: 0.96rem; max-width: 82ch; }
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
+    }
+    @media (max-width: 960px) { .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi {
+      background: rgba(19, 17, 28, 0.86); border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px 14px;
+    }
+    .kpi .kv { font-size: 1.38rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; }
+    .kpi .kl { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    /* Section Card */
+    .section {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .sec-head {
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+      border-bottom: 1px solid rgba(44, 39, 64, 0.75); padding-bottom: 12px;
+    }
+    .sec-head h2 { margin: 0 0 4px; font-size: 1.2rem; letter-spacing: -0.02em; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 0.86rem; max-width: 78ch; }
+
+    /* Thesis Pillars */
+    .pillar-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1024px) { .pillar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .pillar-grid { grid-template-columns: 1fr; } }
+    .pillar {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 14px 15px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .pillar.sky { border-top: 3px solid var(--sky); }
+    .pillar.gold { border-top: 3px solid var(--gold); }
+    .pillar.violet { border-top: 3px solid var(--violet); }
+    .pillar.mint { border-top: 3px solid var(--mint); }
+    .pillar h3 { margin: 0; font-size: 0.94rem; }
+    .pillar p { margin: 0; font-size: 0.81rem; color: var(--muted); line-height: 1.48; }
+
+    /* Architecture SVG Container */
+    .arch-wrap {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .arch-svg { width: 100%; height: auto; display: block; }
+    .arch-node { cursor: pointer; transition: filter 0.15s, opacity 0.15s; }
+    .arch-node:hover { filter: brightness(1.18); }
+    .arch-inspector {
+      background: rgba(24, 21, 36, 0.92); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px; font-size: 0.83rem; color: var(--muted);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .arch-inspector strong { color: var(--text); }
+
+    /* Shipped Clear Wins Grid */
+    .wins-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .wins-grid { grid-template-columns: 1fr; } }
+    .win-card {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .win-card.ama { border-left: 3px solid var(--sky); }
+    .win-card.bar { border-left: 3px solid var(--gold); }
+    .win-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .win-title { font-weight: 800; font-size: 0.92rem; color: var(--text); }
+    .win-files { font-size: 0.76rem; color: var(--sky); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .win-card.bar .win-files { color: #fcd34d; }
+    .win-desc { font-size: 0.81rem; color: var(--muted); line-height: 1.48; margin: 0; }
+    .win-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+
+    /* Filterable Landscape Matrix */
+    .controls-row {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    }
+    .pill-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .search-input {
+      background: var(--bg-soft); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 12px; font-size: 0.82rem; font-family: inherit; min-width: 220px;
+    }
+    .search-input:focus { outline: none; border-color: var(--violet); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-soft); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.81rem; }
+    th {
+      text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
+      color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;
+      background: rgba(24, 21, 36, 0.95);
+    }
+    td { padding: 10px 12px; border-bottom: 1px solid rgba(44, 39, 64, 0.55); vertical-align: top; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(167, 139, 250, 0.06); }
+    .proj-name { font-weight: 800; color: var(--text); display: block; margin-bottom: 2px; }
+    .proj-meta { font-size: 0.72rem; color: var(--muted); }
+    .empty-row { text-align: center; color: var(--muted); padding: 26px !important; }
+
+    /* Multi-Horizon Roadmap */
+    .horizon-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 1000px) { .horizon-grid { grid-template-columns: 1fr; } }
+    .horizon-col {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 17px; display: flex; flex-direction: column; gap: 11px;
+    }
+    .horizon-col.h1 { border-top: 3px solid var(--mint); }
+    .horizon-col.h2 { border-top: 3px solid var(--sky); }
+    .horizon-col.h3 { border-top: 3px solid var(--gold); }
+    .horizon-col.hidden { display: none; }
+    .horizon-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .horizon-col h3 { margin: 0; font-size: 1rem; }
+    .h-item {
+      background: rgba(24, 21, 36, 0.85); border: 1px solid rgba(44, 39, 64, 0.8);
+      border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .h-item strong { font-size: 0.85rem; color: var(--text); }
+    .h-item p { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.44; }
+    .h-item .h-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+
+    /* Footer CTA */
+    .footer-cta {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(167, 139, 250, 0.12));
+      border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 16px;
+      padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    .footer-cta h2 { margin: 0 0 4px; font-size: 1.12rem; }
+    .footer-cta p { margin: 0; font-size: 0.86rem; color: var(--muted); max-width: 68ch; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="ama">amadeus</span>
+      <span class="plus">+</span>
+      <span class="bar">barry</span>
+      <span class="pill violet">🔭 Future Vision</span>
+    </div>
+    <nav class="nav-links" aria-label="Suite Navigation">
+      <a class="nav-link" href="./radio.html">📻 Radio</a>
+      <a class="nav-link" href="./practice.html">🎹 Practice</a>
+      <a class="nav-link" href="./dual-lens.html">⚖️ Dual Lens</a>
+      <a class="nav-link" href="./rosetta.html">🌌 Rosetta</a>
+      <a class="nav-link" href="./story.html">✨ Guided Tour</a>
+      <a class="nav-link" href="./index.html">🎛️ Pro Studio</a>
+      <a class="nav-link active" href="./vision.html">🔭 Vision</a>
+      <a class="nav-link" href="./questions.html">🧭 Questions</a>
+      <a class="nav-link lab-link" href="../../../../amadeus/packages/amadeus-ts/demo/lab.html">🔬 amadeus Lab</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- Hero & Executive Thesis -->
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <h1>Future Vision · <span style="color:var(--sky)">amadeus</span> + <span style="color:var(--gold)">barry</span> Dual-Engine Architecture</h1>
+          <p>
+            Why a decoupled, <code>#![forbid(unsafe_code)]</code> Rust music-theory foundation paired with a formal Barry Harris jazz superset — compiling identically to <strong>CLI</strong>, <strong>Python (PyO3)</strong>, <strong>WebAssembly + TypeScript</strong>, and native <strong>CLAP/VST3</strong> plugins — occupies whitespace no existing music-software stack can match.
+          </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <a class="btn-cta" href="./questions.html">🧭 Open Questions Workbench →</a>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="kv" style="color:var(--mint)">68 / 68</div>
+          <div class="kl">Rust workspace tests passing · 0 warnings (39 amadeus + 29 barry)</div>
+        </div>
+        <div class="kpi">
+          <div class="kv" style="color:var(--violet)">11 Wins</div>
+          <div class="kl">Ecosystem-grade Clear Wins just shipped across both crates</div>
+        </div>
+        <div class="kpi">
+          <div class="kv" style="color:var(--sky)">224 + 23</div>
+          <div class="kl">Complete Forte set classes &amp; Z-pairs verified over all 4,096 PC sets</div>
+        </div>
+        <div class="kpi">
+          <div class="kv" style="color:var(--gold)">6 Formats</div>
+          <div class="kl">MIDI/MPE, MusicXML, RomanText, **kern, irealb://, Impro-Visor .ls</div>
+        </div>
+        <div class="kpi">
+          <div class="kv" style="color:var(--rose)">30+</div>
+          <div class="kl">Competitors &amp; adjacent ecosystems audited across 6 categories</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Executive Thesis Pillars -->
+    <section class="section">
+      <div class="sec-head">
+        <div>
+          <h2>1. Executive Thesis — Closing the Four-Way Split in Music Software</h2>
+          <p>Python MIR tools lack speed &amp; browsers; JS theory packages lack enharmonic rigor &amp; DP solvers; jazz apps lock users into static loops; DSP/live-coding engines treat harmony as flat MIDI arrays.</p>
+        </div>
+        <span class="pill violet">Single Rust SSOT · Dual Theoretical Lenses</span>
+      </div>
+      <div class="pillar-grid">
+        <article class="pillar sky">
+          <h3>📐 Exact SL<sub>2</sub>(ℤ) Algebraic Core</h3>
+          <p><code>amadeus-core</code> represents pitch as exact <code>(fifths, octaves)</code> coordinates and time as exact <code>Rational</code> ratios — verified by <code>proptest</code> group axioms. Enharmonics (<code>F#</code> vs <code>Gb</code>, 31-EDO diesis, Augmented 6ths) never drift.</p>
+        </article>
+        <article class="pillar gold">
+          <h3>🎷 First Formal Barry Harris Engine</h3>
+          <p><code>barry-core</code> is the first mathematically complete, tested, open-source computational realization of Barry Harris's 3 Diminished Parents, 4 Scales of Chords, 16-vertex Q<sub>4</sub> hypercube, Bipolar lattice, and rhythmic-parity bebop grammar.</p>
+        </article>
+        <article class="pillar violet">
+          <h3>⚖️ Head-to-Head Dual-Lens Synthesis</h3>
+          <p>Sharing one pitch/time substrate lets <code>amadeus</code> (functional / Neo-Riemannian / Forte) and <code>barry</code> (6th-diminished / 3-parent genesis / Weimar MLU) analyze the <em>exact same music</em> side by side.</p>
+        </article>
+        <article class="pillar mint">
+          <h3>🚀 Write Once, Audition Everywhere</h3>
+          <p>Zero OS/FFI dependencies in core crates yield bit-identical theory across native Rust CLI, <code>PyO3</code> Python MIR wheels, browser WASM + Web Audio studios, and Horizon 2 <code>nih-plug</code> CLAP/VST3 DAW plugins.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive Architecture Diagram -->
+    <section class="section">
+      <div class="sec-head">
+        <div>
+          <h2>2. Decoupled Dual-Engine Architecture Blueprint</h2>
+          <p>Click any architectural layer below to inspect its ownership, exported crates, and decoupling guarantees.</p>
+        </div>
+        <span class="pill mint">MIT OR Apache-2.0 · Zero Reverse Coupling</span>
+      </div>
+
+      <div class="arch-wrap">
+        <svg class="arch-svg" viewBox="0 0 1120 430" role="img" aria-label="amadeus and barry decoupled dual-engine architecture diagram">
+          <defs>
+            <linearGradient id="gSky" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.06"/>
+            </linearGradient>
+            <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.06"/>
+            </linearGradient>
+            <linearGradient id="gViolet" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.06"/>
+            </linearGradient>
+            <linearGradient id="gMint" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#34d399" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#34d399" stop-opacity="0.06"/>
+            </linearGradient>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c7399"/>
+            </marker>
+          </defs>
+
+          <!-- Top Tier: Delivery & Studio Targets -->
+          <g class="arch-node" data-layer="targets" tabindex="0">
+            <rect x="24" y="16" width="1072" height="76" rx="12" fill="url(#gViolet)" stroke="#a78bfa" stroke-width="1.5"/>
+            <text x="44" y="42" fill="#ede9fe" font-size="14" font-weight="800">DELIVERY TARGETS &amp; INTERACTIVE STUDIOS</text>
+            <text x="44" y="65" fill="#c4b5fd" font-size="12">Web Studios (radio · practice · dual-lens · rosetta · lab)  │  CLI (amadeus-cli / barry-cli)  │  Python MIR (PyO3 abi3-py311)</text>
+            <rect x="755" y="29" width="322" height="48" rx="8" fill="#181524" stroke="#a78bfa" stroke-dasharray="4 3"/>
+            <text x="770" y="50" fill="#ddd6fe" font-size="11.5" font-weight="750">Horizon 2 DAW &amp; Live Bridges</text>
+            <text x="770" y="67" fill="#9e97b3" font-size="11">nih-plug CLAP/VST3 · Live 12 .amxd · Link + OSC</text>
+          </g>
+
+          <!-- Arrows Top -> Mid -->
+          <line x1="295" y1="92" x2="295" y2="122" stroke="#7c7399" stroke-width="1.8" marker-end="url(#arr)"/>
+          <line x1="825" y1="92" x2="825" y2="122" stroke="#7c7399" stroke-width="1.8" marker-end="url(#arr)"/>
+
+          <!-- Middle Left: barry-core Superset -->
+          <g class="arch-node" data-layer="barry" tabindex="0">
+            <rect x="24" y="124" width="530" height="126" rx="12" fill="url(#gGold)" stroke="#f59e0b" stroke-width="1.6"/>
+            <text x="44" y="150" fill="#fde68a" font-size="14.5" font-weight="850">barry-core · Barry Harris &amp; Modern Jazz Superset</text>
+            <text x="44" y="172" fill="#f3f0ea" font-size="11.8">• Chromatic Genesis, 3 Dim + 4 Aug Parents, Q4 Hypercube, Bipolar Lattice</text>
+            <text x="44" y="191" fill="#f3f0ea" font-size="11.8">• 4 Scales of Chords, 1/2/3-Note Borrowing, Monk X-Ray, Rosetta Dual-Lens</text>
+            <text x="44" y="210" fill="#fcd34d" font-size="11.8">• NEW: irealb:// &amp; .ls Interop · Weimar MLU · PCFG &amp; Learner · 12-Cell Vault</text>
+            <text x="44" y="229" fill="#fcd34d" font-size="11.8">• NEW: Rootless A/B Voicings · 5-Horn Supersax Block · Movement Mini-DSL</text>
+          </g>
+
+          <!-- Middle Right: amadeus-io & amadeus-audio -->
+          <g class="arch-node" data-layer="io" tabindex="0">
+            <rect x="576" y="124" width="520" height="126" rx="12" fill="url(#gMint)" stroke="#34d399" stroke-width="1.6"/>
+            <text x="596" y="150" fill="#a7f3d0" font-size="14.5" font-weight="850">amadeus-io &amp; amadeus-audio · Codecs &amp; Zero-Asset DSP</text>
+            <text x="596" y="172" fill="#f3f0ea" font-size="11.8">• MIDI (.mid) + PS13s1 Spelled MIDI Decode + MusicXML + LilyPond + WAV</text>
+            <text x="596" y="191" fill="#a7f3d0" font-size="11.8">• NEW: Microtonal MPE MIDI Export (±0.35c verified on 5-limit JI &amp; 31-EDO)</text>
+            <text x="596" y="210" fill="#a7f3d0" font-size="11.8">• NEW: RomanText (.rntxt) &amp; Multi-Spine Humdrum **kern Corpus Codecs</text>
+            <text x="596" y="229" fill="#f3f0ea" font-size="11.8">• Zero-Asset Rhodes/Piano DSP + rustysynth SF2 (H1: C-ABI WASM Worklet)</text>
+          </g>
+
+          <!-- Arrows Mid -> Foundation -->
+          <line x1="295" y1="250" x2="295" y2="278" stroke="#7c7399" stroke-width="1.8" marker-end="url(#arr)"/>
+          <line x1="825" y1="250" x2="825" y2="278" stroke="#7c7399" stroke-width="1.8" marker-end="url(#arr)"/>
+
+          <!-- Foundation: amadeus-core -->
+          <g class="arch-node" data-layer="amadeus" tabindex="0">
+            <rect x="24" y="280" width="1072" height="90" rx="12" fill="url(#gSky)" stroke="#38bdf8" stroke-width="1.8"/>
+            <text x="44" y="306" fill="#bae6fd" font-size="14.5" font-weight="850">amadeus-core · Pure-Rust Zero-OS Algebraic General Theory Foundation</text>
+            <text x="44" y="328" fill="#f3f0ea" font-size="11.8">SL2(Z) (fifths, octaves) Pitch Lattice · Exact Rational Time · Neo-Riemannian PLR Tonnetz · Tymoczko L1 · Viterbi Voice-Leading</text>
+            <text x="44" y="349" fill="#7dd3fc" font-size="11.8">NEW: PS13s1 Pitch Speller · 3-Profile Viterbi Local Keys · All 224 Forte Sets + ToneRow · Classical It+6/Fr+6/Ger+6 · Figured Bass DP · Fux 4th Species · Well-Temperaments + .kbm</text>
+          </g>
+
+          <!-- Decoupling Boundary -->
+          <g class="arch-node" data-layer="boundary" tabindex="0">
+            <rect x="24" y="384" width="1072" height="36" rx="8" fill="#13111c" stroke="#4c436b" stroke-dasharray="6 4"/>
+            <text x="560" y="407" text-anchor="middle" fill="#9e97b3" font-size="11.5" font-weight="700">STRICT DECOUPLING BOUNDARY · MIT OR Apache-2.0 · Standard MIDI/MPE, MusicXML, .rntxt, **kern, JSON &amp; PyO3 Contracts (Zero Reverse Deps to External Tools like pocket)</text>
+          </g>
+        </svg>
+
+        <div class="arch-inspector" id="archInspector">
+          <div><strong>Layer Inspector:</strong> Click any block above to view crate responsibilities, invariants, and WASM/PyO3 entrypoints.</div>
+          <span class="pill sky">Tip: Click a layer</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- What Was Just Leveled Up (Clear Wins Shipped) -->
+    <section class="section">
+      <div class="sec-head">
+        <div>
+          <h2>3. What Was Just Leveled Up — 11 Clear Wins Shipped &amp; Verified</h2>
+          <p>Every item below is already implemented in pure Rust (<code>#![forbid(unsafe_code)]</code>), passing <code>cargo test --workspace</code> with 0 warnings, checked via <code>PyO3</code>, and compiled into fresh WASM bundles.</p>
+        </div>
+        <div class="pill-group" id="winsFilterGroup">
+          <button type="button" class="active" data-wins="all">All 11 Wins</button>
+          <button type="button" data-wins="amadeus">amadeus (6 · 39 tests)</button>
+          <button type="button" data-wins="barry">barry (5 · 29 tests)</button>
+        </div>
+      </div>
+      <div class="wins-grid" id="winsGrid"></div>
+    </section>
+
+    <!-- Competitive & Adjacent Landscape Matrix -->
+    <section class="section">
+      <div class="sec-head">
+        <div>
+          <h2>4. Competitive &amp; Adjacent Ecosystem Landscape Matrix</h2>
+          <p>Synthesized across 30+ general theory, jazz/Barry Harris, live-coding DSL, DSP/plugin, notation/pedagogy, and DAW/performance ecosystems.</p>
+        </div>
+        <span class="pill violet" id="matrixCount">Showing 0 systems</span>
+      </div>
+
+      <div class="controls-row">
+        <div class="pill-group" id="catFilterGroup" role="group" aria-label="Filter by category">
+          <button type="button" class="active" data-cat="All">All</button>
+          <button type="button" data-cat="General Theory">General Theory</button>
+          <button type="button" data-cat="Jazz/Barry">Jazz/Barry</button>
+          <button type="button" data-cat="Live-Coding/DSL">Live-Coding/DSL</button>
+          <button type="button" data-cat="DSP/Plugins">DSP/Plugins</button>
+          <button type="button" data-cat="Notation/Pedagogy">Notation/Pedagogy</button>
+          <button type="button" data-cat="DAW/Performance">DAW/Performance</button>
+        </div>
+        <div class="pill-group">
+          <select id="outcomeFilter" aria-label="Filter by outcome" style="background:var(--bg-soft);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:0.81rem;">
+            <option value="All">All Outcomes</option>
+            <option value="Adopted">Adopted (Shipped)</option>
+            <option value="Beat">Beat / Superseded</option>
+            <option value="Next Horizon">Inspired Next Horizon</option>
+          </select>
+          <input type="search" id="matrixSearch" class="search-input" placeholder="Search tools, algorithms, formats…" aria-label="Search landscape matrix" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:17%;">System / Project</th>
+              <th style="width:13%;">Category</th>
+              <th style="width:23%;">Core Strength / Breakthrough</th>
+              <th style="width:20%;">Limitation vs. Our Stack</th>
+              <th style="width:27%;">Adopted / Beat / Next Horizon</th>
+            </tr>
+          </thead>
+          <tbody id="matrixBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Multi-Horizon Future Vision -->
+    <section class="section">
+      <div class="sec-head">
+        <div>
+          <h2>5. Multi-Horizon Future Vision (Horizons 1–3)</h2>
+          <p>Staged execution from unified Rust/WASM audio &amp; live notation through native DAW plugins, live-performance sync, interactive pedagogy, and corpus-scale Dual-Lens theory research.</p>
+        </div>
+        <div class="pill-group" id="horizonFilterGroup">
+          <button type="button" class="active" data-h="all">All Horizons</button>
+          <button type="button" data-h="h1">Horizon 1 · Near-Term</button>
+          <button type="button" data-h="h2">Horizon 2 · DAW &amp; Pedagogy</button>
+          <button type="button" data-h="h3">Horizon 3 · Corpus &amp; Hybrid AI</button>
+        </div>
+      </div>
+
+      <div class="horizon-grid" id="horizonGrid">
+        <!-- Horizon 1 -->
+        <div class="horizon-col h1" data-horizon="h1">
+          <div class="horizon-head">
+            <h3>Horizon 1 · Engine &amp; Web Polish</h3>
+            <span class="pill mint">Near-Term</span>
+          </div>
+          <div class="h-item">
+            <strong>Unified C-ABI Rust→WASM AudioWorklet</strong>
+            <p>Compile <code>amadeus-audio</code> directly into a minimal linear-memory WASM <code>AudioWorklet</code> using <code>MessagePort</code> + <code>Transferable</code> PCM — eliminating JS/Rust synth drift with zero <code>COOP/COEP</code> breakage on GitHub Pages.</p>
+            <div class="h-meta"><span class="pill sky">amadeus-audio</span><span class="pill gold">barry web</span></div>
+          </div>
+          <div class="h-item">
+            <strong>Hybrid Engraving: VexFlow + Lazy Verovio WASM</strong>
+            <p>Use <code>VexFlow</code> for instant inline voicing cards &amp; Drop-2/3 guitar fretboards, and pipe <code>amadeus-io::encode_musicxml</code> into lazy-loaded <code>Verovio WASM</code> for publication-grade scores with SVG note-ID playback cursors.</p>
+            <div class="h-meta"><span class="pill violet">Notation</span><span class="pill sky">MusicXML</span></div>
+          </div>
+          <div class="h-item">
+            <strong>Studio UI Panels for New Clear Wins</strong>
+            <p>Expose PS13s1 spelling, 224-class Forte/12-Tone Matrix, Figured Bass realizer, and MPE export in <code>lab.html</code>; surface the PCFG Grammar Learner, 12-Cell Bebop Vault, and Rootless A/B browser across <code>barry</code> demos.</p>
+            <div class="h-meta"><span class="pill mint">UX Parity</span></div>
+          </div>
+          <div class="h-item">
+            <strong>Automated Tri-Registry Release Pipeline</strong>
+            <p>Lockstep CI publishing to <code>crates.io</code>, PyPI (<code>maturin</code> <code>abi3</code> wheels), and npm (<code>wasm-pack</code> ESM packages) from one tagged workspace release.</p>
+            <div class="h-meta"><span class="pill violet">Packaging/OSS</span></div>
+          </div>
+        </div>
+
+        <!-- Horizon 2 -->
+        <div class="horizon-col h2" data-horizon="h2">
+          <div class="horizon-head">
+            <h3>Horizon 2 · DAW, Live &amp; Pedagogy</h3>
+            <span class="pill sky">Mid-Term</span>
+          </div>
+          <div class="h-item">
+            <strong><code>nih-plug</code> CLAP + VST3 Native Plugins</strong>
+            <p>Ship <code>amadeus-plug</code> &amp; <code>barry-plug</code> as native MIDI-FX harmonizers (5-Horn Supersax, 6th-Dim blocks, Bill Evans Auto-AB), bebop generators, and real-time Tonnetz/voice-leading monitors in Reaper, Bitwig, Live &amp; Logic.</p>
+            <div class="h-meta"><span class="pill sky">CLAP + VST3</span><span class="pill gold">MIDI-FX</span></div>
+          </div>
+          <div class="h-item">
+            <strong>Ableton Live 12 Clip MIDI Tools (<code>.amxd</code>)</strong>
+            <p>Thin Node-for-Max wrappers importing <code>@amadeus/ts</code> &amp; <code>@barry/ts</code> WASM directly inside Live 12's Clip View Generate &amp; Transform tabs — 100% decoupled from <code>pocket</code>.</p>
+            <div class="h-meta"><span class="pill gold">Live 12</span><span class="pill violet">WASM</span></div>
+          </div>
+          <div class="h-item">
+            <strong>Ableton Link + OSC + MTS-ESP Master</strong>
+            <p>Add <code>ableton-link-rs</code> + local WebSocket bridge for LAN tempo/phase lock, <code>rosc</code> harmonic state telemetry (<code>/barry/chord</code>, <code>/amadeus/tonnetz</code>), and vibrato-safe <code>mts-esp-master</code> DAW microtuning.</p>
+            <div class="h-meta"><span class="pill sky">Performance</span><span class="pill mint">Microtuning</span></div>
+          </div>
+          <div class="h-item">
+            <strong>ReaLJam Anticipation + Kingstone/TILF Trainer</strong>
+            <p>Upgrade <code>practice.html</code> into concurrent adaptive comping (1-bar visual harmonic lookahead reacting to MIDI velocity/density) plus spaced-repetition Drop-2/3 fretboard &amp; half-step parity drills.</p>
+            <div class="h-meta"><span class="pill gold">Pedagogy</span><span class="pill rose">Live MIDI</span></div>
+          </div>
+          <div class="h-item">
+            <strong>Corpus-Scale MIR in <code>amadeus</code></strong>
+            <p>Add Chew &amp; Wu <code>VoSA</code> voice separation, HMM harmonic-rhythm segmentation, Chew Spiral Array 3D tension curves, Tymoczko OPTIC orbifolds, and <code>rayon</code> + NumPy/Arrow batch corpus runners.</p>
+            <div class="h-meta"><span class="pill sky">amadeus-py</span><span class="pill violet">MIR</span></div>
+          </div>
+        </div>
+
+        <!-- Horizon 3 -->
+        <div class="horizon-col h3" data-horizon="h3">
+          <div class="horizon-head">
+            <h3>Horizon 3 · Corpus Science &amp; Synthesis</h3>
+            <span class="pill gold">Long-Term</span>
+          </div>
+          <div class="h-item">
+            <strong>Dual-Lens Century-of-Music Benchmark</strong>
+            <p>Run <code>amadeus</code> + <code>barry</code> Dual-Lens &amp; Weimar MLU pipelines over KernScores, DCML Beethoven/Mozart, and user-local WJazzD SQLite DBs to empirically test Barry Harris's "Theory of Theories" parsimony claims across 300 years of repertoire.</p>
+            <div class="h-meta"><span class="pill violet">Dual-Lens</span><span class="pill gold">WJazzD</span></div>
+          </div>
+          <div class="h-item">
+            <strong>Dual-Geometry Canvas &amp; Strudel Bridge</strong>
+            <p>Fuse HexaChord/TonnetzViz with Barry's 4D Q<sub>4</sub> Diminished Hypercube into one live-playable canvas, and publish an official <code>@strudel/core</code> bridge + Glicol-style click-free live-coding mode.</p>
+            <div class="h-meta"><span class="pill gold">Live-Coding</span><span class="pill violet">Geometry</span></div>
+          </div>
+          <div class="h-item">
+            <strong>Constrained Symbolic-Neural Co-Improviser</strong>
+            <p>Keep core crates 100% deterministic &amp; tiny, while allowing optional out-of-core <code>ONNX</code>/<code>Candle</code> sidecars for expressive micro-timing or noisy audio-to-MIDI inference gated by our exact symbolic verifier.</p>
+            <div class="h-meta"><span class="pill rose">Optional ML</span><span class="pill mint">Explainable</span></div>
+          </div>
+          <div class="h-item">
+            <strong>MIDI 2.0 UMP, MEI &amp; Xenharmonic Crate</strong>
+            <p>Native 32-bit per-note pitch via MIDI 2.0 UMP, lossless MEI score round-trip, Lewin Klumpenhouwer Networks (K-nets), and optional <code>amadeus-xenharmonic</code> for N-EDO MOS &amp; Wilson lattices.</p>
+            <div class="h-meta"><span class="pill sky">Standards</span><span class="pill violet">Xenharmonic</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer CTA -->
+    <section class="footer-cta">
+      <div>
+        <h2>Ready to Shape the Next Build Session?</h2>
+        <p>We distilled 14 strategic forks across Architecture, Theory, Audio/DAW, AI/ML, Product/UX, and Packaging/OSS. Pick your preferred option on each card and copy a clean Markdown decision brief in one click.</p>
+      </div>
+      <a class="btn-cta" href="./questions.html">🧭 Go to Direction &amp; Open Questions →</a>
+    </section>
+  </main>
+
+  <script>
+    const ARCH_LAYERS = {
+      targets: {
+        title: 'Delivery Targets & Interactive Studios',
+        badge: 'WASM · PyO3 · CLI · Future DAW',
+        text: 'One Rust core fans out cleanly into browser Web Studios (barry-ts & amadeus-ts via wasm-bindgen), terminal audition CLIs, Python MIR packages (PyO3 abi3-py311), and Horizon 2 native CLAP/VST3 plugins (nih-plug) + Ableton Live 12 .amxd tools.'
+      },
+      barry: {
+        title: 'barry-core (29 Rust tests · 0 warnings)',
+        badge: 'Barry Harris & Jazz Superset',
+        text: '24 pure-Rust modules (#![forbid(unsafe_code)]) built cleanly atop amadeus-core: Chromatic Genesis, Q4 Hypercube, 4 Scales of Chords, Monk X-Ray, Dual-Lens, plus newly shipped irealb:///.ls interop, Weimar MLU fingerprinting, Impro-Visor PCFG + Grammar Learner, Bill Evans Rootless A/B, 5-Horn Supersax Block Soli, and Movement Mini-DSL.'
+      },
+      io: {
+        title: 'amadeus-io & amadeus-audio',
+        badge: 'Codecs & Zero-Asset DSP',
+        text: 'Pure-Rust score & audio I/O: Standard MIDI + PS13s1 spelled decoding, newly shipped Microtonal MPE MIDI export (±0.35c verified), MusicXML, LilyPond, WAV, newly shipped RomanText (.rntxt) & multi-spine Humdrum **kern codecs, zero-asset Rhodes/Piano DSP, and rustysynth SF2.'
+      },
+      amadeus: {
+        title: 'amadeus-core (39 Rust tests · 0 warnings)',
+        badge: 'Zero-OS Algebraic Foundation',
+        text: 'Exact SL2(Z) (fifths, octaves) pitch lattice and Rational time verified by proptest axioms. Newly leveled up with Meredith PS13s1 pitch spelling, 3-profile Viterbi local key tracking, all 224 Forte set classes + 12-tone ToneRow serialism, classical Augmented 6th/N6 Roman numerals, Viterbi DP Baroque Figured Bass, Fux 4th Species suspensions, and Baroque Well-Temperaments + Scala .kbm.'
+      },
+      boundary: {
+        title: 'Strict Decoupling & Licensing Boundary',
+        badge: 'MIT OR Apache-2.0',
+        text: 'Both amadeus and barry stay clean-room, permissively licensed, DAW-independent symbolic libraries. External recording/evidence/Live-set workflow tools (such as pocket) can optionally consume them via standard MIDI/MPE, MusicXML, JSON, or Python APIs with zero reverse dependencies.'
+      }
+    };
+
+    const SHIPPED_WINS = [
+      {
+        repo: 'amadeus', id: 'A1',
+        title: 'Meredith PS13s1 Pitch Speller + 3-Profile Modulating Key Tracker',
+        files: 'amadeus-core/src/spelling.rs · keys.rs · amadeus-io/src/midi.rs',
+        desc: 'Sliding-window line-of-fifths tonic voting with Stage-2 chromatic neighbor cleanup, Krumhansl-Kessler / Temperley-Kostka-Payne / Bellman-Budge key profiles, 24-state Viterbi track_local_keys, and decode_midi_spelled.',
+        tags: ['PS13s1', 'Viterbi Modulation', 'WASM + PyO3 + CLI']
+      },
+      {
+        repo: 'amadeus', id: 'A2',
+        title: 'Complete 224-Class Allen Forte / Morris Set Theory & 12-Tone Serial Matrix',
+        files: 'amadeus-core/src/pcset.rs',
+        desc: 'Exhaustively verified 224-entry FORTE_TABLE across all 4,096 bitmasks and 23 symmetric Z-pairs, M5/M7 multiplicative transforms, K/Kh set-complexes, ICV cosine similarity, and ToneRow 12×12 matrix + hexachordal combinatoriality (Schoenberg Op. 33a & Webern Op. 24).',
+        tags: ['224 Forte Sets', '23 Z-Pairs', 'ToneRow Matrix']
+      },
+      {
+        repo: 'amadeus', id: 'A3',
+        title: 'RomanText (.rntxt) & Humdrum **kern Corpus Codecs + Classical Figures',
+        files: 'amadeus-core/src/harmony.rs · amadeus-io/src/romantext.rs · kern.rs',
+        desc: 'Classical RomanNumeral inversions, N6, and enharmonic-exact It+6/Fr+6/Ger+6 (parse_classical preserving jazz FromStr), bidirectional .rntxt read/write with pivots & modulations, and multi-spine **kern decode/encode.',
+        tags: ['.rntxt', '**kern', 'It+6 / Fr+6 / Ger+6']
+      },
+      {
+        repo: 'amadeus', id: 'A4',
+        title: 'Viterbi DP Baroque Figured Bass Realizer + Fux 4th Species Counterpoint',
+        files: 'amadeus-core/src/figured_bass.rs · counterpoint.rs',
+        desc: 'Polynomial-time SATB figured-bass realizer obeying Baroque doubling, spacing, tendency resolution, and 0 parallel 5ths/8ves — paired with SpeciesKind::Fourth syncopated 7-6, 4-3, 9-8, and 2-3 suspensions.',
+        tags: ['Viterbi DP', '0 Parallel 5ths/8ves', '4th Species']
+      },
+      {
+        repo: 'amadeus', id: 'A5',
+        title: 'Microtonal MPE MIDI Export + Baroque Well-Temperaments + Scala .kbm',
+        files: 'amadeus-io/src/midi.rs · amadeus-core/src/tuning.rs',
+        desc: 'encode_mpe_midi_bytes with Lower Zone MCM RPN 00 06, PB sensitivity RPN 00 00, and 14-bit bends verified within ±0.35c on 5-limit JI & 31-EDO — plus Werckmeister III, Vallotti, Kirnberger III & ScalaKeymap (.kbm).',
+        tags: ['MPE MIDI', 'Well-Temperaments', 'Scala .kbm']
+      },
+      {
+        repo: 'amadeus', id: 'A6',
+        title: 'Full WASM / TypeScript / CLI / Python Binding Parity',
+        files: 'amadeus-wasm · amadeus-ts · amadeus-cli · amadeus-py',
+        desc: 'Exposed 13+ new WASM/TS APIs, 4 new CLI subcommands (figured-bass, pc-set, tone-row, spell) + .krn/.rntxt analyze-file support, and 10 mirrored PyO3 functions in python/amadeus.',
+        tags: ['39 Tests Passing', '0 Warnings', 'Cross-Target SSOT']
+      },
+      {
+        repo: 'barry', id: 'B1',
+        title: 'Native iReal Pro (irealb:// obfusc50) & Impro-Visor (.ls) Chart Interop',
+        files: 'barry-core/src/chart_interop.rs · chart.rs',
+        desc: 'Exact self-inverse obfusc50, zero-dep RFC 3986 percent-coding, multi-song playlist decode/export, and S-expression .ls leadsheet + melody parser auto-dispatched in parse_custom_chart across radio.html & dual-lens.html.',
+        tags: ['irealb://', 'Impro-Visor .ls', 'Zero New Deps']
+      },
+      {
+        repo: 'barry', id: 'B2',
+        title: 'Weimar / Jazzomat Empirical Solo Fingerprint & Midlevel Unit Analyzer',
+        files: 'barry-core/src/weimar.rs · practice.rs · demo/practice.html',
+        desc: '8-slot Beat-Class Histogram, Syncopation Index, Interval Shannon Entropy, Parsons/Huron contours, Pfleiderer & Frieler MLU segmentation (Line/Arpeggio/Lick/Rhythm/Fragment/Void), and historical era ranking wired live into practice.html.',
+        tags: ['Weimar MLU', 'Live Web MIDI', 'Era Fingerprints']
+      },
+      {
+        repo: 'barry', id: 'B3',
+        title: 'Impro-Visor PCFG Jazz Grammar, 12-Cell Bebop Vault & Grammar Learner',
+        files: 'barry-core/src/grammar.rs',
+        desc: 'Barry-upgraded abstract melodic roles, 4 curated PCFGs (BarryBebop, BirdParker, MilesSpace, ColtraneDigital), 12 canonical Bebop Cells, and learn_grammar_from_notes to extract and replay any player’s own grammar over new tunes.',
+        tags: ['PCFG Improv', '12-Cell Vault', 'Learn-from-Solo']
+      },
+      {
+        repo: 'barry', id: 'B4',
+        title: 'Tonal-Class Jazz Voicing Dictionary + 5-Horn Supersax Block Soli',
+        files: 'barry-core/src/voicings.rs · ensemble.rs · demo/radio.html',
+        desc: 'Bill Evans Rootless A/B & Auto-AB (L1 ≤ 4 on ii-V-I), Bud Powell Shells, So-What Quartals, Kenny Barron Min11, Upper-Structure Triads, Barry Drop-2/3, plus FrontlineMode::FiveHornSupersax (Lead doubled -12 st on Bari) live in radio.html.',
+        tags: ['Rootless Auto-AB', '5-Horn Supersax', 'MIDI Ch 2–6']
+      },
+      {
+        repo: 'barry', id: 'B5',
+        title: 'Strudel / Alda-Inspired Barry Movement Mini-DSL + Full Stack Parity',
+        files: 'barry-core/src/movement.rs · barry-wasm · barry-py · barry-cli',
+        desc: 'eval_movement_pattern evaluating ±n, c(u,l), v(...), b1–b3, rests, and nested [...] rational subdivisions into Timeline<Voicing>, plus 13 new WASM/TS exports, 13 PyO3 functions, and 7 CLI subcommands.',
+        tags: ['29 Tests Passing', 'Movement DSL', '0 Warnings']
+      }
+    ];
+
+    const LANDSCAPE = [
+      // General Theory
+      { name: 'music21', meta: 'Python · MIT', cat: 'General Theory', outcome: 'Adopted', strength: 'Gold-standard musicology toolkit: Stream DOM, RomanText (.rntxt), figuredBass, multi-profile key-finding, 224 Forte sets, massive corpus.', limit: '200–500× slower than native, zero browser WASM, combinatorial explosion in figuredBass.', verdict: 'Adopted .rntxt, Bellman-Budge/Temperley profiles, all 224 Forte sets & figured bass — beat with Rust speed, WASM & polynomial Viterbi DP.' },
+      { name: 'tonal (@tonaljs/*)', meta: 'TypeScript · MIT', cat: 'General Theory', outcome: 'Beat', strength: 'Ergonomic functional npm API (Chord, Scale, Progression, Voicing) with wide web adoption.', limit: 'No audio, no score I/O, no counterpoint/voice-leading DP, no post-tonal/corpus tools, heuristic enharmonics.', verdict: 'Beat on depth & rigor via typed WASM SDKs over exact SL2(Z) algebra, DP solvers, score codecs & instant Web Audio.' },
+      { name: 'partitura', meta: 'Python MIR · Apache-2.0', cat: 'General Theory', outcome: 'Adopted', strength: 'Modern JKU/OFAI symbolic MIR: MusicXML/MIDI/MEI/**kern I/O, NumPy note arrays, Meredith ps13s1, Chew-Wu VoSA voice separation.', limit: 'Pure-Python analysis bottlenecks, no real-time audio/WASM, no generative counterpoint or voicing solvers.', verdict: 'Adopted PS13s1 & **kern at native Rust speed; VoSA voice separation & score-performance alignment inspire Horizon 2.' },
+      { name: 'symusic / miditoolkit', meta: 'C++20+Py / Py · MIT', cat: 'General Theory', outcome: 'Beat', strength: 'Native C++ core delivers 200–500× faster MIDI parsing than Python, multi-unit timelines, zero-copy NumPy export.', limit: 'Pure MIDI container — zero music theory, zero enharmonic spelling, zero harmonic or counterpoint analysis.', verdict: 'Matched native speed via Rust+PyO3 while layering full algebraic theory & PS13s1 spelling; inspires Horizon 2 rayon+Arrow batch corpus.' },
+      { name: 'Humdrum (**kern) / humdrumR', meta: 'CLI / R · Open', cat: 'General Theory', outcome: 'Adopted', strength: 'Columnar multi-spine text format powering 100k+ open KernScores and composable analysis pipelines.', limit: 'Niche legacy CLI/R ergonomics; not embeddable in browser studios or DAW plugins.', verdict: 'Adopted natively via decode_kern / encode_kern in amadeus-io so KernScores flow directly into Rust, Python & WASM.' },
+      { name: 'DCML RomanText (.rntxt)', meta: 'Corpus Standard', cat: 'General Theory', outcome: 'Adopted', strength: 'Rigorous harmonic annotation syntax (pivots, applied dominants, cadences { }|PAC) powering Annotated Beethoven/Mozart corpora.', limit: 'Requires external MuseScore / ms3 / music21 tooling pipelines.', verdict: 'Adopted .rntxt read/write in amadeus-io; Horizon 2 adds extended DCML phrase/cadence & suspension tokens.' },
+      { name: 'OpenMusic (IRCAM)', meta: 'Common Lisp · GPL', cat: 'General Theory', outcome: 'Adopted', strength: 'Visual dataflow environment for Forte/Morris set theory, serialism, Lewin K-nets, spectral & microtonal math.', limit: 'Desktop Lisp environment with steep curve; non-web and disconnected from tonal/jazz workflows.', verdict: 'Adopted complete 224-class Forte/Morris + ToneRow combinatoriality in Rust/WASM; K-nets inspire Horizon 3.' },
+      { name: 'Abjad + LilyPond', meta: 'Python + Scheme · GPL', cat: 'General Theory', outcome: 'Next Horizon', strength: 'Programmatic control over publication-grade LilyPond concert-music engraving.', limit: 'Heavy external binary dependency; notation-first rather than interactive audio/theory-first.', verdict: 'amadeus-io already emits LilyPond; Horizon 1–2 complements it with instant browser Verovio/VexFlow engraving.' },
+      { name: 'rust-music-theory / music-note / tunes', meta: 'Rust · MIT/Apache', cat: 'General Theory', outcome: 'Beat', strength: 'Idiomatic Rust scale/chord structs, no_std embedded primitives, algorithmic synth experiments.', limit: 'Chromatic-first or narrow scope; none unify SL2(Z) enharmonic algebra, DP solvers, corpus I/O, PyO3 & WASM.', verdict: 'Beat as flagship algebraic Rust theory workspace with proptest-verified group axioms & multi-target parity.' },
+      { name: 'Academic Models (PS13, Spiral Array, OPTIC)', meta: 'Papers / Prototypes', cat: 'General Theory', outcome: 'Adopted', strength: 'Foundational algorithms for 99%-accurate pitch spelling, 3D tonal centroids, and geometric voice-leading orbifolds.', limit: 'Scattered across MATLAB/Lisp/Java research codebases; rarely unified in one production library.', verdict: 'Unified PS13s1, Forte/Morris & Tymoczko L1 over one SL2(Z) lattice; Spiral Array & OPTIC orbifolds slated for Horizon 2.' },
+
+      // Jazz / Barry
+      { name: 'iReal Pro', meta: 'iOS/macOS/Android', cat: 'Jazz/Barry', outcome: 'Adopted', strength: 'Ubiquitous irealb:// chart URL format, massive user playlists, effortless mobile play-along backing.', limit: 'Static style loops; zero harmonic X-ray, no Barry 6th-dim voice-leading, no solo generation or coaching.', verdict: 'Adopted native irealb:// (obfusc50) import/export; beat with live 6th-Dim X-Ray, Dual-Lens, soloing & Trading-4s.' },
+      { name: 'Impro-Visor (Bob Keller)', meta: 'Java Desktop · GPL', cat: 'Jazz/Barry', outcome: 'Adopted', strength: 'Probabilistic Context-Free Grammars (PCFGs), .ls text leadsheets, lick/cell vault, grammar learning from solos.', limit: 'Aging Java desktop UI, clunky MIDI playback, chord-scale-centric (no Barry 6th-dim or WASM audio).', verdict: 'Adopted .ls codec, abstract-role PCFG, 12-Cell Vault & Grammar Learner in zero-latency Rust/WASM/Python + Barry parity.' },
+      { name: 'Band-in-a-Box', meta: 'Desktop Commercial', cat: 'Jazz/Barry', outcome: 'Beat', strength: 'Studio-recorded audio RealTracks stems delivering unmatched static acoustic play-along realism.', limit: 'Closed proprietary monolith, non-interactive audio loops, opaque theory, high cost.', verdict: 'Differentiated & beat on reactive symbolic intelligence: live Trading-4s, 6–10 ch Web MIDI Out to real VSTs, verifiable theory.' },
+      { name: 'Weimar Jazz Database / MeloSpy', meta: 'SQLite / Python · CC BY-NC-SA', cat: 'Jazz/Barry', outcome: 'Adopted', strength: '450+ gold-standard jazz solo transcriptions, beat-class histograms, interval/contour stats, Pfleiderer & Frieler Midlevel Analysis.', limit: 'Offline desktop/Python musicology tools; zero real-time practice-partner or generative loop.', verdict: 'Adopted empirical MeloSpy metrics & MLU classifier live in barry practice.html; Horizon 3 adds user-local WJazzD corpus benchmarks.' },
+      { name: '@tonaljs/voicing', meta: 'TypeScript · MIT', cat: 'Jazz/Barry', outcome: 'Adopted', strength: 'Lightweight npm jazz voicing dictionary (rootless, shell, so-what) + Voicing.sequence().', limit: 'JS-only, enharmonic-fragile, no audio, no rhythm/improvisation, no Barry 6th-dim or Viterbi harmonizer.', verdict: 'Adopted & beat via barry-core::voicings (Rootless Auto-AB, Bud Powell, So-What, Kenny Barron, Upper Structures, Barry Drop-2/3).' },
+      { name: 'Hooktheory / Hookpad', meta: 'Web SaaS', cat: 'Jazz/Barry', outcome: 'Next Horizon', strength: 'Best-in-class visual degree/chord-block pedagogy and instant browser progression audition.', limit: 'Pop-centric closed SaaS; lacks bebop linear parity, diminished parents, or multi-voice jazz arranging.', verdict: 'Inspired our tactile web studio UX (radio.html, rosetta.html, dual-lens.html) while going 10× deeper on jazz algebra.' },
+      { name: 'Barry Harris Pedagogy (Kingstone, TILF, Raz)', meta: 'Oral / Video / PDF', cat: 'Jazz/Barry', outcome: 'Beat', strength: 'Deep living tradition: 6th-dim scales, guitar Drop-2/3 cycles, 10-chord routines, long/short half-step mechanics.', limit: 'Fragmented across YouTube, PDFs & workshops — no canonical open-source computational engine existed before barry.', verdict: 'Pioneered the first unified, formally tested Rust/WASM/Python engine for the entire system; Horizon 2 adds interactive fretboard/piano trainer.' },
+      { name: 'Magenta / Jazz Transformer / ReaLJam', meta: 'Python / GPU', cat: 'Jazz/Barry', outcome: 'Next Horizon', strength: 'Latent motif morphing (MusicVAE), neural jazz phrasing, and concurrent RL-tuned live human-AI jamming (ReaLJam).', limit: 'Heavy GPU stacks, unexplainable off-key glitches, browser latency, training dataset copyright risk.', verdict: 'Beat today on zero-latency explainable browser jamming; ReaLJam concurrent anticipation & optional neural micro-timing inspire Horizon 2–3.' },
+
+      // Live-Coding / DSL
+      { name: 'Strudel / TidalCycles', meta: 'JS / Haskell · AGPL/GPL', cat: 'Live-Coding/DSL', outcome: 'Adopted', strength: 'Pure rational TimeSpan -> [Hap] pattern algebra, dense mini-notation ([a b] <c d> *2), Web MIDI/OSC.', limit: 'Flat scale-index harmony; no enharmonic SL2(Z) algebra, Barry 6th-dim grammar, or counterpoint DP.', verdict: 'Adopted rational [...] mini-DSL in barry movement.rs; Horizon 2–3 adds official @strudel/core bridge & full cycle combinators.' },
+      { name: 'Glicol', meta: 'Rust + WASM · MIT', cat: 'Live-Coding/DSL', outcome: 'Next Horizon', strength: 'Rust DSP DAG compiled to WASM AudioWorklet with LCS AST diffing for zero-click, zero-GC live hot-swaps.', limit: 'Synth/DSP-focused; minimal symbolic harmony or jazz theory layer.', verdict: 'Inspired Horizon 1 C-ABI Rust→WASM AudioWorklet and Horizon 3 click-free harmonic live-coding hot-swaps.' },
+      { name: 'Sonic Pi / Alda / Orca / SuperCollider', meta: 'Ruby / Clojure / C / sclang', cat: 'Live-Coding/DSL', outcome: 'Next Horizon', strength: 'Bar-synced live_loop (Sonic Pi), musician text notation (Alda), 2D spatial sequencer (Orca), AOT timestamp OSC bundles (SC).', limit: 'External audio daemons or thin theory primitives; non-WASM.', verdict: 'Adopted Alda-like compact syntax & bar-boundary hot-swap patterns; Orca inspires future 2D Tonnetz/Q4 spatial sequencer.' },
+
+      // DSP / Plugins
+      { name: 'nih-plug + CLAP', meta: 'Rust · ISC / MIT', cat: 'DSP/Plugins', outcome: 'Next Horizon', strength: 'Single Rust Plugin trait compiling to VST3 + CLAP with native per-note polyphonic pitch & expression.', limit: 'Plugin shell only — no symbolic harmony, arranging, or score theory core.', verdict: 'Horizon 2 flagship target: wrap amadeus-core & barry-core as native VST3/CLAP MIDI harmonizers & bebop generators.' },
+      { name: 'fundsp', meta: 'Rust · MIT/Apache', cat: 'DSP/Plugins', outcome: 'Next Horizon', strength: 'Compile-time stack-inlined functional DSP graphs; no_std + wasm32 friendly with zero audio-thread allocations.', limit: 'Pure audio DSP; no symbolic theory or score representation.', verdict: 'Horizon 2 candidate to enrich amadeus-audio zero-asset Rhodes, acoustic bass, and brushed drum synthesis.' },
+      { name: 'Cmajor / RNBO / Elementary / WebAudioFont', meta: 'DSP DSLs & Browser Banks', cat: 'DSP/Plugins', outcome: 'Next Horizon', strength: 'Clean C-ABI linear-memory WASM AudioWorklet pipelines and drop-in browser instrument banks.', limit: 'Proprietary ecosystems (RNBO/Elementary) or split DSLs breaking a single Rust SSOT; SAB requires COOP/COEP.', verdict: 'Keep Rust SSOT, borrow C-ABI MessagePort/Transferable AudioWorklet pattern (GitHub-Pages-safe) + optional local .sf2.' },
+
+      // Notation / Pedagogy
+      { name: 'Verovio (WASM)', meta: 'C++ -> WASM · LGPL', cat: 'Notation/Pedagogy', outcome: 'Next Horizon', strength: 'LilyPond-grade browser engraving for MEI, MusicXML & **kern with SVG note DOM IDs + MIDI timemap.', limit: '3–5 MB WASM payload; heavier than needed for tiny single-chord widgets.', verdict: 'Horizon 1–2 win: lazy-load Verovio WASM wired directly to amadeus-io::encode_musicxml for live playback-cursor scores.' },
+      { name: 'VexFlow / OSMD / ABCjs', meta: 'TypeScript / JS · MIT', cat: 'Notation/Pedagogy', outcome: 'Next Horizon', strength: 'Pixel-level inline chords, staffs & guitar tab (VexFlow); drop-in MusicXML renderer (OSMD); tiny text notation (ABCjs).', limit: 'VexFlow requires manual multi-bar layout; OSMD lags Verovio on dense polyphony.', verdict: 'Horizon 1–2 hybrid: VexFlow for fast inline voicing/fretboard flashcards paired with lazy Verovio for full scores.' },
+      { name: 'Ableton Learning Music / Chrome Music Lab', meta: 'Web Pedagogy', cat: 'Notation/Pedagogy', outcome: 'Next Horizon', strength: 'Zero-DAW frictionless browser sandboxes pairing tactile sound manipulation directly with concepts.', limit: 'Introductory scope only; no deep jazz, counterpoint, or post-tonal computation.', verdict: 'Inspired tactile micro-chapter UX for story.html, rosetta.html & future interactive Barry/amadeus guided lessons.' },
+      { name: 'HexaChord / TonnetzViz / EarMaster', meta: 'Desktop / Web', cat: 'Notation/Pedagogy', outcome: 'Next Horizon', strength: 'Live spatial Neo-Riemannian Tonnetz geometry (HexaChord) & MIDI-graded active-recall ear training (EarMaster).', limit: 'Classical triad focus (no Q4 hypercube) or closed commercial drill apps with no generative bebop coaching.', verdict: 'Beat with unified Dual-Geometry Visualizer (Tonnetz × 4D Q4) and adaptive Web MIDI coaching in practice.html.' },
+
+      // DAW / Performance
+      { name: 'MPE & ODDSound MTS-ESP', meta: 'MIDI / DAW Tuning', cat: 'DAW/Performance', outcome: 'Adopted', strength: 'Universal per-note microtonal pitch bend (MPE) and vibrato-safe DAW-wide tuning broadcasts (MTS-ESP).', limit: 'MPE caps polyphony at 15 channels & collides with vibrato; MTS-ESP needs client synth support.', verdict: 'Adopted MPE MIDI export in amadeus-io NOW (±0.35c verified); MTS-ESP Master plugin scheduled for Horizon 2.' },
+      { name: 'Ableton Link & OSC (rosc)', meta: 'LAN Sync / UDP', cat: 'DAW/Performance', outcome: 'Next Horizon', strength: 'Zero-config LAN tempo/beat/phase sync across DAWs & iOS (Link) + real-time telemetry to visuals/modular rigs (OSC).', limit: 'Native UDP multicast cannot run directly inside browsers without a tiny local WebSocket bridge.', verdict: 'Horizon 2 CLI/plugin Link + local WS bridge locks browser radio/practice sessions to any DAW and streams /barry/* OSC.' },
+      { name: 'Ableton Live 12 MIDI Tools (M4L + Node)', meta: 'Live 12 Suite', cat: 'DAW/Performance', outcome: 'Next Horizon', strength: 'Native Clip View Generate & Transform tabs; Node for Max runs NPM/WASM packages directly.', limit: 'Exclusive to Ableton Live 12 Suite.', verdict: 'Horizon 2 breakthrough: thin .amxd tools importing @amadeus/ts + @barry/ts WASM — cleanly independent of pocket.' },
+      { name: 'MIDI 2.0 (UMP)', meta: 'MMA Standard', cat: 'DAW/Performance', outcome: 'Next Horizon', strength: 'Native 32-bit per-note pitch (7.25 fixed-point) & per-note attributes eliminating MPE channel hacks.', limit: 'Still rolling out across OS/DAW/Web MIDI stacks.', verdict: 'Horizon 3: clean amadeus-io event abstraction lets UMP packets drop in alongside MIDI 1.0 & MPE.' }
+    ];
+
+    // Interactive Architecture Inspector
+    const inspector = document.getElementById('archInspector');
+    document.querySelectorAll('.arch-node').forEach(node => {
+      const activate = () => {
+        const key = node.dataset.layer;
+        const info = ARCH_LAYERS[key];
+        if (!info) return;
+        inspector.innerHTML = `<div><strong>${info.title}:</strong> ${info.text}</div><span class="pill violet">${info.badge}</span>`;
+      };
+      node.addEventListener('click', activate);
+      node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); } });
+    });
+
+    // Clear Wins Renderer & Filter
+    let activeWinFilter = 'all';
+    const winsGrid = document.getElementById('winsGrid');
+    function renderWins() {
+      const items = SHIPPED_WINS.filter(w => activeWinFilter === 'all' || w.repo === activeWinFilter);
+      winsGrid.innerHTML = items.map(w => `
+        <article class="win-card ${w.repo === 'amadeus' ? 'ama' : 'bar'}">
+          <div class="win-top">
+            <div class="win-title">${w.title}</div>
+            <span class="pill ${w.repo === 'amadeus' ? 'sky' : 'gold'}">${w.id} · ${w.repo}</span>
+          </div>
+          <div class="win-files">${w.files}</div>
+          <p class="win-desc">${w.desc}</p>
+          <div class="win-tags">${w.tags.map(t => `<span class="pill">${t}</span>`).join('')}</div>
+        </article>
+      `).join('');
+    }
+    document.querySelectorAll('#winsFilterGroup button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeWinFilter = btn.dataset.wins;
+        document.querySelectorAll('#winsFilterGroup button').forEach(b => b.className = '');
+        btn.className = activeWinFilter === 'amadeus' ? 'active-sky' : activeWinFilter === 'barry' ? 'active-gold' : 'active';
+        renderWins();
+      });
+    });
+    renderWins();
+
+    // Landscape Matrix Renderer & Filters
+    let activeCat = 'All';
+    const outcomeSel = document.getElementById('outcomeFilter');
+    const searchInput = document.getElementById('matrixSearch');
+    const matrixBody = document.getElementById('matrixBody');
+    const matrixCount = document.getElementById('matrixCount');
+
+    function outcomeBadge(o) {
+      if (o === 'Adopted') return '<span class="pill mint">✓ Adopted</span>';
+      if (o === 'Beat') return '<span class="pill gold">★ Beat</span>';
+      return '<span class="pill sky">↗ Next Horizon</span>';
+    }
+
+    function renderMatrix() {
+      const q = searchInput.value.trim().toLowerCase();
+      const out = outcomeSel.value;
+      const filtered = LANDSCAPE.filter(row => {
+        if (activeCat !== 'All' && row.cat !== activeCat) return false;
+        if (out !== 'All' && row.outcome !== out) return false;
+        if (q) {
+          const hay = `${row.name} ${row.meta} ${row.cat} ${row.strength} ${row.limit} ${row.verdict}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      matrixCount.textContent = `Showing ${filtered.length} of ${LANDSCAPE.length} systems`;
+      if (!filtered.length) {
+        matrixBody.innerHTML = '<tr><td colspan="5" class="empty-row">No ecosystems match your current filter. Try clearing the search or switching category.</td></tr>';
+        return;
+      }
+      matrixBody.innerHTML = filtered.map(r => `
+        <tr>
+          <td><span class="proj-name">${r.name}</span><span class="proj-meta">${r.meta}</span></td>
+          <td><span class="pill">${r.cat}</span><div style="margin-top:6px;">${outcomeBadge(r.outcome)}</div></td>
+          <td style="color:var(--text);">${r.strength}</td>
+          <td style="color:var(--muted);">${r.limit}</td>
+          <td style="color:#e7e2f7;">${r.verdict}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.querySelectorAll('#catFilterGroup button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.dataset.cat;
+        document.querySelectorAll('#catFilterGroup button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderMatrix();
+      });
+    });
+    outcomeSel.addEventListener('change', renderMatrix);
+    searchInput.addEventListener('input', renderMatrix);
+    renderMatrix();
+
+    // Horizon Filter
+    const horizonGrid = document.getElementById('horizonGrid');
+    document.querySelectorAll('#horizonFilterGroup button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.h;
+        document.querySelectorAll('#horizonFilterGroup button').forEach(b => b.className = '');
+        btn.className = target === 'h1' ? 'active-mint' : target === 'h2' ? 'active-sky' : target === 'h3' ? 'active-gold' : 'active';
+        document.querySelectorAll('.horizon-col').forEach(col => {
+          col.classList.toggle('hidden', target !== 'all' && col.dataset.horizon !== target);
+        });
+        horizonGrid.style.gridTemplateColumns = target === 'all' ? '' : '1fr';
+      });
+    });
+  </script>
+</body>
+</html>

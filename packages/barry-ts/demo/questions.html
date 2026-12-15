@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Direction &amp; Open Questions · amadeus + barry Decision Workbench</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b12'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0c0b12;
+      --bg-soft: #13111c;
+      --card: #181524;
+      --card-hi: #211d31;
+      --border: #2c2740;
+      --text: #f3f0ea;
+      --muted: #9e97b3;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.15);
+      --sky: #38bdf8;
+      --sky-soft: rgba(56, 189, 248, 0.14);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.15);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.14);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.16);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 80% 45% at 16% 0%, rgba(245, 158, 11, 0.11), transparent 60%),
+        radial-gradient(ellipse 80% 45% at 84% 0%, rgba(56, 189, 248, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.52;
+      min-height: 100vh;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84em;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: #e9e4f8;
+    }
+
+    /* Sticky Studio Navbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(12, 11, 18, 0.90);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 850; letter-spacing: -0.02em; font-size: 1rem; }
+    .brand .ama { color: var(--sky); }
+    .brand .plus { color: var(--muted); font-weight: 600; }
+    .brand .bar { color: var(--gold); }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .nav-link {
+      color: var(--muted); text-decoration: none; font-size: 0.78rem; font-weight: 650;
+      padding: 5px 10px; border-radius: 999px; border: 1px solid transparent; transition: 0.14s;
+      white-space: nowrap;
+    }
+    .nav-link:hover { color: var(--text); border-color: var(--border); background: var(--card); }
+    .nav-link.active { color: #fde68a; border-color: var(--gold); background: var(--gold-soft); }
+    .nav-link.lab-link { border-color: rgba(56, 189, 248, 0.35); color: #bae6fd; background: rgba(56, 189, 248, 0.07); }
+    .nav-link.lab-link:hover { border-color: var(--sky); background: var(--sky-soft); }
+
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 20px 80px; display: flex; flex-direction: column; gap: 18px; }
+
+    /* Pills & Buttons */
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.73rem; font-weight: 750;
+      padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--muted);
+    }
+    .pill.sky { color: #bae6fd; background: var(--sky-soft); border-color: rgba(56,189,248,0.42); }
+    .pill.gold { color: #fde68a; background: var(--gold-soft); border-color: rgba(245,158,11,0.42); }
+    .pill.mint { color: #a7f3d0; background: var(--mint-soft); border-color: rgba(52,211,153,0.45); }
+    .pill.violet { color: #ddd6fe; background: var(--violet-soft); border-color: rgba(167,139,250,0.45); }
+    .pill.rose { color: #fecdd3; background: var(--rose-soft); border-color: rgba(251,113,133,0.42); }
+
+    button {
+      font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card-hi); color: var(--text); padding: 7px 13px; font-weight: 650; font-size: 0.82rem;
+      transition: 0.14s;
+    }
+    button:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c); color: #120d06;
+      border-color: #fbbf24; font-weight: 850;
+      box-shadow: 0 5px 18px rgba(245, 158, 11, 0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-mint { background: var(--mint-soft); border-color: var(--mint); color: #a7f3d0; }
+    .btn-violet { background: var(--violet-soft); border-color: var(--violet); color: #ddd6fe; }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.10), rgba(167, 139, 250, 0.08), rgba(56, 189, 248, 0.09));
+      border: 1px solid var(--border); border-radius: 16px; padding: 20px 24px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: clamp(1.5rem, 2.8vw, 2.15rem); letter-spacing: -0.025em; }
+    .hero p { margin: 0; color: var(--muted); font-size: 0.93rem; max-width: 78ch; }
+
+    /* Decision Action Dock */
+    .dock {
+      background: var(--card); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 14px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .dock-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .progress-wrap { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 240px; }
+    .prog-bar { flex: 1; max-width: 260px; height: 8px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--border); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--sky), var(--violet), var(--mint)); transition: width 0.2s ease; }
+    .dock-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .filter-btn { padding: 6px 11px; border-radius: 999px; font-size: 0.79rem; background: var(--bg-soft); }
+    .filter-btn.active { background: var(--gold-soft); border-color: var(--gold); color: #fde68a; }
+
+    /* Markdown Preview Drawer */
+    .preview-drawer {
+      display: none; flex-direction: column; gap: 8px;
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    }
+    .preview-drawer.open { display: flex; }
+    .preview-drawer textarea {
+      width: 100%; min-height: 210px; resize: vertical;
+      background: #0b0a11; color: #e8e3f6; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; line-height: 1.48;
+    }
+
+    /* Question Cards */
+    .q-list { display: flex; flex-direction: column; gap: 16px; }
+    .q-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; display: flex; flex-direction: column; gap: 13px;
+      transition: border-color 0.16s;
+    }
+    .q-card.decided { border-color: rgba(52, 211, 153, 0.5); }
+    .q-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .q-title-wrap { display: flex; flex-direction: column; gap: 4px; }
+    .q-title { margin: 0; font-size: 1.06rem; letter-spacing: -0.015em; }
+    .q-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .q-context { margin: 0; font-size: 0.86rem; color: var(--muted); }
+
+    /* Options Grid */
+    .opt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+    @media (max-width: 920px) { .opt-grid { grid-template-columns: 1fr; } }
+    .opt-card {
+      text-align: left; padding: 13px 14px; border-radius: 12px;
+      background: var(--bg-soft); border: 1.5px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+      align-items: stretch; justify-content: flex-start;
+      color: var(--text); font-weight: 400;
+    }
+    .opt-card:hover { border-color: var(--violet); background: rgba(33, 29, 49, 0.9); transform: translateY(-1px); }
+    .opt-card.selected {
+      border-color: var(--mint);
+      background: linear-gradient(155deg, rgba(52, 211, 153, 0.16), rgba(24, 21, 36, 0.95));
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35), 0 8px 22px rgba(52, 211, 153, 0.10);
+    }
+    .opt-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .opt-key {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-weight: 850; font-size: 0.84rem; color: var(--text);
+    }
+    .opt-radio {
+      width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted);
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .opt-card.selected .opt-radio { border-color: var(--mint); background: var(--mint); }
+    .opt-card.selected .opt-radio::after {
+      content: ""; width: 6px; height: 6px; border-radius: 50%; background: #071912;
+    }
+    .opt-label { font-weight: 750; font-size: 0.88rem; color: var(--text); line-height: 1.35; }
+    .opt-lists { display: flex; flex-direction: column; gap: 5px; font-size: 0.77rem; line-height: 1.42; }
+    .opt-pro { color: #bbf7d0; }
+    .opt-con { color: #fecdd3; }
+    .opt-pro strong { color: var(--mint); }
+    .opt-con strong { color: var(--rose); }
+
+    /* Rationale + Impact + Note Footer */
+    .q-foot {
+      display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; align-items: center;
+      background: rgba(19, 17, 28, 0.8); border: 1px solid rgba(44, 39, 64, 0.75);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.8rem;
+    }
+    @media (max-width: 820px) { .q-foot { grid-template-columns: 1fr; } }
+    .q-rec { color: var(--muted); }
+    .q-rec strong { color: #fde68a; }
+    .q-impact { color: var(--muted); margin-top: 3px; font-size: 0.76rem; }
+    .note-input {
+      width: 100%; background: #0c0b12; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 0.8rem; font-family: inherit;
+    }
+    .note-input:focus { outline: none; border-color: var(--mint); }
+
+    .toast {
+      font-size: 0.8rem; font-weight: 750; color: var(--mint);
+      min-height: 1.2em; display: inline-flex; align-items: center; gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="ama">amadeus</span>
+      <span class="plus">+</span>
+      <span class="bar">barry</span>
+      <span class="pill gold">🧭 Direction &amp; Open Questions</span>
+    </div>
+    <nav class="nav-links" aria-label="Suite Navigation">
+      <a class="nav-link" href="./radio.html">📻 Radio</a>
+      <a class="nav-link" href="./practice.html">🎹 Practice</a>
+      <a class="nav-link" href="./dual-lens.html">⚖️ Dual Lens</a>
+      <a class="nav-link" href="./rosetta.html">🌌 Rosetta</a>
+      <a class="nav-link" href="./story.html">✨ Guided Tour</a>
+      <a class="nav-link" href="./index.html">🎛️ Pro Studio</a>
+      <a class="nav-link" href="./vision.html">🔭 Vision</a>
+      <a class="nav-link active" href="./questions.html">🧭 Questions</a>
+      <a class="nav-link lab-link" href="../../../../amadeus/packages/amadeus-ts/demo/lab.html">🔬 amadeus Lab</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+          <span class="pill mint" id="lockedBanner">✓ 14 / 14 Decisions Locked (ADR-001 → ADR-014)</span>
+          <span class="pill violet">Q1 = Option C (amadeus-score now) · Q2–Q14 = Option A</span>
+        </div>
+        <h1>Direction &amp; Open Questions · Maintainer Decision Workbench</h1>
+        <p>
+          All <strong>14 strategic decisions</strong> are locked in <code>docs/decisions.md</code> and pre-selected below (including <strong>Q1 = Option C</strong>: dual-layer flat <code>Timeline</code> + separate <code>amadeus-score</code> crate now). You can revise any selection or add notes anytime and click <strong>Copy Decision Summary (Markdown)</strong> to export an updated brief.
+        </p>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a class="nav-link" href="./vision.html" style="border-color:var(--violet);color:#ddd6fe;background:var(--violet-soft);">← Back to Future Vision</a>
+      </div>
+    </section>
+
+    <!-- Interactive Decision Dock -->
+    <section class="dock">
+      <div class="dock-top">
+        <div class="progress-wrap">
+          <strong id="progressLabel" style="font-size:0.9rem;">14 / 14 Decided</strong>
+          <div class="prog-bar"><div class="prog-fill" id="progressFill"></div></div>
+          <span class="toast" id="copyStatus" role="status" aria-live="polite"></span>
+        </div>
+        <div class="dock-actions">
+          <button type="button" id="applyLockedBtn" class="btn-mint">🔒 Restore Locked ADRs (14/14)</button>
+          <button type="button" id="applyRecBtn">✨ Apply All Recommended</button>
+          <button type="button" id="previewBtn" class="btn-violet">👁️ Preview Markdown</button>
+          <button type="button" id="copyMdBtn" class="btn-primary">📋 Copy Decision Summary (Markdown)</button>
+          <button type="button" id="resetBtn">↺ Clear</button>
+        </div>
+      </div>
+
+      <div class="filter-bar" id="topicFilterBar" role="group" aria-label="Filter open questions by topic"></div>
+
+      <div class="preview-drawer" id="previewDrawer">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:0.84rem; color:#fde68a;">Generated Decision Summary (Markdown)</strong>
+          <span style="font-size:0.75rem; color:var(--muted);">Ready to paste directly into your next coding session or commit to <code>docs/</code></span>
+        </div>
+        <textarea id="mdPreview" readonly spellcheck="false"></textarea>
+      </div>
+    </section>
+
+    <!-- Decision Cards Container -->
+    <section class="q-list" id="questionsList"></section>
+  </main>
+
+  <script>
+    const TOPICS = ['All', 'Architecture', 'Theory', 'Audio/DAW', 'AI/ML', 'Product/UX', 'Packaging/OSS'];
+    const STORAGE_KEY = 'amadeus_barry_open_questions_v2_locked';
+    const LOCKED_DECISIONS = {
+      Q1: 'C', Q2: 'A', Q3: 'A', Q4: 'A', Q5: 'A', Q6: 'A', Q7: 'A',
+      Q8: 'A', Q9: 'A', Q10: 'A', Q11: 'A', Q12: 'A', Q13: 'A', Q14: 'A'
+    };
+
+    const QUESTIONS = [
+      {
+        id: 'Q1',
+        topic: 'Architecture',
+        title: 'Multi-Voice Score IR — Flat Timeline vs. Hierarchical ScoreTree DOM',
+        impact: ['amadeus'],
+        impactText: 'amadeus (amadeus-core, amadeus-io, amadeus-py) primary; barry inherits transparently.',
+        context: 'amadeus-core uses a flat Timeline<T> (symusic-speed, great for MIDI/audio/WASM), whereas music21, Abjad, and MEI use hierarchical Score → Part → Measure → Voice trees needed for lossless ties, repeats, beaming, slurs, and multi-staff engraving.',
+        recommended: 'A',
+        rationale: 'Keep zero-overhead MIR/WASM performance today with side-table metadata, leaving an optional amadeus-score crate open only if lossless score editing becomes a core product goal.',
+        options: [
+          { key: 'A', label: 'Flat Timeline + Side-Table Metadata (MeasureMap, TempoMap, KeyMap, VoiceId)', pro: 'Preserves symusic-grade speed, tiny WASM payload, and 100% compatibility with all 39 existing tests.', con: 'Lossy for visual engraving layout (exact beams, stem directions, repeat brackets).' },
+          { key: 'B', label: 'Full Hierarchical Score DOM in amadeus-io Projecting Down to Timeline', pro: 'Lossless MusicXML / **kern / MEI round-trips and full notation editing.', con: 'High structural complexity, slower corpus parsing, heavier maintenance.' },
+          { key: 'C', label: 'Dual-Layer Now (Flat Timeline in core + Separate amadeus-score Crate)', pro: 'Clean separation between fast MIR and lossless notation trees.', con: 'Premature engineering overhead before lossless editing demand is proven.' }
+        ]
+      },
+      {
+        id: 'Q2',
+        topic: 'Architecture',
+        title: 'Browser Audio & Threading Architecture Beyond JS AudioWorklet',
+        impact: ['amadeus', 'barry'],
+        impactText: 'Shared amadeus-audio crate powers both amadeus Lab and barry Radio / Practice.',
+        context: 'Currently barry uses jam-worker.js plus a standalone JS rhodes-worklet.js, duplicating Rust DSP from amadeus-audio. Compiling Rust audio into WASM raises the SharedArrayBuffer (COOP/COEP) hosting trade-off.',
+        recommended: 'A',
+        rationale: 'Eliminates JS/Rust synth drift and GC pauses while remaining 100% deployable on standard GitHub Pages and static hosts without COOP/COEP headers.',
+        options: [
+          { key: 'A', label: 'Minimal C-ABI Rust→WASM AudioWorklet (MessagePort + Transferable PCM)', pro: 'Single Rust DSP SSOT, zero GC clicks, works on GitHub Pages without COOP/COEP headers.', con: '~1–3 ms message latency (imperceptible for live MIDI/jamming, slightly above lockless SAB).' },
+          { key: 'B', label: 'Lockless SharedArrayBuffer Ring Buffer (rtrb / Atomics, Glicol-style)', pro: 'Sub-millisecond Worker→AudioWorklet streaming for extreme real-time synthesis.', con: 'Requires strict COOP/COEP HTTP headers (breaks default GitHub Pages & un-CORP’d CDNs).' },
+          { key: 'C', label: 'Keep JS AudioWorklet + Add WebAudioFont / SF2 Streaming', pro: 'Fast prototyping and sampled instrument timbres.', con: 'Large asset payloads; drifts further from Rust amadeus-audio SSOT.' }
+        ]
+      },
+      {
+        id: 'Q3',
+        topic: 'Architecture',
+        title: 'Live-Coding Pattern Language Strategy',
+        impact: ['amadeus', 'barry'],
+        impactText: 'barry gains viral live-coding exposure; amadeus supplies exact Rational timelines & voice-leading.',
+        context: 'barry-core just shipped eval_movement_pattern (a compact Strudel/Alda-inspired mini-DSL for Barry voice movements). How far should we expand live-coding patterns?',
+        recommended: 'A',
+        rationale: 'Maximize reach in the thriving Strudel community while keeping our Rust core lean and focused on theory.',
+        options: [
+          { key: 'A', label: 'Embedded Compact Mini-DSL in Rust + Official @strudel/core Bridge', pro: 'Lean ~200–400 LOC in Rust for CLI/Python/WASM AND instant adoption inside Strudel’s browser REPL.', con: 'Two terse syntax surfaces to document and keep ergonomic.' },
+          { key: 'B', label: 'Build a Standalone Glicol/Strudel-Class Live-Coding IDE & Runtime', pro: 'Total vertical control over a theory-native live-coding environment.', con: 'Massive scope creep competing head-on with entrenched Strudel/Tidal communities.' },
+          { key: 'C', label: 'No Further DSL — Pure Rust / Python / TypeScript Builder APIs Only', pro: 'Minimal parser surface and strictest library discipline.', con: 'Misses browser live-coding community and terse CLI/jam ergonomics.' }
+        ]
+      },
+      {
+        id: 'Q4',
+        topic: 'Theory',
+        title: 'Classical vs. Jazz Roman Numeral & Chord-Symbol Dialect Unification',
+        impact: ['amadeus', 'barry'],
+        impactText: 'amadeus-core::harmony & romantext.rs primary; sharpens barry::dual_lens comparisons.',
+        context: 'Classical RomanText (I6 = 1st-inversion triad, ii65 = 1st-inversion 7th) directly collides with jazz shorthand (I6 = major 6th chord). Currently FromStr remains jazz-compatible while parse_classical handles figured inversions.',
+        recommended: 'A',
+        rationale: 'Explicit Dialect::Classical vs. Dialect::Jazz removes hidden ambiguity and makes Dual-Lens comparisons self-documenting.',
+        options: [
+          { key: 'A', label: 'Explicit Dialect::Classical vs. Dialect::Jazz Parameter on Parsers & Formatters', pro: 'Zero ambiguity on I6/vi6, clean ergonomics with convenience helpers, sharpens Dual-Lens.', con: 'Slightly more verbose when switching dialects explicitly.' },
+          { key: 'B', label: 'Unified Heuristic Parser (64/65/43/42 Classical; 6 Configurable Default)', pro: 'Shorter call sites for mixed casual input.', con: 'Hidden default silently changes meaning of I6 depending on global config.' },
+          { key: 'C', label: 'Strict Split (amadeus = Classical Only, barry = Jazz Only)', pro: 'Zero token collisions inside either crate.', con: 'Breaks standalone jazz/pop users of amadeus-core who do not import barry.' }
+        ]
+      },
+      {
+        id: 'Q5',
+        topic: 'Theory',
+        title: 'Post-Tonal & Microtonal Generalization Depth',
+        impact: ['amadeus'],
+        impactText: 'amadeus-core::pcset, tuning.rs & WASM/PyO3 FFI; zero impact on 12-TET barry.',
+        context: 'PCSet now packs all 224 12-TET Forte classes and ToneRow serialism into a nanosecond-fast u16 bitmask, while tuning.rs already supports 19/31-EDO, Well-Temperaments, and Scala .scl/.kbm.',
+        recommended: 'A',
+        rationale: 'Keep amadeus-core tiny and blazing fast on u16 for 99% of tonal/post-tonal music, and spin out an optional xenharmonic crate for N-EDO/MOS research.',
+        options: [
+          { key: 'A', label: 'Keep PCSet 12-TET Fast (u16) + Optional amadeus-xenharmonic Crate Later', pro: 'Zero FFI/WASM bloat in amadeus-core while giving MOS scales, Wilson lattices & N-EDO sets a clean home.', con: 'N-EDO set-class theory is deferred to an optional Horizon 3 crate.' },
+          { key: 'B', label: 'Generalize PCSet<const N: usize> / u64 Bitmask Inside amadeus-core', pro: 'Unified N-EDO set-class algebra for 12/19/24/31-EDO in one type.', con: 'Const generics complicate PyO3/WASM FFI and bloat core lookup tables.' },
+          { key: 'C', label: 'Freeze Microtonality at Tuning + MPE Export Only', pro: 'Strict focus on 12-tone Western & Jazz repertoire.', con: 'Leaves microtonal composers without structural MOS/lattice scale tooling.' }
+        ]
+      },
+      {
+        id: 'Q6',
+        topic: 'Theory',
+        title: 'Pure Barry Harris Orthodoxy vs. Broad Modern Jazz Superset',
+        impact: ['barry'],
+        impactText: 'Defines barry-core crate boundaries and public identity; keeps amadeus general-purpose.',
+        context: 'barry now spans strict Barry Harris theory (3 Dim Parents, 4 Scales of Chords, parity rules) plus Bill Evans Rootless A/B, So-What quartals, Woody Shaw GO HARD, Weimar MLU, and Impro-Visor PCFGs.',
+        recommended: 'A',
+        rationale: 'Embracing the full jazz vocabulary inside barry while always cross-annotating back to Barry’s 6th-dim lens gives jazz players one unified powerhouse.',
+        options: [
+          { key: 'A', label: '“Barry as Rosetta Lens” — Broad Modern Jazz Superset Inside barry', pro: 'Unified jazz studio where Evans, Monk, Coltrane, Supersax & Weimar all map back to Barry’s 6th-dim geometry.', con: 'barry-core grows broader than a strict Barry Harris workshop textbook.' },
+          { key: 'B', label: 'Strict Barry Harris Orthodoxy Only (Move Non-Barry Jazz Tools Elsewhere)', pro: 'Purist mathematical fidelity to Barry Harris’s teachings.', con: 'Fragments jazz developer UX across repos and dilutes amadeus’s general focus.' },
+          { key: 'C', label: 'Split Workspace Into barry-theory (Pure Math) + barry-studio (Jam/Voicings/Practice)', pro: 'Lean dependency for pure-theory library users vs. full studio apps.', con: 'Extra crate plumbing now (worth revisiting if barry-core exceeds ~25k LOC).' }
+        ]
+      },
+      {
+        id: 'Q7',
+        topic: 'Audio/DAW',
+        title: 'Primary DAW Integration Target',
+        impact: ['amadeus', 'barry'],
+        impactText: 'Brings live Barry comping/Supersax/soloing and amadeus counterpoint/microtuning into real studio DAWs.',
+        context: 'Both engines are pure Rust + WASM, giving us three clean paths into production DAWs: native plugins, Ableton Live 12 Clip MIDI Tools, or a headless virtual-MIDI/Link daemon.',
+        recommended: 'A',
+        rationale: 'nih-plug compiles one Rust codebase to both CLAP and VST3 across all major DAWs — with Live 12 .amxd as a fast optional sidecar if Ableton is your daily rig.',
+        options: [
+          { key: 'A', label: 'nih-plug Native CLAP + VST3 MIDI-FX Plugin (amadeus-plug / barry-plug)', pro: 'Works across Reaper, Bitwig, Ableton Live & FL Studio; pure Rust SSOT; CLAP per-note expression.', con: 'Requires GUI choice (egui/vizia/webview) and macOS notarization for public binaries.' },
+          { key: 'B', label: 'Ableton Live 12 Max for Live Clip MIDI Tools (.amxd via Node for Max + WASM)', pro: 'Fastest path to in-clip Generate & Transform UX reusing existing @amadeus/ts & @barry/ts WASM.', con: 'Locked exclusively to Ableton Live 12 Suite.' },
+          { key: 'C', label: 'Headless CLI Daemon (Virtual MIDI + OSC + Ableton Link)', pro: 'Zero plugin signing/host quirks; bridges hardware synths and browser studios simultaneously.', con: 'Users must configure IAC Driver / loopMIDI virtual buses manually.' }
+        ]
+      },
+      {
+        id: 'Q8',
+        topic: 'Audio/DAW',
+        title: 'Microtonal Output Standard for External Synths & DAWs',
+        impact: ['amadeus'],
+        impactText: 'Primarily amadeus-io & amadeus-core::tuning; future microtonal jazz extensions in barry.',
+        context: 'amadeus-io just shipped encode_mpe_midi_bytes (±0.35c verified on 5-limit JI & 31-EDO). How should we handle live DAW microtuning going forward?',
+        recommended: 'A',
+        rationale: 'Tiered adoption meets musicians where their synths already are today (MPE), solves vibrato collisions in Horizon 2 (MTS-ESP), and future-proofs for MIDI 2.0 UMP.',
+        options: [
+          { key: 'A', label: 'Tiered Standard: MPE Now + MTS-ESP Master Plugin (H2) + MIDI 2.0 UMP (H3)', pro: 'Universal compatibility today, vibrato-safe DAW microtuning in H2, 32-bit native pitch in H3.', con: 'Three wire formats to maintain regression tests for.' },
+          { key: 'B', label: 'MPE + Scala (.scl/.kbm) File Export Only', pro: '100% file/MIDI portability with zero native master-plugin daemon.', con: 'MPE caps at 15 member channels and pitch-bend collides with expressive vibrato.' },
+          { key: 'C', label: 'Internal Audio Rendering Only (amadeus-audio WAV / AudioWorklet)', pro: 'Exact Hz accuracy with zero MIDI compromises.', con: 'Isolates amadeus from musicians’ favorite DAW synths and samplers.' }
+        ]
+      },
+      {
+        id: 'Q9',
+        topic: 'Audio/DAW',
+        title: 'Browser Instrument Realism — Zero-Asset DSP vs. SF2 & 10-Ch Web MIDI',
+        impact: ['amadeus', 'barry'],
+        impactText: 'amadeus-audio / WASM synth engine & barry radio.html / practice.html bandstand.',
+        context: 'Zero-asset synthesis makes first-click browser play instantaneous, and radio.html now supports 5-Horn Supersax alongside bass, piano, and drums.',
+        recommended: 'A',
+        rationale: 'Zero-friction instant sound for every visitor, plus studio-grade acoustic realism on demand via user-dropped .sf2 or 10-channel Web MIDI into DAW VSTs.',
+        options: [
+          { key: 'A', label: 'Zero-Asset Rust/WASM DSP Default + Opt-In Local .sf2 & 10-Ch Web MIDI Pro Mode', pro: '0 MB instant startup for newcomers; full studio realism for serious players via local SF2 or DAW VSTs.', con: 'Requires lazy-loading rustysynth WASM module to keep initial bundle lean.' },
+          { key: 'B', label: 'Zero-Asset DSP Only (Invest Heavily in Physical/FM Modeling)', pro: 'Ultra-lightweight, zero setup, distinctive retro-studio identity.', con: 'Hard to rival sampled acoustic upright bass, brushed drums & 5-sax reed blends.' },
+          { key: 'C', label: 'Bundle Hosted Sample Packs / WebAudioFont by Default', pro: 'Immediate sampled realism out of the box.', con: 'Heavy initial downloads, CDN/CORS fragility, sample licensing overhead.' }
+        ]
+      },
+      {
+        id: 'Q10',
+        topic: 'AI/ML',
+        title: 'Symbolic Determinism vs. Learned Statistical Tables vs. Optional Neural Sidecars',
+        impact: ['amadeus', 'barry'],
+        impactText: 'Core architectural boundary across both amadeus MIR and barry generative improvisation.',
+        context: 'Hard MIR (noisy performed MIDI chord/voice extraction) and ReaLJam-style concurrent anticipation benefit from statistical/neural models, whereas core theory and WASM demos demand speed, determinism, and 100% explainability.',
+        recommended: 'A',
+        rationale: 'Keep core crates strictly deterministic and tiny (<50 KB static tables max), while gating any neural ONNX/Candle inference into separate opt-in crates constrained by our symbolic verifier.',
+        options: [
+          { key: 'A', label: 'Deterministic Symbolic Core + Tiny Corpus Tables (<50 KB) + Optional Out-of-Core Neural Sidecar', pro: 'Tiny, instant, reproducible WASM core with hard symbolic guardrails over optional ONNX/Candle phrasing or MIR.', con: 'Requires strict workspace discipline so ML deps never leak into core crates.' },
+          { key: 'B', label: 'Pure Symbolic & Learned PCFG Only (Zero Neural Models Ever)', pro: 'Maximum simplicity, zero model weights, 100% transparent rules everywhere.', con: 'Lower ceiling on noisy performed-MIDI analysis and concurrent neural groove anticipation.' },
+          { key: 'C', label: 'Neural-First Co-Improviser / MIR Core (Default Compact Transformer)', pro: 'High phrasing nuance learned directly from large jazz/classical corpora.', con: 'Multi-MB downloads, unexplainable harmonic errors, browser latency & dataset copyright risk.' }
+        ]
+      },
+      {
+        id: 'Q11',
+        topic: 'Product/UX',
+        title: 'Primary Product Identity of barry',
+        impact: ['barry'],
+        impactText: 'Governs barry web onboarding, homepage hierarchy, and Horizon 2 UX investment.',
+        context: 'barry already spans three strong use cases: daily interactive practice/jamming (radio.html, practice.html), arranging/DAW MIDI export (5-Horn Supersax, solo piano), and interactive musicology/theory (rosetta.html, dual-lens.html).',
+        recommended: 'A',
+        rationale: '“iReal Pro with a Brain” creates the strongest daily habit and widest musician pull, while still feeding arranging exports and Python research APIs underneath.',
+        options: [
+          { key: 'A', label: 'Practice & Jam Companion (“iReal Pro with a Brain”)', pro: 'Lowest friction, daily practice habit: paste irealb://, trade 4s via Web MIDI, see live X-Ray & Weimar stats.', con: 'DAW plugins and academic notebook workflows take secondary navigation slots.' },
+          { key: 'B', label: 'DAW / Arranger Co-Pilot (VST3/CLAP + Multi-Channel MIDI + MusicXML)', pro: 'High leverage for working horn arrangers, composers, and studio producers.', con: 'Higher setup friction (plugin install/routing) than instant browser play.' },
+          { key: 'C', label: 'Interactive Theory & Corpus Research Platform (Rosetta / Dual-Lens / Jupyter)', pro: 'Deepest intellectual differentiation for educators, theorists, and MIR researchers.', con: 'Smaller daily active audience than practicing jazz instrumentalists.' }
+        ]
+      },
+      {
+        id: 'Q12',
+        topic: 'Product/UX',
+        title: 'Browser Music Notation & Engraving Stack',
+        impact: ['amadeus', 'barry'],
+        impactText: 'Shared visual score layer for amadeus lab.html and barry radio.html / practice.html / dual-lens.html.',
+        context: 'Both web studios currently display chord grids, Tonnetz graphs, and piano rolls, but lack live engraved standard staff notation synchronized to playback.',
+        recommended: 'A',
+        rationale: 'VexFlow gives instant lightweight flashcards/fretboards, while lazy-loaded Verovio WASM turns amadeus-io MusicXML into publication-grade scores with SVG playback cursors.',
+        options: [
+          { key: 'A', label: 'Hybrid: VexFlow for Inline Widgets + Lazy Verovio WASM for Full Scores', pro: 'Fast inline voicings/guitar tab plus LilyPond-grade full lead sheets & counterpoint with exact SVG note cursors.', con: 'Two notation wrappers to maintain; Verovio WASM (~3–5 MB) lazy-loads on demand.' },
+          { key: 'B', label: 'OpenSheetMusicDisplay (OSMD) Everywhere', pro: 'Single MusicXML-to-VexFlow dependency with built-in cursor and transpose.', con: 'Weaker engraving on dense polyphony/counterpoint; heavier than raw VexFlow for tiny cards.' },
+          { key: 'C', label: 'Custom Minimal SVG Staff + ABCjs', pro: 'Smallest bundle with zero additional WASM.', con: 'Reinvents complex engraving rules (beams, collisions, double accidentals) that fail on real scores.' }
+        ]
+      },
+      {
+        id: 'Q13',
+        topic: 'Packaging/OSS',
+        title: 'Public Ecosystem Positioning & Lead Developer Persona',
+        impact: ['amadeus', 'barry'],
+        impactText: 'Shapes crates.io / PyPI / npm naming, README onboarding, and CI release automation.',
+        context: 'symusic owns fast Python MIDI, music21 owns academic Python, and tonal owns npm JS/TS. Our Rust core powers all three targets simultaneously, but launch docs need a sharp headline identity.',
+        recommended: 'A',
+        rationale: 'Lead with our unique tri-target superpower (“symusic-fast, music21-deep, tonal-easy”) supported by thin idiomatic Python and TS wrappers published in lockstep.',
+        options: [
+          { key: 'A', label: 'Unified Tri-Target Flagship (crates.io + PyPI + npm in Lockstep)', pro: 'Showcases identical verified results across Rust, Python MIR (NumPy helpers), and TS/WASM web apps.', con: 'Requires automated tri-registry CI release pipelines.' },
+          { key: 'B', label: 'Lead with TypeScript/WASM + Interactive Web Studios (tonal Successor)', pro: 'Fastest viral browser demos with zero-install audio & visual theory.', con: 'Under-serves Python MIR, musicology, and Jupyter researchers.' },
+          { key: 'C', label: 'Lead with Python MIR / Corpus Research (music21 / partitura Successor)', pro: 'Direct pull from academic MIR labs and AI/music data pipelines.', con: 'Under-leverages our standout interactive Web Audio / Web MIDI studios.' }
+        ]
+      },
+      {
+        id: 'Q14',
+        topic: 'Packaging/OSS',
+        title: 'Jazz Dataset Copyright Boundaries & Clean Decoupling from pocket',
+        impact: ['amadeus', 'barry'],
+        impactText: 'Protects MIT OR Apache-2.0 legal cleanliness and zero-coupling library independence for both repos.',
+        context: 'Standard melodies and third-party iReal packs carry copyright restrictions, WJazzD is CC BY-NC-SA, and adjacent workspace project pocket handles Ableton Live recording-evidence workflows under its own scope/license.',
+        recommended: 'A',
+        rationale: 'Clean-room MIT/Apache-2.0 core + user BYO runtime importers (irealb://, .ls, local wjazzd.db) + CC0 contrafacts + strict standard-contract decoupling from pocket keeps both repos legally spotless.',
+        options: [
+          { key: 'A', label: 'Clean-Room MIT/Apache Core + User BYO Importers + CC0 Contrafacts + Strict Decoupling from pocket', pro: '100% legally clean permissive OSS; seamless local WJazzD & iReal UX; pocket consumes via standard MIDI/MusicXML/PyO3 with zero reverse dep.', con: 'Users paste their own copyrighted fake-book charts or download wjazzd.db locally.' },
+          { key: 'B', label: 'Bundle Curated Third-Party Chart & Solo Packs Inside the Repository', pro: 'Richer out-of-the-box repertoire without external downloads.', con: 'Severe copyright/license contamination breaking MIT/Apache-2.0 cleanliness.' },
+          { key: 'C', label: 'Shared Cross-Repo Interchange Schema / Monorepo Coupling amadeus, barry & pocket', pro: 'Tight end-to-end Ableton + theory pipeline.', con: 'Cross-license governance friction and architectural coupling away from general libraries.' }
+        ]
+      }
+    ];
+
+    let state = { selections: { ...LOCKED_DECISIONS }, notes: {} };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved && typeof saved === 'object' && saved.selections) {
+        state.selections = saved.selections;
+        state.notes = saved.notes || {};
+      }
+    } catch (_) {}
+
+    let activeTopic = 'All';
+
+    function persist() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function impactBadges(arr) {
+      if (arr.length === 2) return '<span class="pill violet">amadeus + barry</span>';
+      return arr[0] === 'amadeus'
+        ? '<span class="pill sky">amadeus</span>'
+        : '<span class="pill gold">barry</span>';
+    }
+
+    function updateProgressAndPreview() {
+      const decided = QUESTIONS.filter(q => state.selections[q.id]).length;
+      document.getElementById('progressLabel').textContent = `${decided} / ${QUESTIONS.length} Decided`;
+      document.getElementById('progressFill').style.width = `${Math.round((decided / QUESTIONS.length) * 100)}%`;
+      document.getElementById('mdPreview').value = buildMarkdownSummary();
+      renderTopicBar();
+    }
+
+    function renderTopicBar() {
+      const bar = document.getElementById('topicFilterBar');
+      bar.innerHTML = TOPICS.map(t => {
+        const subset = t === 'All' ? QUESTIONS : QUESTIONS.filter(q => q.topic === t);
+        const done = subset.filter(q => state.selections[q.id]).length;
+        const active = t === activeTopic ? 'active' : '';
+        return `<button type="button" class="filter-btn ${active}" data-topic="${t}">${t} (${done}/${subset.length})</button>`;
+      }).join('');
+      bar.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTopic = btn.dataset.topic;
+          renderTopicBar();
+          renderQuestions();
+        });
+      });
+    }
+
+    function renderQuestions() {
+      const container = document.getElementById('questionsList');
+      const items = activeTopic === 'All' ? QUESTIONS : QUESTIONS.filter(q => q.topic === activeTopic);
+      container.innerHTML = items.map(q => {
+        const picked = state.selections[q.id] || '';
+        const lockedOpt = LOCKED_DECISIONS[q.id];
+        const adrNum = String(Number(q.id.slice(1))).padStart(3, '0');
+        const note = state.notes[q.id] || '';
+        const optsHtml = q.options.map(o => {
+          const isSel = picked === o.key;
+          const isRec = q.recommended === o.key;
+          const isLocked = lockedOpt === o.key;
+          return `
+            <button type="button" class="opt-card ${isSel ? 'selected' : ''}" data-qid="${q.id}" data-opt="${o.key}" aria-pressed="${isSel}">
+              <div class="opt-top">
+                <span class="opt-key"><span class="opt-radio"></span>Option ${o.key}</span>
+                <span style="display:flex;gap:4px;flex-wrap:wrap;">
+                  ${isLocked ? `<span class="pill mint">🔒 ADR-${adrNum}</span>` : ''}
+                  ${isRec ? '<span class="pill gold">★ Rec</span>' : ''}
+                </span>
+              </div>
+              <div class="opt-label">${o.label}</div>
+              <div class="opt-lists">
+                <div class="opt-pro"><strong>+</strong> ${o.pro}</div>
+                <div class="opt-con"><strong>−</strong> ${o.con}</div>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <article class="q-card ${picked ? 'decided' : ''}" id="card-${q.id}">
+            <div class="q-head">
+              <div class="q-title-wrap">
+                <div class="q-badges">
+                  <span class="pill violet">${q.id} · ADR-${adrNum}</span>
+                  <span class="pill">${q.topic}</span>
+                  ${impactBadges(q.impact)}
+                </div>
+                <h2 class="q-title">${q.title}</h2>
+              </div>
+              <span class="pill ${picked ? 'mint' : ''}">${picked ? (picked === lockedOpt ? `✓ Locked: Option ${picked}` : `✎ Revised: Option ${picked}`) : 'Undecided'}</span>
+            </div>
+            <p class="q-context">${q.context}</p>
+            <div class="opt-grid">${optsHtml}</div>
+            <div class="q-foot">
+              <div>
+                <div class="q-rec"><strong>Recommendation (Option ${q.recommended}):</strong> ${q.rationale}</div>
+                <div class="q-impact"><strong>Impact:</strong> ${q.impactText}</div>
+              </div>
+              <div>
+                <label style="display:block;font-size:0.72rem;color:var(--muted);margin-bottom:4px;font-weight:700;" for="note-${q.id}">Optional Maintainer Note (${q.id})</label>
+                <input type="text" class="note-input" id="note-${q.id}" data-note="${q.id}" value="${note.replace(/"/g, '&quot;')}" placeholder="Add nuance, timing preference, or constraint…" />
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.opt-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qid = btn.dataset.qid;
+          const opt = btn.dataset.opt;
+          state.selections[qid] = state.selections[qid] === opt ? '' : opt;
+          if (!state.selections[qid]) delete state.selections[qid];
+          persist();
+          renderQuestions();
+          updateProgressAndPreview();
+        });
+      });
+
+      container.querySelectorAll('.note-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const qid = inp.dataset.note;
+          if (inp.value.trim()) state.notes[qid] = inp.value;
+          else delete state.notes[qid];
+          persist();
+          document.getElementById('mdPreview').value = buildMarkdownSummary();
+        });
+      });
+    }
+
+    function buildMarkdownSummary() {
+      const decided = QUESTIONS.filter(q => state.selections[q.id]).length;
+      const lines = [
+        '# Maintainer Direction Decisions — `amadeus` + `barry`',
+        '',
+        `> Decided: **${decided} / ${QUESTIONS.length}** strategic questions`,
+        ''
+      ];
+      const byTopic = {};
+      for (const q of QUESTIONS) {
+        if (!byTopic[q.topic]) byTopic[q.topic] = [];
+        byTopic[q.topic].push(q);
+      }
+      for (const topic of TOPICS.slice(1)) {
+        const list = byTopic[topic] || [];
+        if (!list.length) continue;
+        lines.push(`## ${topic}`);
+        for (const q of list) {
+          const picked = state.selections[q.id];
+          const optObj = q.options.find(o => o.key === picked);
+          const status = optObj
+            ? `**Option ${optObj.key}** — ${optObj.label}${optObj.key === q.recommended ? ' *(Recommended)*' : ''}`
+            : `_Undecided (Recommended: Option ${q.recommended})_`;
+          lines.push(`- **${q.id} — ${q.title}**: ${status}`);
+          if (state.notes[q.id] && state.notes[q.id].trim()) {
+            lines.push(`  - *Note:* ${state.notes[q.id].trim()}`);
+          }
+        }
+        lines.push('');
+      }
+      return lines.join('\n').trim() + '\n';
+    }
+
+    const copyStatus = document.getElementById('copyStatus');
+    function flashStatus(msg) {
+      copyStatus.textContent = msg;
+      clearTimeout(flashStatus._t);
+      flashStatus._t = setTimeout(() => { copyStatus.textContent = ''; }, 3600);
+    }
+
+    document.getElementById('applyLockedBtn').addEventListener('click', () => {
+      state.selections = { ...LOCKED_DECISIONS };
+      persist();
+      renderQuestions();
+      updateProgressAndPreview();
+      flashStatus('🔒 Restored all 14 locked ADRs (Q1 = Option C, Q2–Q14 = Option A)');
+    });
+
+    document.getElementById('applyRecBtn').addEventListener('click', () => {
+      QUESTIONS.forEach(q => { state.selections[q.id] = q.recommended; });
+      persist();
+      renderQuestions();
+      updateProgressAndPreview();
+      flashStatus('✓ Applied all 14 recommended options');
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      state = { selections: {}, notes: {} };
+      persist();
+      renderQuestions();
+      updateProgressAndPreview();
+      flashStatus('↺ Cleared all selections');
+    });
+
+    document.getElementById('previewBtn').addEventListener('click', () => {
+      const drawer = document.getElementById('previewDrawer');
+      drawer.classList.toggle('open');
+      document.getElementById('mdPreview').value = buildMarkdownSummary();
+    });
+
+    document.getElementById('copyMdBtn').addEventListener('click', async () => {
+      const md = buildMarkdownSummary();
+      const ta = document.getElementById('mdPreview');
+      ta.value = md;
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(md);
+          copied = true;
+        }
+      } catch (_) {}
+      if (!copied) {
+        const drawer = document.getElementById('previewDrawer');
+        drawer.classList.add('open');
+        ta.focus();
+        ta.select();
+        try { copied = document.execCommand('copy'); } catch (_) {}
+      }
+      flashStatus(copied ? '✓ Copied Markdown Decision Summary!' : '✓ Preview opened — press Cmd/Ctrl+C to copy');
+    });
+
+    renderQuestions();
+    updateProgressAndPreview();
+  </script>
+</body>
+</html>

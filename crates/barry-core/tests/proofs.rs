@@ -1527,4 +1527,385 @@ fn interactive_trading_fours_motif_echo_and_coach_proof() {
     assert!(resp.answer_notes.len() >= 8, "Barry reactive answer must generate a full 4-bar phrase");
     assert_eq!(resp.answer_bar_summaries.len(), 4);
     assert!(!resp.audit.coaching_tips.is_empty());
+    assert_eq!(resp.weimar_profile.note_count, user_take.len());
+    assert!(!resp.weimar_profile.closest_archetypes.is_empty());
+}
+
+#[test]
+fn ireal_obfusc50_playlist_and_improvisor_ls_interop_proof() {
+    use barry_core::{
+        builtin_chart_templates, export_improvisor_ls, export_ireal_url, obfusc50,
+        parse_custom_chart, parse_improvisor_ls, parse_improvisor_ls_with_melody, parse_ireal_url,
+        percent_encode, IREAL_OBFUSC_PREFIX,
+    };
+
+    // 1. Exact self-inverse property of `obfusc50` across boundary lengths (<=50 untouched, >50 scrambled)
+    for len in [0usize, 1, 49, 50, 51, 99, 100, 101, 157, 250] {
+        let s: String = (0..len)
+            .map(|i| (b'!' + ((i * 7) % 90) as u8) as char)
+            .collect();
+        let enc = obfusc50(&s);
+        if len <= 50 {
+            assert_eq!(enc, s, "strings <= 50 chars must remain untouched by obfusc50");
+        } else {
+            assert_ne!(enc, s, "strings > 50 chars must be scrambled by obfusc50");
+        }
+        assert_eq!(obfusc50(&enc), s, "obfusc50 must be an exact involution for len={len}");
+    }
+
+    // 2. Round-trip Blue Bossa (16-bar chart) via `export_ireal_url` -> `parse_ireal_url` + auto-dispatch!
+    let tpl = builtin_chart_templates()
+        .into_iter()
+        .find(|t| t.slug == "blue-bossa")
+        .unwrap();
+    let orig = parse_custom_chart(&tpl.chart_text).unwrap();
+    let ireal_url = export_ireal_url(&orig, "Kenny Dorham");
+    assert!(ireal_url.starts_with("irealb://"));
+
+    let decoded_vec = parse_ireal_url(&ireal_url).unwrap();
+    assert_eq!(decoded_vec.len(), 1);
+    let rt = &decoded_vec[0];
+    assert_eq!(rt.title, orig.title);
+    assert_eq!(rt.bars.len(), orig.bars.len());
+    for (a, b) in orig.bars.iter().zip(rt.bars.iter()) {
+        assert_eq!(a.chord_symbol, b.chord_symbol, "exact chord symbol round-trip");
+    }
+
+    // Auto-dispatch through `parse_custom_chart`!
+    let auto_ireal = parse_custom_chart(&ireal_url).unwrap();
+    assert_eq!(auto_ireal.bars.len(), orig.bars.len());
+
+    // 3. Multi-song `irealbook://` legacy + `irealb://` obfusc50 playlist parsing (`===` separator)
+    let song1_body = "*A[T44D-7 |G7 |C^7 |A7alt Z";
+    let song2_body = "*A[T44C-6 |x |F-7 |x |Dh7 |G7alt |C-6 |G7alt Z";
+    let song2_obf = format!("{IREAL_OBFUSC_PREFIX}{}", obfusc50(song2_body));
+    let playlist_raw = format!(
+        "Turnaround=Barry=Medium Swing=C=n={song1_body}===Minor Study=Barry==Bossa Nova=C-=n={song2_obf}==136=3===My Playlist"
+    );
+    let playlist_url = format!("irealb://{}", percent_encode(&playlist_raw));
+    let playlist = parse_ireal_url(&playlist_url).unwrap();
+    assert_eq!(playlist.len(), 2, "must parse both songs and ignore trailing playlist title");
+    assert_eq!(playlist[0].title, "Turnaround");
+    assert_eq!(playlist[0].bars.len(), 4);
+    assert_eq!(playlist[1].title, "Minor Study");
+    assert_eq!(playlist[1].bars.len(), 8);
+
+    // 4. Impro-Visor `.ls` round-trip on 16-bar Blue Bossa + auto-dispatch + optional melody decode
+    let ls_text = export_improvisor_ls(&orig, "Kenny Dorham");
+    assert!(ls_text.contains("(title Blue Bossa)"));
+    let ls_rt = parse_improvisor_ls(&ls_text).unwrap();
+    assert_eq!(ls_rt.bars.len(), orig.bars.len());
+    for (a, b) in orig.bars.iter().zip(ls_rt.bars.iter()) {
+        assert_eq!(a.chord_symbol, b.chord_symbol, "exact .ls chord round-trip");
+    }
+    let auto_ls = parse_custom_chart(&ls_text).unwrap();
+    assert_eq!(auto_ls.bars.len(), orig.bars.len());
+
+    let ls_with_mel = "\
+(title Tiny Melody)
+(meter 4 4)
+(key 0)
+(tempo 132)
+(part (type chords))
+(section (style swing))
+Dm7 | G7 | Cmaj7 | C6 |
+(part (type melody))
+d+4 f+8 a+8 c++4 r4 b4 g4 e4 c4
+";
+    let (chart_m, mel_opt) = parse_improvisor_ls_with_melody(ls_with_mel).unwrap();
+    assert_eq!(chart_m.bars.len(), 4);
+    let mel = mel_opt.expect("must decode optional .ls melody part");
+    assert_eq!(mel.len(), 8);
+}
+
+#[test]
+fn weimar_solo_fingerprint_mlu_and_archetype_proof() {
+    use barry_core::{
+        analyze_chorus_weimar, analyze_solo_weimar, improvise_barry_solo_with_taste, lookup_standard,
+        MidlevelCategory, PlayerNote, SoloStretch, SoloistStyle, TasteProfile,
+    };
+
+    // 1. Beat-class histogram sums to 1.0, and offbeat bebop syncopation > on-beat quarters!
+    let onbeat_quarters: Vec<PlayerNote> = (0..8)
+        .map(|i| PlayerNote {
+            onset_beat: i as f64,
+            duration_beats: 0.9,
+            midi: 60 + (i % 5) as u8 * 2,
+            velocity: 90,
+        })
+        .collect();
+    let offbeat_bebop: Vec<PlayerNote> = (0..12)
+        .map(|i| PlayerNote {
+            onset_beat: 0.5 + i as f64 * 0.5,
+            duration_beats: if i % 3 == 0 { 0.85 } else { 0.45 },
+            midi: 64 + ((i * 3) % 9) as u8,
+            velocity: 100,
+        })
+        .collect();
+
+    let p_on = analyze_solo_weimar(&onbeat_quarters, 8.0);
+    let p_off = analyze_solo_weimar(&offbeat_bebop, 8.0);
+    let sum_on: f64 = p_on.beat_class_histogram.iter().sum();
+    let sum_off: f64 = p_off.beat_class_histogram.iter().sum();
+    assert!((sum_on - 1.0).abs() < 1e-6, "beat-class histogram must sum to 1.0, got {sum_on}");
+    assert!((sum_off - 1.0).abs() < 1e-6, "beat-class histogram must sum to 1.0, got {sum_off}");
+    assert!(
+        p_off.syncopation_index > p_on.syncopation_index + 0.15,
+        "offbeat bebop syncopation ({}) must exceed on-beat quarters ({})",
+        p_off.syncopation_index,
+        p_on.syncopation_index
+    );
+
+    // 2. MLU Segmenter separates stepwise Line, triad Arpeggio, >=2b Void rest, and <=3-note Fragment!
+    let structured = vec![
+        // Beats 0..2.5: 6-note stepwise scalar Line
+        PlayerNote { onset_beat: 0.0, duration_beats: 0.45, midi: 60, velocity: 95 },
+        PlayerNote { onset_beat: 0.5, duration_beats: 0.45, midi: 62, velocity: 95 },
+        PlayerNote { onset_beat: 1.0, duration_beats: 0.45, midi: 64, velocity: 95 },
+        PlayerNote { onset_beat: 1.5, duration_beats: 0.45, midi: 65, velocity: 95 },
+        PlayerNote { onset_beat: 2.0, duration_beats: 0.45, midi: 67, velocity: 95 },
+        PlayerNote { onset_beat: 2.5, duration_beats: 0.45, midi: 69, velocity: 95 },
+        // Gap 3.0..6.0 (3.0 beats >= 2.0 -> Void!)
+        // Beats 6.0..8.0: 5-note Arpeggio (consecutive 3rd/4th leaps: 60->64->67->71->74)
+        PlayerNote { onset_beat: 6.0, duration_beats: 0.45, midi: 60, velocity: 95 },
+        PlayerNote { onset_beat: 6.5, duration_beats: 0.45, midi: 64, velocity: 95 },
+        PlayerNote { onset_beat: 7.0, duration_beats: 0.45, midi: 67, velocity: 95 },
+        PlayerNote { onset_beat: 7.5, duration_beats: 0.45, midi: 71, velocity: 95 },
+        PlayerNote { onset_beat: 8.0, duration_beats: 0.45, midi: 74, velocity: 95 },
+        // Gap 8.5..11.0 (2.5 beats -> Void!)
+        // Beats 11.0..12.5: 2-note Fragment
+        PlayerNote { onset_beat: 11.0, duration_beats: 0.5, midi: 72, velocity: 92 },
+        PlayerNote { onset_beat: 11.5, duration_beats: 1.0, midi: 71, velocity: 92 },
+    ];
+    let prof_struct = analyze_solo_weimar(&structured, 16.0);
+    let cats: Vec<MidlevelCategory> = prof_struct.midlevel_units.iter().map(|u| u.category).collect();
+    assert!(cats.contains(&MidlevelCategory::Line), "must classify stepwise run as Line: {cats:?}");
+    assert!(cats.contains(&MidlevelCategory::Arpeggio), "must classify triad skips as Arpeggio: {cats:?}");
+    assert!(cats.contains(&MidlevelCategory::Void), "must record >=2-beat gaps as Void: {cats:?}");
+    assert!(cats.contains(&MidlevelCategory::Fragment), "must classify 2-note phrase as Fragment: {cats:?}");
+
+    // 3. Sparse Cool input matches Miles/Konitz closer than dense Bebop 8th-note stream!
+    let cool_sparse = vec![
+        PlayerNote { onset_beat: 0.5, duration_beats: 2.0, midi: 67, velocity: 82 },
+        PlayerNote { onset_beat: 3.0, duration_beats: 1.5, midi: 65, velocity: 80 },
+        PlayerNote { onset_beat: 7.0, duration_beats: 2.5, midi: 64, velocity: 84 },
+        PlayerNote { onset_beat: 12.0, duration_beats: 2.0, midi: 62, velocity: 78 },
+    ];
+    let p_cool = analyze_solo_weimar(&cool_sparse, 16.0);
+    assert!(
+        p_cool.closest_archetypes[0].archetype.contains("Cool"),
+        "sparse lyrical solo must rank Cool/Miles #1, got {:?}",
+        p_cool.closest_archetypes[0]
+    );
+
+    // 4. `analyze_chorus_weimar` works seamlessly on generated Barry solos
+    let std = lookup_standard("autumn-leaves").unwrap();
+    let solo = improvise_barry_solo_with_taste(
+        &std.progression,
+        std.start_solo_pitch,
+        SoloistStyle::Bebop,
+        SoloStretch::Develop,
+        TasteProfile::Storyteller,
+        2,
+        11,
+    );
+    let ch_prof = analyze_chorus_weimar(&solo, std.progression.total_duration().to_f64());
+    assert!(ch_prof.note_count >= 40);
+    assert!(ch_prof.interval_entropy_bits > 1.0);
+}
+
+#[test]
+fn improvisor_pcfg_grammar_cell_vault_and_learner_proof() {
+    use barry_core::{
+        builtin_bebop_cells, builtin_jazz_grammars, generate_pcfg_solo, learn_grammar_from_notes,
+        realize_cell_over_chord, PlayerNote,
+    };
+
+    let prog = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "Dm7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "G7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "Cmaj7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(12), Rational::from_int(4), "A7alt".parse::<Chord>().unwrap()),
+    ]);
+    let start: Pitch = "A4".parse().unwrap();
+
+    // 1. All 4 built-in grammars conserve exact bar duration budgets & replay deterministically!
+    let grammars = builtin_jazz_grammars();
+    assert_eq!(grammars.len(), 4);
+    for g in &grammars {
+        let s1 = generate_pcfg_solo(g, &prog, start, 77).unwrap();
+        let s2 = generate_pcfg_solo(g, &prog, start, 77).unwrap();
+        assert_eq!(s1, s2, "PCFG solo must be strictly deterministic for identical seed");
+        assert!(!s1.is_empty(), "grammar {} must emit notes", g.name);
+        for n in &s1 {
+            assert!(
+                n.onset + n.duration <= prog.total_duration(),
+                "grammar {} exceeded progression duration budget: {:?} + {:?}",
+                g.name,
+                n.onset,
+                n.duration
+            );
+        }
+    }
+
+    // 2. All 12 curated Bebop Cells realize cleanly over all 12 roots!
+    let cells = builtin_bebop_cells();
+    assert_eq!(cells.len(), 12);
+    let roots = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    for cell in &cells {
+        for r in roots {
+            let ch: Chord = format!("{r}7").parse().unwrap();
+            let realized = realize_cell_over_chord(cell, &ch, "B4".parse().unwrap());
+            assert!(
+                !realized.is_empty(),
+                "cell `{}` failed to realize over {ch}",
+                cell.id
+            );
+        }
+    }
+
+    // 3. Grammar Learner round-trip preserves sparse vs dense rhythmic density on a brand-new tune!
+    let sparse_take = vec![
+        PlayerNote { onset_beat: 0.0, duration_beats: 1.5, midi: 65, velocity: 85 },
+        PlayerNote { onset_beat: 6.0, duration_beats: 1.5, midi: 67, velocity: 88 },
+        PlayerNote { onset_beat: 12.0, duration_beats: 1.5, midi: 64, velocity: 86 },
+    ];
+    let dense_take: Vec<PlayerNote> = (0..32)
+        .map(|i| PlayerNote {
+            onset_beat: i as f64 * 0.5,
+            duration_beats: 0.5,
+            midi: 62 + (i % 7) as u8,
+            velocity: 98,
+        })
+        .collect();
+
+    let g_sparse = learn_grammar_from_notes("UserSparse", &sparse_take, &prog);
+    let g_dense = learn_grammar_from_notes("UserDense", &dense_take, &prog);
+
+    let new_tune = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "Cm7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "F7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "Bbmaj7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(12), Rational::from_int(4), "G7alt".parse::<Chord>().unwrap()),
+    ]);
+    let out_sparse = generate_pcfg_solo(&g_sparse, &new_tune, "G4".parse().unwrap(), 9).unwrap();
+    let out_dense = generate_pcfg_solo(&g_dense, &new_tune, "G4".parse().unwrap(), 9).unwrap();
+    assert!(
+        out_dense.len() > out_sparse.len() * 2,
+        "learned dense grammar ({} notes) must preserve much higher density than learned sparse grammar ({} notes)",
+        out_dense.len(),
+        out_sparse.len()
+    );
+}
+
+#[test]
+fn jazz_voicing_dictionary_rootless_ab_and_five_horn_supersax_proof() {
+    use barry_core::{
+        generate_jam_chorus, voice_lead_progression_style, CompingStyle, FrontlineMode, JamRequest,
+        JazzVoicingStyle, SoloMode, SoloStretch, TasteProfile,
+    };
+
+    // 1. RootlessAutoAB alternates A -> B -> A over Dm7 -> G7 -> Cmaj7 with L1 <= 4 per transition!
+    let ii_v_i = Timeline::from_events(vec![
+        TimedEvent::new(Rational::from_int(0), Rational::from_int(4), "Dm7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(4), Rational::from_int(4), "G7".parse::<Chord>().unwrap()),
+        TimedEvent::new(Rational::from_int(8), Rational::from_int(4), "Cmaj7".parse::<Chord>().unwrap()),
+    ]);
+    let slices = voice_lead_progression_style(&ii_v_i, JazzVoicingStyle::RootlessAutoAB, 48, 72);
+    assert_eq!(slices.len(), 3);
+    assert_eq!(slices[0].style_used, "Rootless A");
+    assert_eq!(slices[1].style_used, "Rootless B");
+    assert_eq!(slices[2].style_used, "Rootless A");
+    assert!(
+        slices[1].vl_l1_from_prev <= 4 && slices[2].vl_l1_from_prev <= 4,
+        "RootlessAutoAB ii-V-I must stay ultra-smooth (L1 <= 4), got {} and {}",
+        slices[1].vl_l1_from_prev,
+        slices[2].vl_l1_from_prev
+    );
+
+    // All 9 styles voice cleanly
+    for st in [
+        JazzVoicingStyle::RootlessA,
+        JazzVoicingStyle::RootlessB,
+        JazzVoicingStyle::RootlessAutoAB,
+        JazzVoicingStyle::BudPowellShell,
+        JazzVoicingStyle::SoWhatQuartal,
+        JazzVoicingStyle::KennyBarronMin11,
+        JazzVoicingStyle::BarrySixthDimDrop2,
+        JazzVoicingStyle::BarrySixthDimDrop3,
+        JazzVoicingStyle::UpperStructureTriad,
+    ] {
+        let vs = voice_lead_progression_style(&ii_v_i, st, 45, 78);
+        assert_eq!(vs.len(), 3);
+        assert!(vs.iter().all(|s| s.pitches.len() >= 3));
+    }
+
+    // 2. FiveHornSupersax: 5 simultaneous voices (v5..=v9), v9 == lead - 12, ZERO < 3 st rubs!
+    let five = generate_jam_chorus(&JamRequest {
+        song_slug: "autumn-leaves".into(),
+        comp_style: CompingStyle::SwingSyncopated,
+        solo_mode: SoloMode::BebopSolo,
+        solo_stretch: SoloStretch::Develop,
+        solo_taste: TasteProfile::Storyteller,
+        frontline_mode: FrontlineMode::FiveHornSupersax,
+        chorus_index: 2,
+        seed: 42,
+        ..Default::default()
+    })
+    .unwrap();
+
+    let mut by_onset: std::collections::BTreeMap<Rational, Vec<(usize, i16)>> =
+        std::collections::BTreeMap::new();
+    for n in &five.notes {
+        if n.voice_index >= 5 {
+            by_onset
+                .entry(n.onset)
+                .or_default()
+                .push((n.voice_index, n.pitch.semitones()));
+        }
+    }
+    let mut five_voice_hits = 0usize;
+    for (on, voices) in by_onset {
+        let lead = voices.iter().find(|&&(vi, _)| vi == 5).map(|&(_, m)| m);
+        let bari = voices.iter().find(|&&(vi, _)| vi == 9).map(|&(_, m)| m);
+        if let (Some(l), Some(b)) = (lead, bari) {
+            assert_eq!(b, l - 12, "Baritone Sax (v9) must double Lead (v5) strictly -12 st at {on}");
+        }
+        let mut ms: Vec<i16> = voices.iter().map(|&(_, m)| m).collect();
+        ms.sort_unstable();
+        ms.dedup();
+        if ms.len() == 5 {
+            five_voice_hits += 1;
+        }
+        for w in ms.windows(2) {
+            assert!(
+                w[1] - w[0] >= 3,
+                "muddy < 3 st rub in FiveHornSupersax ({:?}) at onset {on}",
+                ms
+            );
+        }
+    }
+    assert!(
+        five_voice_hits >= 25,
+        "FiveHornSupersax must produce >= 25 full 5-voice block soli slices, got {five_voice_hits}"
+    );
+}
+
+#[test]
+fn barry_movement_mini_dsl_rational_subdivision_proof() {
+    use barry_core::{eval_movement_pattern, SixthDimScale, SpreadKind};
+
+    let c6 = SixthDimScale::major6("C".parse().unwrap());
+    let start = c6.chord_at(0, SpreadKind::Drop2, 4);
+    let tl = eval_movement_pattern(&start, &c6, "+1 +1 c(+1,-1) [-1 -1] v(0,0,+1,+1) b1").unwrap();
+
+    assert_eq!(tl.len(), 7, "6 top-level slots with one 2-step subdivision = 7 voicing events");
+    assert_eq!(tl.total_duration(), Rational::from_int(6));
+    assert_eq!(tl.events()[3].duration, Rational::new(1, 2).unwrap());
+    assert_eq!(tl.events()[4].duration, Rational::new(1, 2).unwrap());
+    // Step 2 is contrary expansion `c(+1,-1)` so span must grow relative to Step 1
+    assert!(
+        tl.events()[2].value.span_semitones() > tl.events()[1].value.span_semitones(),
+        "c(+1,-1) must widen voicing span in contrary motion"
+    );
 }

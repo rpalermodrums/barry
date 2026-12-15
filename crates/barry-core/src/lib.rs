@@ -18,10 +18,12 @@ pub use amadeus_core as amadeus;
 pub mod analysis;
 pub mod borrowing;
 pub mod chart;
+pub mod chart_interop;
 pub mod dual_lens;
 pub mod ensemble;
 pub mod error;
 pub mod genesis;
+pub mod grammar;
 pub mod jam;
 pub mod lattice;
 pub mod melody;
@@ -35,6 +37,8 @@ pub mod soloist;
 pub mod standards;
 pub mod taste;
 pub mod theory;
+pub mod voicings;
+pub mod weimar;
 pub mod workshop;
 
 pub use analysis::{
@@ -47,18 +51,29 @@ pub use borrowing::{
 pub use chart::{
     builtin_chart_templates, parse_custom_chart, ChartBarXray, ChartTemplate, CustomChart,
 };
+pub use chart_interop::{
+    export_improvisor_ls, export_ireal_url, obfusc50, parse_improvisor_ls,
+    parse_improvisor_ls_with_melody, parse_ireal_url, percent_decode, percent_encode,
+    IREAL_OBFUSC_PREFIX,
+};
 pub use dual_lens::{
     builtin_dual_lens_benchmarks, compare_chart_dual_lens, compare_notes_dual_lens,
     compare_progression_dual_lens, DualLensBar, DualLensBenchmark, DualLensParsimony,
     DualLensReport, LensRelation,
 };
 pub use ensemble::{
-    apply_frontline_arrangement, harmonize_barry_horn_below, FrontlineArrangement, FrontlineMode,
+    apply_frontline_arrangement, harmonize_barry_horn_below, harmonize_five_horn_supersax,
+    FrontlineArrangement, FrontlineMode,
 };
 pub use error::BarryError;
 pub use genesis::{
     are_brothers, diminished_parent_of, four_brothers, DiminishedHypercube, DiminishedParent,
     HypercubeVertexClass, WholeToneFamily,
+};
+pub use grammar::{
+    builtin_bebop_cells, builtin_jazz_grammars, generate_pcfg_solo, learn_grammar_from_notes,
+    realize_cell_over_chord, AbstractRole, AbstractToken, BebopCell, CellContext, GrammarRule,
+    GrammarSymbol, JazzGrammar, Slope,
 };
 pub use jam::{
     generate_jam_chorus, generate_jam_chorus_for_standard, CompingStyle, JamChorus, JamCue,
@@ -75,9 +90,9 @@ pub use melody::{
     BebopScaleFamily, EnclosurePattern, HalfStepRuleSpec, ToneRole, TrioArrangement,
 };
 pub use movement::{
-    contrary_motion_cycle, guitar_drop_cycle, harmonize_melody, move_under_melody, move_voices,
-    reduce_voices, step_contrary, step_parallel, HarmonizeConfig, HarmonizationResult,
-    HarmonizedSlice, Texture,
+    contrary_motion_cycle, eval_movement_pattern, guitar_drop_cycle, harmonize_melody,
+    move_under_melody, move_voices, reduce_voices, step_contrary, step_parallel, HarmonizeConfig,
+    HarmonizationResult, HarmonizedSlice, Texture,
 };
 pub use practice::{
     respond_to_player_fours, PlayerNote, PlayerTakeAudit, ReactiveTradeResponse,
@@ -111,6 +126,13 @@ pub use theory::{
     bipolar_morph, closest_bipolar_origin, explain_any_voicing, monk_voicing_corpus, BipolarClass,
     BipolarMorphResult, BipolarMove, LhAnchorKind, MonkVoicingStudy, RetainedBorrowRub,
     UniversalVoicingProof,
+};
+pub use voicings::{
+    voice_chord_style, voice_lead_progression_style, JazzVoicingStyle, VoicedChordSlice,
+};
+pub use weimar::{
+    analyze_chorus_weimar, analyze_solo_weimar, ContourArchetype, MidlevelCategory, MidlevelUnit,
+    WeimarArchetypeMatch, WeimarSoloProfile,
 };
 pub use workshop::{
     barry_chromatic_scale, collapse_ii_v_to_dominant, contrary_split_cycle,

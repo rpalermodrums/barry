@@ -8,24 +8,27 @@ use amadeus_core::{
 };
 use amadeus_io::{decode_midi_pitched, decode_musicxml, encode_midi_bytes, MidiOptions, NoteEvent};
 use barry_core::{
-    all_5432_phrases, all_borrows, analyze_progression, arrange_solo_piano,
-    augmented_three_majors, augmented_three_minors, barry_chromatic_scale, bipolar_morph,
-    build_trio_arrangement, builtin_chart_templates, builtin_dual_lens_benchmarks,
-    builtin_solo_pieces, builtin_standards, chromatic_scale_rule, classical_rosetta_catalog,
-    collapse_ii_v_to_dominant, compare_chart_dual_lens, compare_notes_dual_lens,
-    contrary_motion_cycle, contrary_split_cycle, cross_parent_hops, descend_with_half_steps,
-    descend_with_metric_start, dominant_eight_triads, dominant_four_minors,
-    double_diminished_scale, essential_scale_arpeggios, explain_any_voicing, four_brothers,
-    four_resolutions_to_tonic, generate_bebop_line, generate_jam_chorus,
-    generate_phrased_bebop_line, guitar_drop_cycle, harmonize_line_locked_hands,
-    insert_diminished_bridges, lookup_solo_piece, lookup_standard, map_chord_to_scales,
+    all_5432_phrases, all_borrows, analyze_chorus_weimar, analyze_progression, analyze_solo_weimar,
+    arrange_solo_piano, augmented_three_majors, augmented_three_minors, barry_chromatic_scale,
+    bipolar_morph, build_trio_arrangement, builtin_bebop_cells, builtin_chart_templates,
+    builtin_dual_lens_benchmarks, builtin_jazz_grammars, builtin_solo_pieces, builtin_standards,
+    chromatic_scale_rule, classical_rosetta_catalog, collapse_ii_v_to_dominant,
+    compare_chart_dual_lens, compare_notes_dual_lens, contrary_motion_cycle, contrary_split_cycle,
+    cross_parent_hops, descend_with_half_steps, descend_with_metric_start, dominant_eight_triads,
+    dominant_four_minors, double_diminished_scale, essential_scale_arpeggios,
+    eval_movement_pattern, explain_any_voicing, export_improvisor_ls, export_ireal_url,
+    four_brothers, four_resolutions_to_tonic, generate_bebop_line, generate_jam_chorus,
+    generate_pcfg_solo, generate_phrased_bebop_line, guitar_drop_cycle,
+    harmonize_line_locked_hands, improvise_barry_solo_with_taste, insert_diminished_bridges,
+    learn_grammar_from_notes, lookup_solo_piece, lookup_standard, map_chord_to_scales,
     modal_rosetta_catalog, monk_voicing_corpus, move_under_melody, parse_custom_chart,
-    pretty_chord_waterfall, put_minor_in_front_of_dominants, reharmonize_progression,
-    respond_to_player_fours, rhythm_before_notes_demo, sixth_dim_triads, sixth_dim_two_voice,
+    parse_improvisor_ls, parse_ireal_url, pretty_chord_waterfall, put_minor_in_front_of_dominants,
+    realize_cell_over_chord, reharmonize_progression, respond_to_player_fours,
+    rhythm_before_notes_demo, sixth_dim_triads, sixth_dim_two_voice, voice_lead_progression_style,
     AugmentedParent, BebopScaleFamily, BipolarMove, ChromaticSkipStyle, CompingStyle,
-    ContrarySplit, DiminishedParent, FrontlineMode, JamChorus, JamRequest, MetricStart,
-    MotionMode, PlayerNote, RhythmLabMode, SixthDimKind, SixthDimScale, SoloMode, SoloStretch,
-    SoloStyle, SpreadKind, TasteProfile, TwoVoiceMode,
+    ContrarySplit, DiminishedParent, FrontlineMode, JamChorus, JamRequest, JazzVoicingStyle,
+    MetricStart, MotionMode, PlayerNote, RhythmLabMode, SixthDimKind, SixthDimScale, SoloMode,
+    SoloStretch, SoloStyle, SoloistStyle, SpreadKind, TasteProfile, TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
 
@@ -2669,7 +2672,7 @@ thread_local! {
     static JAM_SOLO_INSTRUMENT: Cell<u8> = const { Cell::new(0) };
     /// `0` = Storyteller (Rollins/Mobley), `1` = Minimalist (Miles), `2` = Architect (Motif Lab), `3` = Virtuoso (Bird/Trane)
     static JAM_SOLO_TASTE: Cell<u8> = const { Cell::new(0) };
-    /// `0` = SingleSoloist, `1` = CounterpointDuet, `2` = TwoHornSoli, `3` = ThreeHornShout, `4` = DualSoloists
+    /// `0` = SingleSoloist, `1` = CounterpointDuet, `2` = TwoHornSoli, `3` = ThreeHornShout, `4` = DualSoloists, `5` = FiveHornSupersax
     static JAM_FRONTLINE_MODE: Cell<u8> = const { Cell::new(0) };
 }
 
@@ -2712,7 +2715,7 @@ pub fn set_jam_solo_taste_js(taste: &str) {
 }
 
 /// Select front-line multi-voice ensemble arrangement:
-/// `"single"`, `"duet"` (Counterpoint Duet), `"2horn"` (2-Horn Barry Soli), `"3horn"` (3-Horn Supersax Shout), or `"dual"` (Dual Soloists).
+/// `"single"`, `"duet"` (Counterpoint Duet), `"2horn"` (2-Horn Barry Soli), `"3horn"` (3-Horn Supersax Shout), `"5horn"` (5-Horn Supersax Block Soli), or `"dual"` (Dual Soloists).
 #[wasm_bindgen(js_name = "setJamFrontline")]
 pub fn set_jam_frontline_js(mode: &str) {
     let code = match FrontlineMode::from_str_loose(mode) {
@@ -2721,6 +2724,7 @@ pub fn set_jam_frontline_js(mode: &str) {
         FrontlineMode::TwoHornSoli => 2,
         FrontlineMode::ThreeHornShout => 3,
         FrontlineMode::DualSoloists => 4,
+        FrontlineMode::FiveHornSupersax => 5,
     };
     JAM_FRONTLINE_MODE.with(|c| c.set(code));
 }
@@ -2770,6 +2774,7 @@ fn current_jam_frontline() -> FrontlineMode {
         2 => FrontlineMode::TwoHornSoli,
         3 => FrontlineMode::ThreeHornShout,
         4 => FrontlineMode::DualSoloists,
+        5 => FrontlineMode::FiveHornSupersax,
         _ => FrontlineMode::SingleSoloist,
     }
 }
@@ -2842,7 +2847,9 @@ fn build_live_midi_events(
             1..=4 => 1,
             5 => 2,
             6 => 3,
-            _ => 4,
+            7 => 4,
+            8 => 5,
+            _ => 6,
         };
         let b0 = n.onset.to_f64();
         let b1 = (n.onset + n.duration).to_f64();
@@ -3000,6 +3007,22 @@ fn resolve_frontline_stage(
     if frontline == FrontlineMode::ThreeHornShout {
         patches.push((7, v7));
         pans.push((7, 0.04_f32));
+    } else if frontline == FrontlineMode::FiveHornSupersax {
+        patches.push((7, v7));
+        patches.push((8, SynthPatch::TenorSax));
+        patches.push((9, SynthPatch::TenorSax));
+        pans = vec![
+            (5, -0.34_f32),
+            (6, -0.16_f32),
+            (7, 0.04_f32),
+            (8, 0.22_f32),
+            (9, 0.36_f32),
+        ];
+        return (
+            patches,
+            pans,
+            "🎷 5-Horn Supersax (Alto·Alto·Tenor·Tenor·Bari -8va)".into(),
+        );
     }
     (patches, pans, pair_name.into())
 }
@@ -3182,7 +3205,9 @@ pub fn render_jam_chorus_js(
                 1..=4 => 1,
                 5 => 2,
                 6 => 3,
-                _ => 4,
+                7 => 4,
+                8 => 5,
+                _ => 6,
             };
             TimedEvent::new(
                 n.onset,
@@ -4219,10 +4244,209 @@ pub fn trade_fours_respond_js(
     set("sampleRate", JsValue::from_f64(buf.sample_rate as f64))?;
     set("durationSec", JsValue::from_f64((resp.answer_bar_count as f64 * 4.0) * spb))?;
     set("audit", serde_wasm_bindgen::to_value(&resp.audit).map_err(to_js_err)?)?;
+    set("weimar", serde_wasm_bindgen::to_value(&resp.weimar_profile).map_err(to_js_err)?)?;
     set("answerStartBar", JsValue::from_f64(resp.answer_start_bar as f64))?;
     set("answerBarCount", JsValue::from_f64(resp.answer_bar_count as f64))?;
     set("answerStrategy", JsValue::from_str(&resp.answer_strategy))?;
     set("answerBarSummaries", serde_wasm_bindgen::to_value(&resp.answer_bar_summaries).map_err(to_js_err)?)?;
     set("answerCues", serde_wasm_bindgen::to_value(&answer_cues).map_err(to_js_err)?)?;
     Ok(obj.into())
+}
+
+// ============================================================================
+// Clear Wins WASM Endpoints: iReal / Impro-Visor Interop, Weimar Solo Profile,
+// PCFG Jazz Grammars & Cell Vault, Voice-Led Jazz Dictionary, Movement DSL
+// ============================================================================
+
+/// Parse an `irealb://` or `irealbook://` URL (single song or playlist) into `CustomChart[]`.
+#[wasm_bindgen(js_name = "parseIrealUrl")]
+pub fn parse_ireal_url_js(url: &str) -> Result<JsValue, JsValue> {
+    let charts = parse_ireal_url(url).map_err(to_js_err)?;
+    serde_wasm_bindgen::to_value(&charts).map_err(to_js_err)
+}
+
+/// Export any custom chart text into a shareable `irealb://` URL (with `obfusc50`).
+#[wasm_bindgen(js_name = "exportIrealUrl")]
+pub fn export_ireal_url_js(chart_text: &str, composer: &str) -> Result<String, JsValue> {
+    let chart = parse_custom_chart(chart_text).map_err(to_js_err)?;
+    Ok(export_ireal_url(&chart, composer))
+}
+
+/// Parse an Impro-Visor `.ls` S-expression leadsheet into a `CustomChart` with Barry X-Ray.
+#[wasm_bindgen(js_name = "parseImprovisorLs")]
+pub fn parse_improvisor_ls_js(text: &str) -> Result<JsValue, JsValue> {
+    let chart = parse_improvisor_ls(text).map_err(to_js_err)?;
+    serde_wasm_bindgen::to_value(&chart).map_err(to_js_err)
+}
+
+/// Export any custom chart text into an Impro-Visor `.ls` S-expression leadsheet.
+#[wasm_bindgen(js_name = "exportImprovisorLs")]
+pub fn export_improvisor_ls_js(chart_text: &str, composer: &str) -> Result<String, JsValue> {
+    let chart = parse_custom_chart(chart_text).map_err(to_js_err)?;
+    Ok(export_improvisor_ls(&chart, composer))
+}
+
+/// Compute Weimar / Jazzomat empirical solo fingerprint & Midlevel Units from raw `PlayerNote[]`.
+#[wasm_bindgen(js_name = "analyzeSoloWeimar")]
+pub fn analyze_solo_weimar_js(notes_js: JsValue, total_beats: f64) -> Result<JsValue, JsValue> {
+    let notes: Vec<PlayerNote> = serde_wasm_bindgen::from_value(notes_js).map_err(to_js_err)?;
+    let prof = analyze_solo_weimar(&notes, total_beats);
+    serde_wasm_bindgen::to_value(&prof).map_err(to_js_err)
+}
+
+/// Generate a Barry Harris solo on a built-in standard and return its Weimar Jazzomat profile.
+#[wasm_bindgen(js_name = "weimarProfileForStandard")]
+pub fn weimar_profile_for_standard_js(slug: &str, seed: u32) -> Result<JsValue, JsValue> {
+    let std = lookup_standard(slug).ok_or_else(|| JsValue::from_str("unknown standard"))?;
+    let solo = improvise_barry_solo_with_taste(
+        &std.progression,
+        std.start_solo_pitch,
+        SoloistStyle::Bebop,
+        SoloStretch::Develop,
+        TasteProfile::Storyteller,
+        2,
+        seed as u64,
+    );
+    let prof = analyze_chorus_weimar(&solo, std.progression.total_duration().to_f64());
+    serde_wasm_bindgen::to_value(&prof).map_err(to_js_err)
+}
+
+/// List all curated built-in Probabilistic Jazz Grammars (`BarryBebop`, `BirdParker`, `MilesSpace`, `ColtraneDigital`).
+#[wasm_bindgen(js_name = "listJazzGrammars")]
+pub fn list_jazz_grammars_js() -> Result<JsValue, JsValue> {
+    serde_wasm_bindgen::to_value(&builtin_jazz_grammars()).map_err(to_js_err)
+}
+
+/// List all 12 curated Bebop & Jazz melodic idiom cells.
+#[wasm_bindgen(js_name = "listBebopCells")]
+pub fn list_bebop_cells_js() -> Result<JsValue, JsValue> {
+    serde_wasm_bindgen::to_value(&builtin_bebop_cells()).map_err(to_js_err)
+}
+
+/// Generate a deterministic PCFG solo over `chords` using a named built-in jazz grammar.
+#[wasm_bindgen(js_name = "generatePcfgSolo")]
+pub fn generate_pcfg_solo_js(
+    grammar_name: &str,
+    chords: Vec<String>,
+    beats_per_chord: i32,
+    start_pitch: &str,
+    seed: u32,
+) -> Result<JsValue, JsValue> {
+    let grammar = builtin_jazz_grammars()
+        .into_iter()
+        .find(|g| g.name.eq_ignore_ascii_case(grammar_name))
+        .unwrap_or_else(|| builtin_jazz_grammars().into_iter().next().unwrap());
+    let dur = Rational::from_int(beats_per_chord.max(1) as i64);
+    let mut evs = Vec::with_capacity(chords.len());
+    for (i, sym) in chords.iter().enumerate() {
+        evs.push(TimedEvent::new(
+            Rational::from_int(i as i64) * dur,
+            dur,
+            sym.parse::<Chord>().map_err(to_js_err)?,
+        ));
+    }
+    let prog = Timeline::from_events(evs);
+    let start: Pitch = start_pitch.parse().map_err(to_js_err)?;
+    let notes = generate_pcfg_solo(&grammar, &prog, start, seed as u64).map_err(to_js_err)?;
+    serde_wasm_bindgen::to_value(&notes).map_err(to_js_err)
+}
+
+/// Realize a named Bebop Cell (`id`) over any chord symbol & anchor pitch.
+#[wasm_bindgen(js_name = "realizeBebopCell")]
+pub fn realize_bebop_cell_js(
+    cell_id: &str,
+    chord_symbol: &str,
+    anchor_pitch: &str,
+) -> Result<JsValue, JsValue> {
+    let cell = builtin_bebop_cells()
+        .into_iter()
+        .find(|c| c.id.eq_ignore_ascii_case(cell_id))
+        .ok_or_else(|| JsValue::from_str(&format!("unknown bebop cell `{cell_id}`")))?;
+    let chord: Chord = chord_symbol.parse().map_err(to_js_err)?;
+    let anchor: Pitch = anchor_pitch.parse().map_err(to_js_err)?;
+    let notes = realize_cell_over_chord(&cell, &chord, anchor);
+    serde_wasm_bindgen::to_value(&notes).map_err(to_js_err)
+}
+
+/// Learn an empirical PCFG `JazzGrammar` from a player's live MIDI take over `chords`.
+#[wasm_bindgen(js_name = "learnGrammarFromTake")]
+pub fn learn_grammar_from_take_js(
+    name: &str,
+    notes_js: JsValue,
+    chords: Vec<String>,
+    beats_per_chord: i32,
+) -> Result<JsValue, JsValue> {
+    let notes: Vec<PlayerNote> = serde_wasm_bindgen::from_value(notes_js).map_err(to_js_err)?;
+    let dur = Rational::from_int(beats_per_chord.max(1) as i64);
+    let mut evs = Vec::with_capacity(chords.len());
+    for (i, sym) in chords.iter().enumerate() {
+        evs.push(TimedEvent::new(
+            Rational::from_int(i as i64) * dur,
+            dur,
+            sym.parse::<Chord>().map_err(to_js_err)?,
+        ));
+    }
+    let prog = Timeline::from_events(evs);
+    let learned = learn_grammar_from_notes(name, &notes, &prog);
+    serde_wasm_bindgen::to_value(&learned).map_err(to_js_err)
+}
+
+/// Voice-lead a chord progression in any canonical jazz piano style (`rootless-ab`, `rootless-a`,
+/// `rootless-b`, `shell`, `so-what`, `kenny-barron`, `barry-drop2`, `barry-drop3`, `upper-structure`).
+#[wasm_bindgen(js_name = "voiceLeadProgression")]
+pub fn voice_lead_progression_js(
+    chords: Vec<String>,
+    style: &str,
+    beats_per_chord: Option<i32>,
+    low_midi: Option<u8>,
+    high_midi: Option<u8>,
+) -> Result<JsValue, JsValue> {
+    let dur = Rational::from_int(beats_per_chord.unwrap_or(4).max(1) as i64);
+    let mut evs = Vec::with_capacity(chords.len());
+    for (i, sym) in chords.iter().enumerate() {
+        evs.push(TimedEvent::new(
+            Rational::from_int(i as i64) * dur,
+            dur,
+            sym.parse::<Chord>().map_err(to_js_err)?,
+        ));
+    }
+    let prog = Timeline::from_events(evs);
+    let slices = voice_lead_progression_style(
+        &prog,
+        JazzVoicingStyle::from_str_loose(style),
+        low_midi.unwrap_or(48),
+        high_midi.unwrap_or(76),
+    );
+    serde_wasm_bindgen::to_value(&slices).map_err(to_js_err)
+}
+
+/// Evaluate a Strudel/Alda-inspired Barry Movement Mini-DSL pattern into rational-timed voicings.
+#[wasm_bindgen(js_name = "evalMovementPattern")]
+pub fn eval_movement_pattern_js(
+    tonic: &str,
+    kind: &str,
+    spread: &str,
+    octave: i16,
+    dsl: &str,
+) -> Result<JsValue, JsValue> {
+    let spc: SpelledPitchClass = tonic.parse().map_err(to_js_err)?;
+    let sd = SixthDimScale::new(spc, parse_kind(kind)?);
+    let start = sd.chord_at(0, parse_spread(spread), octave);
+    let tl = eval_movement_pattern(&start, &sd, dsl).map_err(to_js_err)?;
+    #[derive(serde::Serialize)]
+    struct Row {
+        onset_beat: f64,
+        duration_beats: f64,
+        pitches: Vec<String>,
+    }
+    let rows: Vec<Row> = tl
+        .events()
+        .iter()
+        .map(|ev| Row {
+            onset_beat: ev.onset.to_f64(),
+            duration_beats: ev.duration.to_f64(),
+            pitches: ev.value.pitches().iter().map(|p| p.to_string()).collect(),
+        })
+        .collect();
+    serde_wasm_bindgen::to_value(&rows).map_err(to_js_err)
 }
