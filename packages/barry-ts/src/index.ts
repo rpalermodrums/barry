@@ -31,6 +31,7 @@ import init, {
   fourBrothers,
   generateBarryDrill,
   generateConcertArrangement,
+  generateJamBarSlice,
   generatePcfgSolo,
   gradeBarryDrill,
   guitarBarryVoicings,
@@ -72,8 +73,10 @@ import init, {
   renderWorkshopPhrasePcm,
   rosettaBundle,
   setJamCustomChart,
+  setJamBassFeel,
   setJamFrontline,
   setJamMinorFlavor,
+  setJamPianoMaster,
   setJamSoloInstrument,
   setJamSoloStretch,
   setJamSoloTaste,
@@ -106,6 +109,7 @@ import init, {
   workshopFourResolutions,
   workshopHarmonicTransform,
   workshopMetricStart,
+  xrayPolyphonicVoicing,
 } from "../pkg/barry_wasm.js";
 
 let initialized = false;
@@ -297,6 +301,7 @@ export {
   fourBrothers,
   generateBarryDrill,
   generateConcertArrangement,
+  generateJamBarSlice,
   generatePcfgSolo,
   gradeBarryDrill,
   guitarBarryVoicings,
@@ -338,8 +343,10 @@ export {
   renderWorkshopPhrasePcm,
   rosettaBundle,
   setJamCustomChart,
+  setJamBassFeel,
   setJamFrontline,
   setJamMinorFlavor,
+  setJamPianoMaster,
   setJamSoloInstrument,
   setJamSoloStretch,
   setJamSoloTaste,
@@ -372,6 +379,7 @@ export {
   workshopFourResolutions,
   workshopHarmonicTransform,
   workshopMetricStart,
+  xrayPolyphonicVoicing,
 };
 
 export {

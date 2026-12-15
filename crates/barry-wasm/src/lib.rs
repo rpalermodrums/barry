@@ -26,7 +26,7 @@ use barry_core::{
     empirical_swing_ratio, essential_scale_arpeggios, eval_movement_pattern, explain_any_voicing,
     export_improvisor_ls, export_ireal_url, four_brothers, four_resolutions_to_tonic,
     generate_ballad_rubato, generate_barry_drill, generate_bebop_line,
-    generate_concert_arrangement, generate_jam_chorus, generate_pcfg_solo,
+    generate_concert_arrangement, generate_jam_bar_slice, generate_jam_chorus, generate_pcfg_solo,
     generate_phrased_bebop_line, grade_barry_drill, guitar_drop_cycle,
     harmonize_line_locked_hands, improvise_barry_solo_with_taste, insert_diminished_bridges,
     instrument_groove_profile, learn_grammar_from_notes, lookup_solo_piece, lookup_standard,
@@ -35,12 +35,12 @@ use barry_core::{
     pretty_chord_waterfall, put_minor_in_front_of_dominants, realize_cell_over_chord,
     reharmonize_progression, respond_to_player_fours, rhythm_before_notes_demo,
     run_dual_lens_corpus_benchmark, sixth_dim_triads, sixth_dim_two_voice,
-    solve_barry_guitar_voicings, voice_lead_progression_style, AugmentedParent, BarryDrill,
-    BebopScaleFamily, BipolarMove, ChromaticSkipStyle, CompingStyle, ContrarySplit,
-    DiminishedParent, FrontlineMode, GuitarDropType, GuitarStringSet, JamChorus, JamRequest,
-    JazzVoicingStyle, MetricStart, MinorSixthDimFlavor, MotionMode, PlayerNote, RhythmLabMode,
-    SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle, SoloistStyle, SpreadKind,
-    TasteProfile, TwoVoiceMode,
+    solve_barry_guitar_voicings, voice_lead_progression_style, xray_polyphonic_voicing,
+    AugmentedParent, BarryDrill, BassFeelMode, BebopScaleFamily, BipolarMove, ChromaticSkipStyle,
+    CompingStyle, ContrarySplit, DiminishedParent, FrontlineMode, GuitarDropType, GuitarStringSet,
+    JamChorus, JamRequest, JazzVoicingStyle, MetricStart, MinorSixthDimFlavor, MotifState,
+    MotionMode, PianoMasterStyle, PlayerNote, RhythmLabMode, SixthDimKind, SixthDimScale, SoloMode,
+    SoloStretch, SoloStyle, SoloistStyle, SpreadKind, TasteProfile, TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
 
@@ -2695,6 +2695,10 @@ thread_local! {
     static JAM_FRONTLINE_MODE: Cell<u8> = const { Cell::new(0) };
     /// `0` = ClassicMinor6, `1` = MelodicMinor6, `2` = HarmonicMinor6
     static JAM_MINOR_FLAVOR: Cell<u8> = const { Cell::new(0) };
+    /// `0` = Auto/CompStyle default, `1` = BudPowell, `2` = BillEvans, `3` = RedGarland, `4` = BarryScaleOfChords
+    static JAM_PIANO_MASTER: Cell<u8> = const { Cell::new(0) };
+    /// `0` = FourWalk, `1` = TwoFeelToWalk, `2` = DominantPedalBuild, `3` = BrokenTimeConversational
+    static JAM_BASS_FEEL: Cell<u8> = const { Cell::new(0) };
 }
 
 /// Select minor 6th-Diminished symmetry flavor (`"minor6"`, `"melodic-minor6"`, or `"harmonic-minor6"`).
@@ -2706,6 +2710,54 @@ pub fn set_jam_minor_flavor_js(flavor: &str) {
         MinorSixthDimFlavor::HarmonicMinor6 => 2,
     };
     JAM_MINOR_FLAVOR.with(|c| c.set(code));
+}
+
+/// Select two-handed Piano Master style (`"auto"`, `"bud-powell"`, `"bill-evans"`, `"red-garland"`, `"barry-scale"`).
+#[wasm_bindgen(js_name = "setJamPianoMaster")]
+pub fn set_jam_piano_master_js(style: &str) {
+    let norm = style.trim().to_ascii_lowercase();
+    let code = if norm.is_empty() || norm == "auto" || norm == "default" {
+        0
+    } else {
+        match PianoMasterStyle::from_str_loose(&norm) {
+            PianoMasterStyle::BudPowellShellLine => 1,
+            PianoMasterStyle::BillEvansConversational => 2,
+            PianoMasterStyle::RedGarlandBlockLock => 3,
+            PianoMasterStyle::BarryScaleOfChords => 4,
+        }
+    };
+    JAM_PIANO_MASTER.with(|c| c.set(code));
+}
+
+/// Select Upright Bass feel (`"four-walk"`, `"two-feel"`, `"dominant-pedal"`, `"broken-time"`).
+#[wasm_bindgen(js_name = "setJamBassFeel")]
+pub fn set_jam_bass_feel_js(feel: &str) {
+    let code = match BassFeelMode::from_str_loose(feel) {
+        BassFeelMode::FourWalk => 0,
+        BassFeelMode::TwoFeelToWalk => 1,
+        BassFeelMode::DominantPedalBuild => 2,
+        BassFeelMode::BrokenTimeConversational => 3,
+    };
+    JAM_BASS_FEEL.with(|c| c.set(code));
+}
+
+fn current_jam_piano_master() -> Option<PianoMasterStyle> {
+    match JAM_PIANO_MASTER.with(|c| c.get()) {
+        1 => Some(PianoMasterStyle::BudPowellShellLine),
+        2 => Some(PianoMasterStyle::BillEvansConversational),
+        3 => Some(PianoMasterStyle::RedGarlandBlockLock),
+        4 => Some(PianoMasterStyle::BarryScaleOfChords),
+        _ => None,
+    }
+}
+
+fn current_jam_bass_feel() -> BassFeelMode {
+    match JAM_BASS_FEEL.with(|c| c.get()) {
+        1 => BassFeelMode::TwoFeelToWalk,
+        2 => BassFeelMode::DominantPedalBuild,
+        3 => BassFeelMode::BrokenTimeConversational,
+        _ => BassFeelMode::FourWalk,
+    }
 }
 
 fn current_jam_minor_flavor() -> MinorSixthDimFlavor {
@@ -3159,6 +3211,8 @@ pub fn story_concept_stretch_js(
         solo_enabled: true,
         custom_chart: None,
         minor_sixth_dim_flavor: current_jam_minor_flavor(),
+        piano_master_style: current_jam_piano_master(),
+        bass_feel: current_jam_bass_feel(),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let bpm = chorus.bpm;
@@ -3274,6 +3328,8 @@ pub fn render_jam_chorus_js(
         solo_enabled,
         custom_chart: active_custom_chart_for(song_slug),
         minor_sixth_dim_flavor: current_jam_minor_flavor(),
+        piano_master_style: current_jam_piano_master(),
+        bass_feel: current_jam_bass_feel(),
     };
     let chorus = if style == CompingStyle::BalladRubato {
         generate_ballad_rubato(&req).map_err(to_js_err)?
@@ -3475,6 +3531,8 @@ pub fn render_sampler_pad_js(
         solo_enabled: true,
         custom_chart: active_custom_chart_for(song_slug),
         minor_sixth_dim_flavor: current_jam_minor_flavor(),
+        piano_master_style: current_jam_piano_master(),
+        bass_feel: current_jam_bass_feel(),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let pad = chorus
@@ -3584,6 +3642,8 @@ pub fn preview_jam_chorus_js(
         solo_enabled: true,
         custom_chart: active_custom_chart_for(song_slug),
         minor_sixth_dim_flavor: current_jam_minor_flavor(),
+        piano_master_style: current_jam_piano_master(),
+        bass_feel: current_jam_bass_feel(),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let (solo_patch, solo_inst_base) = resolve_solo_patch(style, mode, chorus.chorus_index);
@@ -4661,6 +4721,8 @@ pub fn export_jam_musicxml_js(
         solo_enabled: true,
         custom_chart: active_custom_chart_for(song_slug),
         minor_sixth_dim_flavor: current_jam_minor_flavor(),
+        piano_master_style: current_jam_piano_master(),
+        bass_feel: current_jam_bass_feel(),
     };
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
     let bpm = (chorus.bpm * tempo_scale.clamp(0.55, 1.50)).clamp(55.0, 270.0);
@@ -4795,6 +4857,8 @@ pub fn generate_concert_arrangement_js(
         solo_enabled: true,
         custom_chart: active_custom_chart_for(song_slug),
         minor_sixth_dim_flavor: current_jam_minor_flavor(),
+        piano_master_style: current_jam_piano_master(),
+        bass_feel: current_jam_bass_feel(),
     };
     let concert = generate_concert_arrangement(&req).map_err(to_js_err)?;
     serde_json::to_string(&concert).map_err(to_js_err)
@@ -4940,6 +5004,8 @@ pub fn export_jam_midi2_clip_js(spec_json: &str) -> Result<Vec<u8>, JsValue> {
             .as_deref()
             .map(MinorSixthDimFlavor::from_str_loose)
             .unwrap_or_else(current_jam_minor_flavor),
+        piano_master_style: current_jam_piano_master(),
+        bass_feel: current_jam_bass_feel(),
     };
 
     let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
@@ -4971,4 +5037,142 @@ pub fn export_jam_midi2_clip_js(spec_json: &str) -> Result<Vec<u8>, JsValue> {
         group: 0,
     };
     encode_midi2_clip_bytes(&tl, &EqualTemperament::default(), &opts).map_err(to_js_err)
+}
+
+// ============================================================================
+// Horizon 4 (v0.4.0): 6-Bus Beat-Lookahead Bar Slice Streamer & Polyphonic Voicing X-Ray Coach
+// ============================================================================
+
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct BarSliceSpec {
+    #[serde(alias = "songSlug", alias = "slug")]
+    song_slug: Option<String>,
+    #[serde(alias = "compStyle", alias = "comp")]
+    comp_style: Option<String>,
+    #[serde(alias = "soloMode", alias = "solo")]
+    solo_mode: Option<String>,
+    #[serde(alias = "frontlineMode", alias = "frontline")]
+    frontline_mode: Option<String>,
+    #[serde(alias = "chorusIndex", alias = "chorus")]
+    chorus_index: Option<u32>,
+    seed: Option<u64>,
+    #[serde(alias = "transposeSemitones")]
+    transpose: Option<i8>,
+    #[serde(alias = "bpmOverride")]
+    bpm: Option<f64>,
+    #[serde(alias = "swingOverride")]
+    swing: Option<f64>,
+    #[serde(alias = "bassEnabled")]
+    bass_enabled: Option<bool>,
+    #[serde(alias = "compEnabled")]
+    comp_enabled: Option<bool>,
+    #[serde(alias = "soloEnabled")]
+    solo_enabled: Option<bool>,
+    #[serde(alias = "customChart")]
+    custom_chart: Option<String>,
+    #[serde(alias = "minorFlavor")]
+    minor_flavor: Option<String>,
+    #[serde(alias = "pianoMaster", alias = "pianoMasterStyle")]
+    piano_master: Option<String>,
+    #[serde(alias = "bassFeel")]
+    bass_feel: Option<String>,
+}
+
+/// Generate a single `<0.5 ms` 6-bus streaming bar slice for `amadeus-worklet` v2 (`bus: 0..=5`)
+/// with stateful `MotifMemory` callbacks, two-handed Piano Masters, and expressive Upright Bass feels.
+#[wasm_bindgen(js_name = "generateJamBarSlice")]
+pub fn generate_jam_bar_slice_js(
+    spec_json: &str,
+    bar_index: u32,
+    motif_state_json: Option<String>,
+) -> Result<String, JsValue> {
+    let spec: BarSliceSpec = if spec_json.trim().is_empty() {
+        BarSliceSpec::default()
+    } else {
+        serde_json::from_str(spec_json).map_err(to_js_err)?
+    };
+    let song_slug = spec
+        .song_slug
+        .unwrap_or_else(|| "autumn-leaves".to_string());
+    let piano_master = match spec.piano_master.as_deref() {
+        Some(s) if !s.trim().is_empty() && !s.eq_ignore_ascii_case("auto") => {
+            Some(PianoMasterStyle::from_str_loose(s))
+        }
+        _ => current_jam_piano_master(),
+    };
+    let bass_feel = spec
+        .bass_feel
+        .as_deref()
+        .map(BassFeelMode::from_str_loose)
+        .unwrap_or_else(current_jam_bass_feel);
+    let frontline = spec
+        .frontline_mode
+        .as_deref()
+        .map(FrontlineMode::from_str_loose)
+        .unwrap_or_else(current_jam_frontline);
+
+    let req = JamRequest {
+        song_slug: song_slug.clone(),
+        comp_style: spec
+            .comp_style
+            .as_deref()
+            .map(CompingStyle::from_str_loose)
+            .unwrap_or(CompingStyle::SwingSyncopated),
+        solo_mode: spec
+            .solo_mode
+            .as_deref()
+            .map(SoloMode::from_str_loose)
+            .unwrap_or(SoloMode::BebopSolo),
+        solo_stretch: current_jam_solo_stretch(),
+        solo_taste: current_jam_solo_taste(),
+        frontline_mode: frontline,
+        chorus_index: spec.chorus_index.unwrap_or(1).max(1),
+        seed: spec.seed.unwrap_or(1),
+        transpose_semitones: spec.transpose.unwrap_or(0).clamp(-6, 6),
+        bpm_override: spec.bpm,
+        swing_override: spec.swing.or_else(current_jam_swing_override),
+        bass_enabled: spec.bass_enabled.unwrap_or(true),
+        comp_enabled: spec.comp_enabled.unwrap_or(true),
+        solo_enabled: spec.solo_enabled.unwrap_or(true),
+        custom_chart: spec
+            .custom_chart
+            .or_else(|| active_custom_chart_for(&song_slug)),
+        minor_sixth_dim_flavor: spec
+            .minor_flavor
+            .as_deref()
+            .map(MinorSixthDimFlavor::from_str_loose)
+            .unwrap_or_else(current_jam_minor_flavor),
+        piano_master_style: piano_master,
+        bass_feel,
+    };
+
+    let prev_motif: Option<MotifState> = motif_state_json
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .and_then(|s| serde_json::from_str(s).ok());
+
+    let mut slice =
+        generate_jam_bar_slice(&req, bar_index, prev_motif.as_ref()).map_err(to_js_err)?;
+    slice.motif_state_json =
+        serde_json::to_string(&slice.motif_state).unwrap_or_else(|_| "{}".to_string());
+    serde_json::to_string(&slice).map_err(to_js_err)
+}
+
+/// Polyphonic Voicing X-Ray Coach: decomposes any 2–10 note MIDI voicing JSON (e.g. `"[53,57,60,64]"`)
+/// into Barry Harris 6th-Dim scale, Diminished Parent (`D0`/`D1`/`D2`), borrow provenance, Bipolar vector,
+/// voicing geometry, and minimal-`L1` clickable voice-leading resolution cards.
+#[wasm_bindgen(js_name = "xrayPolyphonicVoicing")]
+pub fn xray_polyphonic_voicing_js(
+    midi_notes_json: &str,
+    context_chord: Option<String>,
+    next_chord: Option<String>,
+) -> Result<String, JsValue> {
+    let midi_notes: Vec<u8> = serde_json::from_str(midi_notes_json).map_err(to_js_err)?;
+    let report = xray_polyphonic_voicing(
+        &midi_notes,
+        context_chord.as_deref(),
+        next_chord.as_deref(),
+    );
+    serde_json::to_string(&report).map_err(to_js_err)
 }

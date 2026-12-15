@@ -229,11 +229,12 @@
   </header>
 
   <main class="wrap">
-    <!-- Horizon 2 Studio Mode Switcher -->
+    <!-- Horizon 2–4 Studio Mode Switcher -->
     <nav class="studio-tabs" aria-label="Practice Studio Modes">
       <button class="studio-tab active" id="tabTradeBtn" data-tab="trade">🎷 Trading 4s &amp; Live Mic/MIDI</button>
       <button class="studio-tab" id="tabTrainerBtn" data-tab="trainer">🧠 Daily Barry Trainer (SM-2)</button>
       <button class="studio-tab" id="tabGuitarBtn" data-tab="guitar">🎸 Barry Guitar Neck (Alan Kingstone)</button>
+      <button class="studio-tab" id="tabXrayBtn" data-tab="xray">🔬 Voicing X-Ray Coach</button>
       <span class="pill sky" id="syncBridgePill" style="margin-left:auto">Link/OSC: Standby</span>
       <button id="syncBridgeBtn" style="padding:6px 11px; font-size:0.78rem;" title="Connect to optional local Node.js Ableton Link + OSC 1.0 bridge (ws://127.0.0.1:9123)">🔗 Connect Link/OSC Bridge</button>
     </nav>
@@ -519,11 +520,100 @@
         <div id="guitarMount"></div>
       </section>
     </div><!-- /#pane-guitar -->
+
+    <!-- TAB D: Polyphonic Voicing X-Ray Coach (Horizon 4 Wave 4B.1) -->
+    <div class="tab-pane hidden" id="pane-xray">
+      <section class="card" style="border-color:rgba(56,189,248,0.42);">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <strong style="font-size:1.02rem; color:var(--sky)">🔬 Polyphonic Voicing X-Ray Coach · CQT Acoustic Mic &amp; Web MIDI</strong>
+            <span class="pill sky" id="xrayEnginePill" style="margin-left:8px;">Ready</span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button id="xrayMicBtn" title="Enable polyphonic CQT acoustic chord microphone (3–6 note piano/guitar grips, C2..C6)">🎙️ Polyphonic Chord Mic</button>
+            <button id="xraySimBtn" class="btn-gold" title="Feed realistic harmonic-rich jazz voicings through the real CQT harmonic-peeling detector without mic permission">🎛️ Test Acoustic Grip (CQT)</button>
+            <button id="xrayAuditionGripBtn" class="btn-primary">🔊 Audition Grip</button>
+            <button id="xrayClearBtn">Clear</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <span style="font-size:0.76rem; color:var(--muted); font-weight:700;">1-Click Voicing Presets:</span>
+          <div class="row" id="xrayPresetRow" style="gap:6px;"></div>
+        </div>
+
+        <div class="row">
+          <label style="font-size:0.78rem; color:var(--muted)">Context Chord:
+            <input id="xrayContextInput" type="text" value="G7" style="width:94px; background:var(--soft); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 8px; font-size:0.82rem; font-weight:700;" />
+          </label>
+          <label style="font-size:0.78rem; color:var(--muted)">Next Chord (Resolution Target):
+            <input id="xrayNextInput" type="text" value="Cmaj6" style="width:94px; background:var(--soft); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 8px; font-size:0.82rem; font-weight:700;" />
+          </label>
+          <label style="font-size:0.78rem; color:var(--muted)">Audition Bus:
+            <select id="xrayBusSel" title="Choose live 6-bus amadeus_worklet.wasm v2 instrument bus for auditioning grips & resolutions">
+              <option value="0" selected>🎹 Bus 0 · Suitcase Rhodes EP</option>
+              <option value="1">🎹 Bus 1 · Grand Piano</option>
+              <option value="4">🎸 Bus 4 · Hollowbody Guitar</option>
+            </select>
+          </label>
+          <button id="xrayReanalyzeBtn" style="font-size:0.78rem;">↻ Re-Analyze</button>
+          <span class="pill" id="xrayMicStatusPill" style="margin-left:auto;">Poly CQT Idle · Play MIDI/QWERTY or click a Preset</span>
+        </div>
+
+        <div class="row" id="xrayCapturedPills" style="background:var(--soft); border:1px solid var(--border); border-radius:10px; padding:8px 11px; min-height:38px;">
+          <span style="font-size:0.76rem; color:var(--muted);">Captured 3–6 note grip appears here…</span>
+        </div>
+      </section>
+
+      <section class="coach-grid">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong style="font-size:1.05rem; color:var(--gold)" id="xrayDetectedSymbol">—</strong>
+            <div class="row" style="gap:6px;">
+              <span class="pill mint" id="xrayStylePill">Style: —</span>
+              <span class="pill violet" id="xrayDropPill">Drop: —</span>
+              <span class="pill gold" id="xrayTensionPill">Color: —</span>
+            </div>
+          </div>
+
+          <div class="stat-row" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
+            <div class="st"><div class="v" style="color:var(--mint); font-size:0.96rem;" id="xrayScaleVal">—</div><div class="l">Barry 6th-Dim Scale</div></div>
+            <div class="st"><div class="v" style="color:var(--gold); font-size:0.96rem;" id="xrayParentVal">—</div><div class="l">Diminished Parent</div></div>
+            <div class="st"><div class="v" style="color:var(--rose); font-size:0.96rem;" id="xrayBorrowVal">—</div><div class="l">Borrow Order</div></div>
+          </div>
+
+          <div style="font-size:0.82rem; color:#fde68a; background:var(--gold-soft); border:1px solid rgba(245,158,11,0.34); padding:9px 11px; border-radius:9px;" id="xrayBorrowDetail">
+            Select a preset, play a 3–6 note chord on MIDI/QWERTY, or click <strong>🎛️ Test Acoustic Grip (CQT)</strong>.
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:5px;">
+            <span style="font-size:0.74rem; color:var(--muted); font-weight:700;">Bipolar {-1, 0, +1}⁴ Vector (Relative to Diminished Parent)</span>
+            <div class="row" id="xrayBipolarRow" style="gap:7px;"></div>
+          </div>
+
+          <div style="font-size:0.82rem; color:#bae6fd; background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.32); padding:9px 11px; border-radius:9px;">
+            <strong id="xrayCoachHeadline">Barry Harris Voicing Coach</strong>
+            <div id="xrayCoachDetail" style="color:var(--text); margin-top:3px; font-size:0.79rem;">—</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong style="font-size:0.96rem; color:var(--mint);">✨ Voice-Leading Resolution Cards (Click to Audition Grip → Target)</strong>
+            <span class="pill sky" id="xrayResCountPill">0 paths</span>
+          </div>
+          <div id="xrayResolutionsList" style="display:flex; flex-direction:column; gap:8px;">
+            <div style="font-size:0.8rem; color:var(--muted);">Play or pick a grip to reveal minimal-L1 voice-leading resolutions.</div>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#pane-xray -->
   </main>
 
   <script type="module">
     import init, * as barry from "../pkg/barry_wasm.js";
     import { createMicPitchEngine, midiToNoteName } from "./mic-pitch.js";
+    import { createPolyChordMicEngine } from "./poly-chord-mic.js";
     import { createGuitarFretboard } from "./guitar-fretboard.js";
     import { createSyncBridge } from "./sync-bridge.js";
     import { registerStudioPwa } from "./pwa-register.js";
@@ -695,6 +785,23 @@
       }
     }
 
+    function synthBusNoteOn(bus, midi, vel = 94) {
+      if (!audioCtx) return;
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "busNoteOn", bus: bus | 0, midi: midi | 0, velocity: vel });
+        return;
+      }
+      synthNoteOn(midi, vel);
+    }
+
+    function synthBusNoteOff(bus, midi) {
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "busNoteOff", bus: bus | 0, tag: midi | 0 });
+        return;
+      }
+      synthNoteOff(midi);
+    }
+
     // -------------------------------------------------------------------------
     // Playable 3-Octave SVG Piano (C3 = 48 .. C6 = 84)
     // -------------------------------------------------------------------------
@@ -742,9 +849,11 @@
     const jamWorker = new Worker("./jam-worker.js", { type: "module" });
     let activeTab = "trade";
     let micEngine = null;
+    let polyMicEngine = null;
     let syncBridge = null;
     let guitarExplorer = null;
     let trainerRecordMidi = () => {};
+    let xrayRecordMidi = () => {};
     let recordLiveReactivityNote = () => {};
     let updateBandReactivity = () => null;
     let lastBandAdvice = null;
@@ -752,6 +861,7 @@
 
     window.addEventListener("pagehide", () => {
       try { if (micEngine) micEngine.stop(); } catch {}
+      try { if (polyMicEngine) polyMicEngine.stop(); } catch {}
       try { if (syncBridge) syncBridge.dispose(); } catch {}
       try { if (guitarExplorer) guitarExplorer.dispose(); } catch {}
       for (const t of trainerAudioTimers) clearTimeout(t);
@@ -814,6 +924,8 @@
       recordLiveReactivityNote(midi);
       if (activeTab === "trainer") {
         trainerRecordMidi(midi);
+      } else if (activeTab === "xray") {
+        xrayRecordMidi(midi);
       }
       const pos = currentChorusAndBeat();
       if (!pos) return;
@@ -1324,6 +1436,7 @@
       trade: document.getElementById("pane-trade"),
       trainer: document.getElementById("pane-trainer"),
       guitar: document.getElementById("pane-guitar"),
+      xray: document.getElementById("pane-xray"),
     };
     function setStudioTab(name) {
       if (!tabPanes[name]) return;
@@ -1334,6 +1447,9 @@
       }
       if (name !== "guitar" && guitarExplorer) {
         guitarExplorer.stopWalk();
+      }
+      if (name !== "xray" && polyMicEngine && polyMicEngine.isActive()) {
+        polyMicEngine.stop();
       }
     }
     tabBtns.forEach(btn => btn.addEventListener("click", () => setStudioTab(btn.dataset.tab)));
@@ -2120,6 +2236,310 @@
       },
     });
     installPwaBtn.onclick = () => pwa.promptInstall();
+
+    // =========================================================================
+    // HORIZON 4 (WAVE 4B.1): Polyphonic Voicing X-Ray Coach + CQT Acoustic Mic
+    // =========================================================================
+    const xrayEnginePill = document.getElementById("xrayEnginePill");
+    const xrayMicBtn = document.getElementById("xrayMicBtn");
+    const xraySimBtn = document.getElementById("xraySimBtn");
+    const xrayAuditionGripBtn = document.getElementById("xrayAuditionGripBtn");
+    const xrayClearBtn = document.getElementById("xrayClearBtn");
+    const xrayPresetRow = document.getElementById("xrayPresetRow");
+    const xrayContextInput = document.getElementById("xrayContextInput");
+    const xrayNextInput = document.getElementById("xrayNextInput");
+    const xrayBusSel = document.getElementById("xrayBusSel");
+    const xrayReanalyzeBtn = document.getElementById("xrayReanalyzeBtn");
+    const xrayMicStatusPill = document.getElementById("xrayMicStatusPill");
+    const xrayCapturedPills = document.getElementById("xrayCapturedPills");
+    const xrayDetectedSymbol = document.getElementById("xrayDetectedSymbol");
+    const xrayStylePill = document.getElementById("xrayStylePill");
+    const xrayDropPill = document.getElementById("xrayDropPill");
+    const xrayTensionPill = document.getElementById("xrayTensionPill");
+    const xrayScaleVal = document.getElementById("xrayScaleVal");
+    const xrayParentVal = document.getElementById("xrayParentVal");
+    const xrayBorrowVal = document.getElementById("xrayBorrowVal");
+    const xrayBorrowDetail = document.getElementById("xrayBorrowDetail");
+    const xrayBipolarRow = document.getElementById("xrayBipolarRow");
+    const xrayCoachHeadline = document.getElementById("xrayCoachHeadline");
+    const xrayCoachDetail = document.getElementById("xrayCoachDetail");
+    const xrayResCountPill = document.getElementById("xrayResCountPill");
+    const xrayResolutionsList = document.getElementById("xrayResolutionsList");
+
+    const XRAY_PRESETS = [
+      { label: "G7b9 via Bm6", midi: [55, 59, 62, 65, 68], context: "G7", next: "Cmaj6" },
+      { label: "Monk 2-Note Borrow", midi: [48, 52, 54, 58], context: "C7b5", next: "Fmaj6" },
+      { label: "Bill Evans Rootless Dm9", midi: [53, 57, 60, 64], context: "Dm7", next: "G7" },
+      { label: "Red Garland Block Cmaj9", midi: [52, 55, 59, 62], context: "Cmaj7", next: "A7alt" },
+      { label: "Kingstone Drop-2", midi: [48, 55, 57, 64], context: "Cmaj6", next: "Dm7" },
+      { label: "Upper-Structure A/G7", midi: [53, 59, 61, 64, 69], context: "G7", next: "Cmaj6" },
+    ];
+
+    let xrayMidiNotes = [...XRAY_PRESETS[0].midi];
+    let xraySimIdx = 0;
+
+    function auditionBusChord(midis, busId = Number(xrayBusSel.value || 0), delayOffsetMs = 0, holdMs = 820) {
+      if (!Array.isArray(midis) || midis.length === 0) return;
+      ensureAudio().then(() => {
+        const sorted = [...midis].sort((a, b) => a - b);
+        const strumMs = busId === 4 ? 26 : 18;
+        sorted.forEach((m, idx) => {
+          const tOn = setTimeout(() => synthBusNoteOn(busId, m, 92), delayOffsetMs + idx * strumMs);
+          const tOff = setTimeout(() => synthBusNoteOff(busId, m), delayOffsetMs + idx * strumMs + holdMs);
+          trainerAudioTimers.push(tOn, tOff);
+        });
+      });
+    }
+
+    function fallbackVoicingXray(midis, contextChord, nextChord) {
+      const sorted = [...midis].sort((a, b) => a - b);
+      const pcs = [...new Set(sorted.map(m => ((m % 12) + 12) % 12))];
+      const names = sorted.map(midiToNoteName);
+      const dimParents = [
+        { idx: 0, label: "D0 (C°7)", pcs: [0, 3, 6, 9] },
+        { idx: 1, label: "D1 (Db°7)", pcs: [1, 4, 7, 10] },
+        { idx: 2, label: "D2 (D°7)", pcs: [2, 5, 8, 11] },
+      ];
+      let bestP = dimParents[0];
+      let bestDist = Infinity;
+      let bestVec = [0, 0, 0, 0];
+      for (const p of dimParents) {
+        const vec = p.pcs.map(pp => {
+          let bestD = 0, minAbs = 99;
+          for (const cp of pcs) {
+            let d = (cp - pp + 12) % 12;
+            if (d > 6) d -= 12;
+            if (Math.abs(d) < minAbs) { minAbs = Math.abs(d); bestD = Math.max(-1, Math.min(1, d)); }
+          }
+          return bestD;
+        });
+        const dist = vec.reduce((a, x) => a + Math.abs(x), 0);
+        if (dist < bestDist) { bestDist = dist; bestP = p; bestVec = vec; }
+      }
+      const span = sorted.length >= 2 ? sorted[sorted.length - 1] - sorted[0] : 0;
+      const dropKind = span >= 13 ? "Drop-2 / Open Spread" : "Close / Rootless Shell";
+      const targetSym = nextChord || "Cmaj6";
+      const resMidis = sorted.map((m, i) => m + (i % 2 === 0 ? -1 : 0));
+      return {
+        detected_symbol: contextChord || `${names[0] || "C"} Voicing`,
+        quality_family: "Barry 6th-Dim Harmony",
+        barry_scale: `${contextChord || "C"} 6th-Diminished`,
+        dim_parent: bestP.label,
+        dim_parent_index: bestP.idx,
+        borrow_order: bestDist,
+        borrow_explanation: `${bestDist}-note borrow displacement from ${bestP.label}`,
+        voicing_style: sorted.length >= 5 ? "5-Voice Upper Structure" : "4-Voice Jazz Shell",
+        drop_kind: dropKind,
+        bipolar_vector: bestVec,
+        pitch_classes: pcs,
+        note_names: names,
+        roles: names.map((_, i) => (i === 0 ? "Bass" : `V${i + 1}`)),
+        tension_color: bestDist >= 2 ? "Altered / Chromatic" : "Inside 6th-Dim",
+        coach_headline: `Clean ${sorted.length}-note voicing anchored to ${bestP.label}`,
+        coach_detail: "Move 1–2 inner voices by half-step to unlock seamless Barry Harris voice-leading into the next chord.",
+        resolutions: [
+          {
+            target_chord: targetSym,
+            label: `Minimal Half-Step Resolution → ${targetSym}`,
+            midi_notes: resMidis,
+            note_names: resMidis.map(midiToNoteName),
+            l1_distance: Math.max(1, Math.round(sorted.length / 2)),
+            explanation: `Guide tones resolve downward by semitone into ${targetSym}.`,
+          },
+        ],
+      };
+    }
+
+    function renderXrayReport(midis, report, usingWasm) {
+      xrayEnginePill.textContent = usingWasm ? "✓ Rust/WASM Voicing X-Ray" : "JS X-Ray Preview";
+      xrayEnginePill.className = usingWasm ? "pill mint" : "pill gold";
+
+      if (!midis.length) {
+        xrayCapturedPills.innerHTML = `<span style="font-size:0.76rem; color:var(--muted);">Captured 3–6 note grip appears here…</span>`;
+      } else {
+        const roles = Array.isArray(report.roles) ? report.roles : [];
+        xrayCapturedPills.innerHTML = midis
+          .map((m, i) => `<span class="pill mint">${midiToNoteName(m)} <span style="opacity:0.75">${roles[i] ? `(${roles[i]})` : `(${m})`}</span></span>`)
+          .join("");
+      }
+
+      xrayDetectedSymbol.textContent = `${report.detected_symbol || "—"} · ${report.quality_family || ""}`;
+      xrayStylePill.textContent = `Style: ${report.voicing_style || "—"}`;
+      xrayDropPill.textContent = `Drop: ${report.drop_kind || "—"}`;
+      xrayTensionPill.textContent = `Color: ${report.tension_color || "—"}`;
+
+      xrayScaleVal.textContent = report.barry_scale || "—";
+      xrayParentVal.textContent = report.dim_parent || `D${report.dim_parent_index ?? 0}`;
+      xrayBorrowVal.textContent = `Borrow-${report.borrow_order ?? 0}`;
+      xrayBorrowDetail.textContent = report.borrow_explanation || "—";
+
+      const vec = Array.isArray(report.bipolar_vector) ? report.bipolar_vector : [0, 0, 0, 0];
+      xrayBipolarRow.innerHTML = vec
+        .map((d, idx) => {
+          const cls = d < 0 ? "rose" : d > 0 ? "mint" : "";
+          const txt = d > 0 ? "+1 ↑" : d < 0 ? "-1 ↓" : "0 ·";
+          return `<span class="pill ${cls}">V${idx + 1}: ${txt}</span>`;
+        })
+        .join("");
+
+      xrayCoachHeadline.textContent = report.coach_headline || "Barry Harris Voicing Coach";
+      xrayCoachDetail.textContent = report.coach_detail || "—";
+
+      const resolutions = Array.isArray(report.resolutions) ? report.resolutions : [];
+      xrayResCountPill.textContent = `${resolutions.length} path${resolutions.length === 1 ? "" : "s"}`;
+      if (resolutions.length === 0) {
+        xrayResolutionsList.innerHTML = `<div style="font-size:0.8rem; color:var(--muted);">Enter a Next Chord above and click Re-Analyze to compute minimal-L1 voice-leading resolutions.</div>`;
+        return;
+      }
+
+      xrayResolutionsList.innerHTML = resolutions
+        .map((r, idx) => `
+          <div style="background:var(--soft); border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:5px;">
+            <div class="row" style="justify-content:space-between;">
+              <strong style="font-size:0.85rem; color:var(--gold);">${r.label || r.target_chord}</strong>
+              <div class="row" style="gap:6px;">
+                <span class="pill mint">L1 = ${r.l1_distance ?? "?"} st</span>
+                <button class="xray-res-play-btn btn-primary" data-idx="${idx}" style="padding:4px 10px; font-size:0.75rem;">🔊 Audition Move</button>
+              </div>
+            </div>
+            <div style="font-size:0.78rem; color:var(--sky); font-weight:700;">${(r.note_names || []).join(" – ")}</div>
+            <div style="font-size:0.75rem; color:var(--muted);">${r.explanation || ""}</div>
+          </div>
+        `)
+        .join("");
+
+      xrayResolutionsList.querySelectorAll(".xray-res-play-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const r = resolutions[Number(btn.dataset.idx)];
+          if (!r || !Array.isArray(r.midi_notes)) return;
+          const busId = Number(xrayBusSel.value || 0);
+          auditionBusChord(xrayMidiNotes, busId, 0, 740);
+          auditionBusChord(r.midi_notes, busId, 820, 1020);
+        });
+      });
+    }
+
+    function runVoicingXray(midis) {
+      const clean = [...new Set((midis || []).map(Number).filter(Number.isFinite))].sort((a, b) => a - b);
+      xrayMidiNotes = clean;
+      const ctxCh = xrayContextInput.value.trim();
+      const nextCh = xrayNextInput.value.trim();
+
+      let report = null;
+      let usingWasm = false;
+      if (clean.length > 0 && typeof barry.xrayPolyphonicVoicing === "function") {
+        try {
+          const raw = barry.xrayPolyphonicVoicing(
+            JSON.stringify(clean),
+            ctxCh || null,
+            nextCh || null
+          );
+          report = typeof raw === "string" ? JSON.parse(raw) : raw;
+          usingWasm = Boolean(report && report.detected_symbol);
+        } catch {
+          report = null;
+        }
+      }
+      if (!report) {
+        report = fallbackVoicingXray(clean, ctxCh, nextCh);
+        usingWasm = false;
+      }
+      renderXrayReport(clean, report, usingWasm);
+    }
+
+    // Populate 6 One-Click Voicing Presets
+    xrayPresetRow.innerHTML = XRAY_PRESETS
+      .map((p, idx) => `<button class="xray-preset-btn" data-idx="${idx}" style="padding:5px 10px; font-size:0.75rem;">${p.label}</button>`)
+      .join("");
+    xrayPresetRow.querySelectorAll(".xray-preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = XRAY_PRESETS[Number(btn.dataset.idx)];
+        if (!p) return;
+        xrayContextInput.value = p.context;
+        xrayNextInput.value = p.next;
+        runVoicingXray(p.midi);
+        auditionBusChord(p.midi, Number(xrayBusSel.value || 0), 0, 880);
+      });
+    });
+
+    // Polyphonic CQT Acoustic Mic Engine
+    polyMicEngine = createPolyChordMicEngine({
+      onChord: (det) => {
+        if (det.midiNotes && det.midiNotes.length >= 2) {
+          xrayMicStatusPill.textContent = `CQT Detected (${det.midiNotes.length} notes · ${Math.round(det.confidence * 100)}% conf)`;
+          xrayMicStatusPill.className = "pill mint";
+          runVoicingXray(det.midiNotes);
+        }
+      },
+      onStateChange: (st) => {
+        if (st.mode === "mic") {
+          xrayMicBtn.textContent = "■ Stop Poly Mic";
+          xrayMicBtn.classList.add("playing");
+          xrayMicStatusPill.textContent = "● Poly CQT Mic Live (C2..C6)";
+          xrayMicStatusPill.className = "pill mint";
+        } else if (st.mode === "error") {
+          xrayMicBtn.textContent = "🎙️ Polyphonic Chord Mic";
+          xrayMicBtn.classList.remove("playing");
+          xrayMicStatusPill.textContent = st.message || "Poly Mic unavailable";
+          xrayMicStatusPill.className = "pill rose";
+        } else {
+          xrayMicBtn.textContent = "🎙️ Polyphonic Chord Mic";
+          xrayMicBtn.classList.remove("playing");
+          xrayMicStatusPill.textContent = "Poly CQT Idle · Play MIDI/QWERTY or click a Preset";
+          xrayMicStatusPill.className = "pill";
+        }
+      },
+    });
+
+    xrayMicBtn.onclick = async () => {
+      if (polyMicEngine.running) {
+        polyMicEngine.stop();
+        return;
+      }
+      await ensureAudio();
+      try {
+        await polyMicEngine.start(audioCtx);
+      } catch {
+        // Error surfaced cleanly via onStateChange
+      }
+    };
+
+    // 1-Click Test Acoustic Grip (runs real CQT harmonic-peeling detector on synthesized harmonic PCM!)
+    xraySimBtn.onclick = async () => {
+      await ensureAudio();
+      const preset = XRAY_PRESETS[xraySimIdx % XRAY_PRESETS.length];
+      xraySimIdx += 1;
+      xrayContextInput.value = preset.context;
+      xrayNextInput.value = preset.next;
+      const det = polyMicEngine.analyzeSyntheticGrip(preset.midi, 44100);
+      xrayMicStatusPill.textContent = `✓ CQT Sim: "${preset.label}" → ${det.noteNames.join(" ")} (${Math.round(det.confidence * 100)}%)`;
+      xrayMicStatusPill.className = "pill gold";
+      auditionBusChord(det.midiNotes.length ? det.midiNotes : preset.midi, Number(xrayBusSel.value || 0), 0, 880);
+    };
+
+    xrayAuditionGripBtn.onclick = () => auditionBusChord(xrayMidiNotes, Number(xrayBusSel.value || 0), 0, 920);
+    xrayReanalyzeBtn.onclick = () => runVoicingXray(xrayMidiNotes);
+    xrayClearBtn.onclick = () => {
+      xrayMidiNotes = [];
+      xrayCapturedPills.innerHTML = `<span style="font-size:0.76rem; color:var(--muted);">Cleared — play 3–6 notes on MIDI/QWERTY or click a preset.</span>`;
+    };
+
+    let xrayMidiBatchTimer = null;
+    let xrayLiveBuffer = [];
+    xrayRecordMidi = (midi) => {
+      if (!xrayLiveBuffer.includes(midi)) xrayLiveBuffer.push(midi);
+      if (xrayLiveBuffer.length > 6) xrayLiveBuffer.shift();
+      clearTimeout(xrayMidiBatchTimer);
+      xrayMidiBatchTimer = setTimeout(() => {
+        if (xrayLiveBuffer.length >= 2) {
+          runVoicingXray([...xrayLiveBuffer]);
+        }
+        xrayLiveBuffer = [];
+      }, 280);
+    };
+
+    // Initialize X-Ray pane with the signature Barry G7b9 via Bm6 preset
+    runVoicingXray(XRAY_PRESETS[0].midi);
   </script>
 </body>
 </html>

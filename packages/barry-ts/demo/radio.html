@@ -126,6 +126,19 @@
     .btn-sec.mint-on { background: var(--mint-soft); border-color: var(--mint); color: var(--mint); }
     .btn-sec.sky-on { background: var(--sky-soft); border-color: var(--sky); color: var(--sky); }
     .btn-sec.rose-on { background: var(--rose-soft); border-color: var(--rose); color: var(--rose); }
+    .h4-console { background: linear-gradient(135deg, rgba(16,24,42,0.92), rgba(14,20,35,0.94)); border: 1px solid rgba(56,189,248,0.34); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+    .h4-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .h4-mixer { display: grid; grid-template-columns: repeat(6, minmax(110px, 1fr)); gap: 8px; }
+    @media (max-width: 820px) { .h4-mixer { grid-template-columns: repeat(3, minmax(100px, 1fr)); } }
+    .bus-strip { background: rgba(15,23,42,0.78); border: 1px solid rgba(148,163,184,0.2); border-radius: 10px; padding: 7px 8px; display: flex; flex-direction: column; gap: 5px; }
+    .bus-strip.muted { opacity: 0.5; border-color: rgba(251,113,133,0.35); }
+    .bus-hdr { display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; font-weight: 700; color: var(--text); }
+    .bus-mute { padding: 1px 6px; font-size: 0.67rem; border-radius: 5px; border: 1px solid rgba(148,163,184,0.35); background: rgba(30,41,59,0.9); color: var(--muted); cursor: pointer; }
+    .bus-mute.on { background: rgba(251,113,133,0.25); color: #fda4af; border-color: rgba(251,113,133,0.6); }
+    .bus-vu-track { height: 6px; width: 100%; background: rgba(2,6,23,0.85); border-radius: 4px; overflow: hidden; }
+    .bus-vu-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #34d399 0%, #fbbf24 72%, #fb7185 100%); transition: width 45ms linear; }
+    .motif-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: rgba(167,139,250,0.09); border: 1px solid rgba(167,139,250,0.3); font-size: 0.74rem; color: #ddd6fe; }
+    .motif-pill { padding: 2px 8px; border-radius: 999px; background: rgba(167,139,250,0.22); border: 1px solid rgba(167,139,250,0.45); font-weight: 700; color: #ede9fe; font-size: 0.7rem; }
 
     /* 8 One-Click Show & Tell Showcase Stations — crisp 4×2 grid on desktop */
     .stations {
@@ -775,6 +788,70 @@
       <span id="concertArcSummary" style="margin-left:auto; font-size:0.74rem; color:var(--mint); font-weight:650;"></span>
     </section>
 
+    <!-- Horizon 4 (v0.4.0): Live 6-Bus Worklet Stream (Sub-10ms) · Piano/Bass Masters · MotifMemory · 6-Stem Mixer -->
+    <section class="h4-console" id="h4StreamConsole">
+      <div class="h4-top">
+        <button id="liveWorkletBtn" class="btn-sec" style="padding:6px 12px; font-size:0.78rem; border-color:rgba(56,189,248,0.5); color:#bae6fd;" title="Stream bar-by-bar (<0.5ms/bar) directly into the 32-voice 6-bus Rust AudioWorklet with instant mid-bar changes!">⚡ Live 6-Bus Worklet Stream (Sub-10ms)</button>
+        <span id="workletStreamStatus" style="font-size:0.73rem; color:var(--sky); font-weight:650;">Ready · 6-Bus Rust Worklet v2</span>
+        <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.74rem; color:var(--gold); font-weight:650;">
+          Piano Master:
+          <select id="pianoMasterSel" style="width:auto; padding:4px 8px; font-size:0.74rem; border-radius:7px; background:var(--panel-2); color:var(--ink); border:1px solid var(--border);">
+            <option value="auto">Auto (Comp Style)</option>
+            <option value="bill-evans" selected>Bill Evans (Rootless A/B)</option>
+            <option value="bud-powell">Bud Powell (LH Shells + Line)</option>
+            <option value="red-garland">Red Garland (Block Pocket)</option>
+            <option value="barry-scale">Barry Harris (6th-Dim Scale)</option>
+          </select>
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.74rem; color:var(--mint); font-weight:650;">
+          Bass Feel:
+          <select id="bassFeelSel" style="width:auto; padding:4px 8px; font-size:0.74rem; border-radius:7px; background:var(--panel-2); color:var(--ink); border:1px solid var(--border);">
+            <option value="four-walk" selected>4-Feel Walk</option>
+            <option value="two-feel">2-Feel Head → 4-Feel Walk</option>
+            <option value="dominant-pedal">Dominant Pedal Build</option>
+            <option value="broken-time">Broken-Time (LaFaro)</option>
+          </select>
+        </label>
+      </div>
+      <div class="motif-hud" id="motifMemoryHud">
+        <span class="motif-pill" id="motifTransformPill">🧬 MotifMemory: Standby</span>
+        <span id="motifNotesText" style="font-family:var(--mono); color:#f5d0fe;">Seed Bar 1 → waiting for bar slice…</span>
+        <span id="motifDescText" style="margin-left:auto; color:var(--muted);">Extracts a 4–6 note thematic cell in Bar 1 and develops it across bars &amp; choruses.</span>
+      </div>
+      <div class="h4-mixer" id="sixBusMixer">
+        <div class="bus-strip" data-bus="0">
+          <div class="bus-hdr"><span>🎹 Rhodes</span><button class="bus-mute" data-mute="0">M</button></div>
+          <input type="range" min="0" max="150" value="82" data-gain="0" aria-label="Rhodes gain" />
+          <div class="bus-vu-track"><div class="bus-vu-fill" data-vu="0"></div></div>
+        </div>
+        <div class="bus-strip" data-bus="1">
+          <div class="bus-hdr"><span>🎼 Piano</span><button class="bus-mute" data-mute="1">M</button></div>
+          <input type="range" min="0" max="150" value="100" data-gain="1" aria-label="Piano gain" />
+          <div class="bus-vu-track"><div class="bus-vu-fill" data-vu="1"></div></div>
+        </div>
+        <div class="bus-strip" data-bus="2">
+          <div class="bus-hdr"><span>🎻 Upright Bass</span><button class="bus-mute" data-mute="2">M</button></div>
+          <input type="range" min="0" max="150" value="112" data-gain="2" aria-label="Upright Bass gain" />
+          <div class="bus-vu-track"><div class="bus-vu-fill" data-vu="2"></div></div>
+        </div>
+        <div class="bus-strip" data-bus="3">
+          <div class="bus-hdr"><span>🥁 Jazz Drums</span><button class="bus-mute" data-mute="3">M</button></div>
+          <input type="range" min="0" max="150" value="95" data-gain="3" aria-label="Jazz Drums gain" />
+          <div class="bus-vu-track"><div class="bus-vu-fill" data-vu="3"></div></div>
+        </div>
+        <div class="bus-strip" data-bus="4">
+          <div class="bus-hdr"><span>🎸 Guitar</span><button class="bus-mute" data-mute="4">M</button></div>
+          <input type="range" min="0" max="150" value="76" data-gain="4" aria-label="Guitar gain" />
+          <div class="bus-vu-track"><div class="bus-vu-fill" data-vu="4"></div></div>
+        </div>
+        <div class="bus-strip" data-bus="5">
+          <div class="bus-hdr"><span>🎺 5-Horn Brass</span><button class="bus-mute" data-mute="5">M</button></div>
+          <input type="range" min="0" max="150" value="105" data-gain="5" aria-label="5-Horn Brass gain" />
+          <div class="bus-vu-track"><div class="bus-vu-fill" data-vu="5"></div></div>
+        </div>
+      </div>
+    </section>
+
     <!-- Live 10-Channel Pro Mode Web MIDI Out + Opt-In Local .sf2 SoundFont -->
     <section class="midi-bar" id="midiOutBar">
       <span class="sp-lbl" style="color:var(--mint)">🎹 10-Ch Web MIDI Pro:</span>
@@ -1120,13 +1197,16 @@
       exportJamMidi2Clip,
       exportJamMusicXml,
       generateConcertArrangement,
+      generateJamBarSlice,
       jamCatalog,
       parseCustomChart,
       previewJamChorus,
       renderSamplerPad,
+      setJamBassFeel,
       setJamCustomChart,
       setJamFrontline,
       setJamMinorFlavor,
+      setJamPianoMaster,
       setJamSoloInstrument,
       setJamSoloStretch,
       setJamSoloTaste,
@@ -2970,11 +3050,269 @@
     };
 
     window.addEventListener("pagehide", () => {
+      if (typeof stopLiveWorkletStream === "function") stopLiveWorkletStream();
       if (syncBridgeClient) {
         if (typeof syncBridgeClient.dispose === "function") syncBridgeClient.dispose();
         else if (typeof syncBridgeClient.disconnect === "function") syncBridgeClient.disconnect();
       }
     });
+
+    // -------------------------------------------------------------------------
+    // Horizon 4 (v0.4.0): Sub-10ms 6-Bus Worklet Stream + 6-Stem Mixer + MotifMemory
+    // -------------------------------------------------------------------------
+    const liveWorkletBtn = document.getElementById("liveWorkletBtn");
+    const workletStreamStatus = document.getElementById("workletStreamStatus");
+    const pianoMasterSel = document.getElementById("pianoMasterSel");
+    const bassFeelSel = document.getElementById("bassFeelSel");
+    const motifTransformPill = document.getElementById("motifTransformPill");
+    const motifNotesText = document.getElementById("motifNotesText");
+    const motifDescText = document.getElementById("motifDescText");
+    const busPanDefaults = [-0.28, -0.14, 0.0, 0.06, 0.30, 0.16];
+    const busMixState = [
+      { gain: 0.82, pan: busPanDefaults[0], muted: false },
+      { gain: 1.00, pan: busPanDefaults[1], muted: false },
+      { gain: 1.12, pan: busPanDefaults[2], muted: false },
+      { gain: 0.95, pan: busPanDefaults[3], muted: false },
+      { gain: 0.76, pan: busPanDefaults[4], muted: false },
+      { gain: 1.05, pan: busPanDefaults[5], muted: false },
+    ];
+    const liveWorklet = {
+      active: false,
+      ctx: null,
+      node: null,
+      ready: false,
+      timerId: null,
+      barCursor: 0,
+      nextBarTime: 0,
+      motifStateJson: "",
+      lastSliceMs: 0,
+    };
+
+    function applyBusMixToWorklet(bus) {
+      const m = busMixState[bus];
+      if (!m) return;
+      if (liveWorklet.node) {
+        liveWorklet.node.port.postMessage({
+          type: "setBusMix",
+          bus,
+          gain: m.gain,
+          pan: m.pan,
+          muted: m.muted,
+        });
+      }
+      const strip = document.querySelector(`.bus-strip[data-bus="${bus}"]`);
+      if (strip) strip.classList.toggle("muted", m.muted);
+      const btn = document.querySelector(`.bus-mute[data-mute="${bus}"]`);
+      if (btn) btn.classList.toggle("on", m.muted);
+    }
+
+    function updateVuMeters(peaks) {
+      if (!Array.isArray(peaks)) return;
+      for (let b = 0; b < 6; b++) {
+        const el = document.querySelector(`.bus-vu-fill[data-vu="${b}"]`);
+        if (!el) continue;
+        const pct = Math.min(100, Math.round(Math.sqrt(Math.max(0, Number(peaks[b]) || 0)) * 115));
+        el.style.width = `${pct}%`;
+      }
+    }
+
+    function updateMotifHud(slice) {
+      if (!slice) return;
+      if (slice.active_motif_badge) {
+        const mb = slice.active_motif_badge;
+        motifTransformPill.textContent = `🧬 MotifMemory: ${mb.transform_label}`;
+        motifNotesText.textContent = `Seed [${(mb.seed_notes || []).join(" ")}] → [${(mb.current_notes || []).join(" ")}]`;
+        motifDescText.textContent = mb.description || "";
+      } else {
+        motifTransformPill.textContent = `🧬 Bar ${slice.bar_index + 1}/${slice.total_bars} · ${slice.chord_symbol}`;
+        motifDescText.textContent = `${slice.section_label} · ${slice.events ? slice.events.length : 0} events across 6 buses (${liveWorklet.lastSliceMs.toFixed(2)} ms/bar)`;
+      }
+    }
+
+    function buildLiveSliceSpec() {
+      const spec = computeNextSpec(false);
+      const songMeta = (catalog.songs || []).find(s => s.slug === spec.songSlug);
+      const baseBpm = (songMeta && songMeta.defaultBpm) ? songMeta.defaultBpm : 145;
+      const effBpm = Math.max(50, Math.min(320, baseBpm * Number(tempoRng.value || 1)));
+      return {
+        songSlug: spec.songSlug,
+        compStyle: spec.compStyle,
+        soloMode: spec.soloMode,
+        frontlineMode: spec.frontlineMode,
+        chorusIndex: spec.chorusIndex,
+        seed: spec.seed,
+        transpose: spec.transposeSemitones,
+        bpm: effBpm,
+        swing: spec.swingOverride > 0 ? spec.swingOverride : undefined,
+        bassEnabled: state.bass,
+        compEnabled: state.comp,
+        soloEnabled: state.solo,
+        customChart: spec.customChart || undefined,
+        minorFlavor: state.minorFlavor || "minor6",
+        pianoMaster: pianoMasterSel.value,
+        bassFeel: bassFeelSel.value,
+      };
+    }
+
+    async function ensureLiveWorkletNode() {
+      if (liveWorklet.ctx && liveWorklet.node) {
+        if (liveWorklet.ctx.state === "suspended") await liveWorklet.ctx.resume();
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      await ctx.audioWorklet.addModule("./rhodes-worklet.js");
+      const node = new AudioWorkletNode(ctx, "rhodes-worklet-processor", {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      });
+      node.connect(ctx.destination);
+      node.port.onmessage = (ev) => {
+        const msg = ev.data || {};
+        if (msg.type === "busPeaks" && Array.isArray(msg.peaks)) {
+          updateVuMeters(msg.peaks);
+        } else if (msg.type === "wasmReady") {
+          liveWorklet.ready = Boolean(msg.ok);
+          workletStreamStatus.textContent = msg.v2
+            ? `⚡ Live 6-Bus WASM v2 @ ${Math.round(ctx.sampleRate)} Hz`
+            : "Live Worklet (JS fallback)";
+        }
+      };
+      liveWorklet.ctx = ctx;
+      liveWorklet.node = node;
+      for (let b = 0; b < 6; b++) applyBusMixToWorklet(b);
+      try {
+        const resp = await fetch("../../../../amadeus/packages/amadeus-ts/pkg/amadeus_worklet.wasm");
+        if (resp.ok) {
+          const wasmBytes = await resp.arrayBuffer();
+          node.port.postMessage({ type: "loadWasm", wasmBytes }, [wasmBytes]);
+        }
+      } catch {
+        workletStreamStatus.textContent = "Live 6-Bus Worklet (JS synth fallback)";
+      }
+    }
+
+    function scheduleNextWorkletBar() {
+      if (!liveWorklet.active || !liveWorklet.ctx || !liveWorklet.node) return;
+      const ctx = liveWorklet.ctx;
+      const sr = ctx.sampleRate || 48000;
+      const lookaheadSec = 0.22;
+      while (liveWorklet.nextBarTime < ctx.currentTime + lookaheadSec) {
+        const t0 = performance.now();
+        let slice;
+        try {
+          const spec = buildLiveSliceSpec();
+          const raw = generateJamBarSlice(
+            JSON.stringify(spec),
+            liveWorklet.barCursor,
+            liveWorklet.motifStateJson || undefined
+          );
+          slice = JSON.parse(raw);
+        } catch (err) {
+          workletStreamStatus.textContent = `Bar-slice error: ${err}`;
+          break;
+        }
+        liveWorklet.lastSliceMs = performance.now() - t0;
+        liveWorklet.motifStateJson = slice.motif_state_json || liveWorklet.motifStateJson;
+        const spb = 60.0 / Math.max(50, Number(slice.bpm) || 145);
+        const barStartOffsetSec = Math.max(0, liveWorklet.nextBarTime - ctx.currentTime);
+        const scheduled = (slice.events || []).map((e) => ({
+          bus: e.bus,
+          tag: e.midi,
+          hz: e.hz,
+          velocity: e.velocity,
+          delayFrames: Math.max(0, Math.round((barStartOffsetSec + e.onset_beats * spb) * sr)),
+          durationFrames: Math.max(128, Math.round(e.duration_beats * spb * sr)),
+        }));
+        liveWorklet.node.port.postMessage({ type: "scheduleEvents", events: scheduled });
+        updateMotifHud(slice);
+        workletStreamStatus.textContent = `⚡ Bar ${slice.bar_index + 1}/${slice.total_bars} · ${slice.chord_symbol} · ${Math.round(slice.bpm)} BPM · ${liveWorklet.lastSliceMs.toFixed(2)} ms`;
+        liveWorklet.nextBarTime += 4.0 * spb;
+        liveWorklet.barCursor += 1;
+      }
+    }
+
+    async function startLiveWorkletStream() {
+      if (state.playing) stopRadio();
+      workletStreamStatus.textContent = "Booting 6-Bus Rust Worklet…";
+      await ensureLiveWorkletNode();
+      liveWorklet.active = true;
+      liveWorklet.barCursor = 0;
+      liveWorklet.motifStateJson = "";
+      liveWorklet.nextBarTime = liveWorklet.ctx.currentTime + 0.04;
+      liveWorklet.node.port.postMessage({ type: "clearSchedule" });
+      liveWorkletBtn.classList.add("on");
+      liveWorkletBtn.textContent = "⏹ Stop 6-Bus Stream";
+      scheduleNextWorkletBar();
+      liveWorklet.timerId = setInterval(scheduleNextWorkletBar, 120);
+    }
+
+    function stopLiveWorkletStream() {
+      liveWorklet.active = false;
+      if (liveWorklet.timerId) {
+        clearInterval(liveWorklet.timerId);
+        liveWorklet.timerId = null;
+      }
+      if (liveWorklet.node) {
+        liveWorklet.node.port.postMessage({ type: "clearSchedule" });
+        liveWorklet.node.port.postMessage({ type: "panic" });
+      }
+      updateVuMeters([0, 0, 0, 0, 0, 0]);
+      liveWorkletBtn.classList.remove("on");
+      liveWorkletBtn.textContent = "⚡ Live 6-Bus Worklet Stream (Sub-10ms)";
+      workletStreamStatus.textContent = "Ready · 6-Bus Rust Worklet v2";
+    }
+
+    function requeueLiveBarMidFlight() {
+      if (!liveWorklet.active || !liveWorklet.ctx || !liveWorklet.node) return;
+      liveWorklet.node.port.postMessage({ type: "clearSchedule" });
+      liveWorklet.nextBarTime = liveWorklet.ctx.currentTime + 0.02;
+      scheduleNextWorkletBar();
+    }
+
+    liveWorkletBtn.onclick = () => {
+      if (liveWorklet.active) stopLiveWorkletStream();
+      else startLiveWorkletStream().catch((err) => {
+        workletStreamStatus.textContent = `Worklet boot error: ${err}`;
+      });
+    };
+
+    pianoMasterSel.onchange = () => {
+      setJamPianoMaster(pianoMasterSel.value);
+      if (liveWorklet.active) requeueLiveBarMidFlight();
+      else applyControlChange(false);
+    };
+    bassFeelSel.onchange = () => {
+      setJamBassFeel(bassFeelSel.value);
+      if (liveWorklet.active) requeueLiveBarMidFlight();
+      else applyControlChange(false);
+    };
+
+    document.querySelectorAll(".bus-mute[data-mute]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const b = Number(btn.getAttribute("data-mute"));
+        busMixState[b].muted = !busMixState[b].muted;
+        applyBusMixToWorklet(b);
+      });
+    });
+    document.querySelectorAll("input[data-gain]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const b = Number(inp.getAttribute("data-gain"));
+        busMixState[b].gain = Number(inp.value) / 100;
+        applyBusMixToWorklet(b);
+      });
+    });
+
+    // Seed initial MotifMemory preview in HUD synchronously on page boot (zero audio needed)
+    try {
+      setJamPianoMaster(pianoMasterSel.value);
+      setJamBassFeel(bassFeelSel.value);
+      const previewSlice = JSON.parse(generateJamBarSlice(JSON.stringify(buildLiveSliceSpec()), 0, undefined));
+      updateMotifHud(previewSlice);
+    } catch {
+      // safe fallback if catalog isn't ready yet
+    }
 
     // Boot initial preview (opens in 2-Voice Counterpoint Duet — immediately showcases Taste Critic + Stereo Bandstand!)
     updateLabels();

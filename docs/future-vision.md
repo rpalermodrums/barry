@@ -1,8 +1,8 @@
 # Future Vision: `amadeus` + `barry` Dual-Engine Architecture
 
-> **Status: Horizons 1, 2 & 3 (`v0.3.0` Lockstep) COMPLETE & VERIFIED** — **127 / 127 Rust tests** (`81` `amadeus` + `46` `barry`; `-D warnings` clippy & rustdoc clean), **all 14 / 14 locked ADRs implemented end-to-end** ([`docs/decisions.md`](./decisions.md)), **11 interactive web studio pages + Offline PWA** (`9` `barry` incl. `geometry.html` + `2` `amadeus`), **6 Open Educator Curriculum Kits** ([`docs/curriculum/README.md`](./curriculum/README.md)), **Official `@barry-jazz/strudel`**, **`amadeus-xenharmonic`**, **native MIDI 2.0 UMP (`.midi2`)**, **2 native `nih-plug` CLAP/VST3 plugins**, a **30 KB zero-alloc `AudioWorklet`**, and **1.81× empirical Dual-Lens parsimony** ([`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md)).  
-> **Interactive Companion:** Open [`packages/barry-ts/demo/vision.html`](../packages/barry-ts/demo/vision.html) for the updated clickable Architecture Diagram, complete Horizon 1–3 Shipped ledger, Empirical Dual-Lens Benchmark table, and 32-system Landscape Matrix.  
-> **Docs Hub, Curriculum & ADRs:** [`docs/README.md`](./README.md) · [`docs/curriculum/README.md`](./curriculum/README.md) · [`docs/architecture.md`](./architecture.md) · [`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md) · [`docs/release-checklist.md`](./release-checklist.md) · [`docs/decisions.md`](./decisions.md) · [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) · [`packages/barry-ts/demo/questions.html`](../packages/barry-ts/demo/questions.html)
+> **Status: Horizons 1–3 + Horizon 4 Waves 4A & 4B (`v0.4.0` Lockstep) COMPLETE & VERIFIED** — **133 / 133 Rust tests** (`83` `amadeus` + `50` `barry`; `-D warnings` clippy & rustdoc clean) + **6 / 6 `@barry-jazz/strudel`**, **all 14 / 14 locked ADRs implemented** ([`docs/decisions.md`](./decisions.md)), **49.8 KB 6-Bus 32-Voice `amadeus_worklet.wasm` v2** (`512`-slot scheduler, `0` imports), **6-Stem Live Console Mixer + Sub-10ms Streaming Jam** (`radio.html`), **Polyphonic CQT Voicing X-Ray Coach** (`poly-chord-mic.js` + `voicing_xray.rs`), **2-Hand Piano Masters & Multi-Chorus `MotifMemory`**, **11 live web studios + `v0.4.0` Offline PWA**, and **6 Open Educator Curriculum Kits** ([`docs/curriculum/README.md`](./curriculum/README.md)).  
+> **Next-Gen Roadmap (Waves 4C–4D & Horizon 5):** See [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for Wave 4C–4D (`v0.5.0`: GTTM/Schenker Reduction, ABC/MEI, 60 FPS Plugin GUIs, Live MTS-ESP) and Horizon 5 (`v0.6.0`–`v1.0.0`: MCP Servers, Optional Neural Sidecars, WebRTC Jam Rooms, 1,000-Work Corpus & Lockstep `1.0`).  
+> **Docs Hub, Curriculum & ADRs:** [`docs/README.md`](./README.md) · [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) · [`docs/curriculum/README.md`](./curriculum/README.md) · [`docs/architecture.md`](./architecture.md) · [`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md) · [`docs/release-checklist.md`](./release-checklist.md) · [`docs/decisions.md`](./decisions.md) · [`packages/barry-ts/demo/vision.html`](../packages/barry-ts/demo/vision.html)
 
 ---
 
@@ -143,8 +143,14 @@ All 5 Horizon 3 pillars are now built and passing **127 / 127 Rust tests** (`81`
 5. **Official `@barry-jazz/strudel` & 6 Open Educator Curriculum Kits (ADR-003 & ADR-014)**
    - Ships `packages/barry-strudel/` (`v0.3.0`, `6/6` smoke tests passing) and **6 complete Open Educator Curriculum Kits** under [`docs/curriculum/`](./curriculum/README.md) covering Barry 6th-Dim, Bebop Parity, Alan Kingstone Guitar, Fux 5-Species Counterpoint, Dual Geometry, and Xenharmonic MOS/MIDI 2.0 — keeping `amadeus` & `barry` (`MIT OR Apache-2.0`) strictly decoupled from `pocket`.
 
-### Post-`v0.3.0` Stewardship & Public Ecosystem Launch
-With every technical milestone across Horizons 1–3 complete in code, the next phase shifts to public ecosystem rollout: executing [`docs/release-checklist.md`](./release-checklist.md) to publish `v0.3.0` to `crates.io`, PyPI, and npm (`@rpalermodrums/*` + `@barry-jazz/strudel`), adding compact native plugin GUIs (`nih_plug_egui`/`vizia`) + macOS notarization for `.clap`/`.vst3` releases, and gathering real-world educator and musician feedback.
+### Horizon 4 Wave 4A & 4B (`v0.4.0`) — SHIPPED & VERIFIED
+Building directly on Horizons 1–3, **Wave 4A + Wave 4B (`v0.4.0`, 133/133 Rust tests)** transforms `amadeus` + `barry` into a **sub-10ms real-time 6-bus interactive jazz ensemble and polyphonic chord coach**:
+- **6-Bus 32-Voice `amadeus-worklet` v2 (`49.8 KB`, `0` imports, `512`-slot scheduler)** + **6-Stem Live Console Mixer & Sub-10ms Beat-Lookahead Stream** (`generateJamBarSlice` `<0.5 ms`/bar) in `radio.html` + **6-Bus Ensemble Audition Strip** in `lab.html`.
+- **Polyphonic CQT Acoustic Voicing X-Ray Coach** (`poly-chord-mic.js`, `100%` 8-chord accuracy + `voicing_xray.rs` clickable L1 resolutions) in `practice.html`'s 4th Studio Tab.
+- **Idiomatic 2-Hand Piano Masters & Conversational Upright Bass** (`piano_masters.rs`: Bud Powell, Bill Evans, Red Garland, Barry Scale-of-Chords; 4 Bass Feels) + **Multi-Chorus `MotifMemory`** (`motif_memory.rs`) live in `radio.html`.
+
+### What Comes Next — Waves 4C–4D (`v0.5.0`) & Horizon 5 (`v0.6.0` → `v1.0.0`)
+See [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for full specs on **Wave 4C** (GTTM / Schenkerian structural reduction + `amadeus-score` v2 repeats/tuplets + ABC/MEI codecs), **Wave 4D** (60 FPS vector `nih-plug` GUIs + live `MTS-ESP` IPC Master), and **Horizon 5** (`amadeus-mcp`/`barry-mcp` AI agent grounding, optional `Candle`/ONNX/WebGPU sidecars, WebRTC symbolic jam rooms, 1,000-work corpus science, parser fuzzing, Tauri Companion & Lockstep `v1.0.0`).
 
 ---
 

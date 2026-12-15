@@ -20,18 +20,18 @@ flowchart TD
     PLUG["Native DAW Plugins\n(amadeus-plug & barry-plug · nih-plug CLAP+VST3)"]
   end
 
-  subgraph Barry["barry Workspace v0.3.0 (MIT OR Apache-2.0)"]
-    BC["barry-core (30 modules)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad/Rubato · Guitar · SM-2 · Benchmark\nDual-Geometry (geometry.rs) · Adaptive Swing & Sidecar (expressive.rs)"]
-    BW["barry-wasm (109 exports · 1,677 KB)\nwasm-bindgen + opt-in sf2 + MIDI 2.0"]
+  subgraph Barry["barry Workspace v0.4.0 (MIT OR Apache-2.0)"]
+    BC["barry-core (33 modules)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad/Rubato · Guitar · SM-2 · Benchmark\nDual-Geometry · Adaptive Swing · Voicing X-Ray · Piano Masters · MotifMemory"]
+    BW["barry-wasm (113 exports · 1,769 KB)\nwasm-bindgen + generateJamBarSlice + opt-in sf2 + MIDI 2.0"]
   end
 
-  subgraph Amadeus["amadeus Workspace v0.3.0 (MIT OR Apache-2.0)"]
+  subgraph Amadeus["amadeus Workspace v0.4.0 (MIT OR Apache-2.0)"]
     AC["amadeus-core\nSL2(Z) Pitch · Rational Time · PS13s1 · 224 Forte/ToneRow\nFux 1st-5th Florid · Chew Spiral Array · VoSA · Dialect · Tuning"]
     AX["amadeus-xenharmonic (ADR-005)\n128-bit EdoSet · Erv Wilson MOS · CPS · Regular Temperaments"]
     AS["amadeus-score (ADR-001)\nHierarchical Score→Part→Measure→Voice DOM"]
     AIO["amadeus-io\nMIDI/MPE · MIDI 2.0 UMP .midi2 · MTS .syx · OSC 1.0 · MXML 4 · .rntxt · **kern"]
     AA["amadeus-audio\nZero-Asset Rhodes/Piano + opt-in rustysynth SF2"]
-    AWK["amadeus-worklet (ADR-002)\n30 KB Zero-Alloc C-ABI WASM Synth"]
+    AWK["amadeus-worklet v2 (ADR-002 · Wave 4A)\n49.8 KB 6-Bus 32-Voice 512-Slot C-ABI WASM Synth"]
     AW["amadeus-wasm (937 KB)\nwasm-bindgen"]
   end
 
@@ -91,36 +91,46 @@ flowchart LR
 
 ---
 
-## 3. Zero-Allocation C-ABI Rust→WASM `AudioWorklet` Pipeline (ADR-002)
+## 3. Zero-Allocation 6-Bus `amadeus-worklet` v2 & Beat-Lookahead Scheduler (ADR-002 · Wave 4A)
 
-Browser audio runs on a real-time thread where JavaScript garbage collection causes clicks and `SharedArrayBuffer` requires `COOP`/`COEP` headers that break static hosts like GitHub Pages. `crates/amadeus-worklet` solves both constraints cleanly:
+Browser audio runs on a real-time thread where JavaScript garbage collection causes clicks and `SharedArrayBuffer` requires `COOP`/`COEP` headers that break static hosts like GitHub Pages. `crates/amadeus-worklet` v2 (`v0.4.0`) delivers a full **6-bus multi-timbral jazz ensemble** in one lean, zero-allocation WASM module:
 
-- **Artifact**: `amadeus/packages/amadeus-ts/pkg/amadeus_worklet.wasm` (**30 KB** release build, **`0` WASM imports**, zero heap allocations and zero `exp()`/`sqrt()` calls inside `process()`).
-- **DSP Engine**: 16-voice polyphonic fixed-array synthesizer with **Patch `0`** (Suitcase Rhodes FM Tine EP with velocity bark & recursive-phasor stereo tremolo) and **Patch `1`** (Warm Acoustic Grand Piano), precomputing all envelope, decay, pan, and phase-step constants once in `note_on_hz`, supporting 12-TET `note_on`, exact microtonal `note_on_hz`, CC64 sustain (`set_sustain`), and soft stereo limiting.
-- **Exact C-ABI Exports**: `memory`, `init(sample_rate)`, `note_on(midi, vel)`, `note_on_hz(tag, hz, vel)`, `note_off(tag)`, `set_sustain(down)`, `set_patch(patch)`, `panic()`, `out_left_ptr()`, `out_right_ptr()`, `process(frames)`.
+- **Artifact**: `amadeus/packages/amadeus-ts/pkg/amadeus_worklet.wasm` (**49.8 KB / `50,970` bytes `< 64 KB`**, **`0` WASM imports**, zero heap allocations and zero `exp()`/`sqrt()` calls inside `process()`).
+- **32-Voice 6-Bus DSP Engine**:
+  - **Bus `0`**: Suitcase Rhodes FM Tine Electric Piano (velocity bark & recursive-phasor stereo tremolo)
+  - **Bus `1`**: Warm Acoustic Grand Piano
+  - **Bus `2`**: Plucked Acoustic Upright Bass (waveguide/modal body resonator)
+  - **Bus `3`**: Brush & Ride Jazz Drum Kit (`36` Kick, `38`/`40` Snare & Brush sweep, `42`/`44` Hi-Hat, `51`/`59` Ride cymbal/bell via Xorshift32 noise + modal resonators)
+  - **Bus `4`**: Warm Hollowbody Archtop Guitar
+  - **Bus `5`**: Brass/Reed Dual-Formant Section (5-Horn Supersax / Mute Trumpet / Tenor / Bari)
+- **512-Slot Sample-Accurate Scheduler & Live Mixer**: Precomputes all envelope/decay/pan constants at trigger time; drains a 512-slot zero-alloc ring-buffered event queue inside `process()` (`schedule_bus_note_hz`, `clear_schedule`), supports per-bus gain/pan/mute (`set_bus_mix`), and emits throttled ~19 Hz `busPeaks` VU meters (`bus_peak(0..=5)`).
+- **Full v1 + v2 C-ABI Exports (`20` total)**: `memory`, `init`, `note_on`, `note_on_hz`, `note_off`, `set_sustain`, `set_patch`, `panic`, `out_left_ptr`, `out_right_ptr`, `process`, plus v2 `bus_note_on`, `bus_note_on_hz`, `bus_note_off`, `set_bus_mix`, `schedule_bus_note_hz`, `clear_schedule`, `bus_peak`.
 
 ```mermaid
 sequenceDiagram
-  participant UI as Browser Main Thread (lab.html / practice.html)
+  participant UI as Studio Main Thread (radio.html / practice.html / lab.html)
+  participant BW as barry_wasm_bg.wasm (generateJamBarSlice <0.5ms)
   participant AW as AudioWorkletProcessor (rhodes-worklet.js / amadeus-worklet-processor.js)
-  participant WASM as amadeus_worklet.wasm (30 KB · 0 Imports)
+  participant WASM as amadeus_worklet.wasm v2 (49.8 KB · 6 Buses · 0 Imports)
 
-  UI->>UI: fetch("amadeus_worklet.wasm") -> ArrayBuffer
   UI->>AW: port.postMessage({ type: "wasm", bytes }, [bytes])
-  AW->>WASM: WebAssembly.instantiate(bytes, {})
-  AW->>WASM: init(sampleRate)
-  AW-->>UI: port.postMessage({ type: "wasmReady" })
-  Note over UI,AW: Zero COOP/COEP headers required! Works on GitHub Pages.
-  UI->>AW: Live Web MIDI / Microtonal note_on / set_patch / set_sustain
-  AW->>WASM: note_on(midi, vel) / note_on_hz(tag, hz, vel)
+  AW->>WASM: WebAssembly.instantiate(bytes, {}) + init(sampleRate)
+  AW-->>UI: { type: "wasmReady", ok: true, v2: true }
+  Note over UI,WASM: Zero COOP/COEP headers required! Works on GitHub Pages & Offline PWA.
+  loop 150 ms Beat-Lookahead Stream (radio.html)
+    UI->>BW: generateJamBarSlice(specJson, barIdx, motifStateJson)
+    BW-->>UI: { events: [{ bus, hz, velocity, onset_beats, duration_beats }], active_motif_badge }
+    UI->>AW: { type: "scheduleEvents", events } / { type: "setBusMix", bus, gain, pan, muted }
+    AW->>WASM: schedule_bus_note_hz(...) / set_bus_mix(...)
+  end
   loop Every 128-frame Audio Quantum
-    AW->>WASM: process(128)
+    AW->>WASM: process(128) (drains 512-slot queue + mixes 6 buses)
     AW->>WASM: Cached Float32Array views at out_left_ptr() & out_right_ptr()
-    AW-->>AW: Copy stereo PCM to Web Audio outputs[0]
+    AW-->>UI: Throttled ~19 Hz { type: "busPeaks", peaks: [p0..p5] } -> 6-Stem Console VU
   end
 ```
 
-Both `amadeus/packages/amadeus-ts/demo/lab.html` and `barry/packages/barry-ts/demo/practice.html` share this exact `30 KB` WASM binary (`rhodes-worklet.js` caches its `Float32Array` output views to avoid per-quantum JS allocations and gracefully falls back to JS Rhodes synthesis if loaded standalone).
+All four live-audio pages (`lab.html`, `radio.html`, `practice.html`, and `geometry.html`) share this exact `49.8 KB` binary; mid-bar chord/tempo/style changes send `{ type: "clearSchedule" }` for sub-10ms responsiveness while keeping offline HQ WAV/SF2/MIDI/MIDI2/MusicXML export intact.
 
 ---
 
@@ -200,4 +210,14 @@ Horizon 3 completes all 14 ADRs while preserving a zero-weight deterministic Rus
 4. **Dual-Geometry Interactive Canvas (`geometry.rs` + `demo/geometry.html`) & Offline PWA (`manifest.webmanifest`, `sw.js`, `pwa-register.js`)**: Synchronizes `amadeus` Neo-Riemannian Tonnetz + rotatable 3D Chew Spiral Array Helix alongside `barry`'s rotatable 4D $Q_4$ Diminished Hypercube + Bipolar borrow vectors on a single animated canvas, backed by a network-first Service Worker caching all 11 studios, JS modules, and WASM files for offline iPad/desktop rehearsal.
 5. **Official `@barry-jazz/strudel` (`packages/barry-strudel/`, ADR-003)**: Publishable ESM + TS package exposing `barry6dim`, `borrow`, `supersax`, `tonnetzWalk`, `movementPattern`, and `registerBarryCombinators` for `@strudel/core`.
 
-- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.3.0` publishing.
+## 9. Horizon 4 Wave 4B (`v0.4.0`) Subsystems: Polyphonic CQT X-Ray, Piano Masters & `MotifMemory`
+
+1. **Polyphonic CQT Acoustic Chord Detector & Voicing X-Ray Coach (`demo/poly-chord-mic.js` + `barry-core/src/voicing_xray.rs`)**:
+   - Pure-JS zero-dep log-frequency Constant-Q kernel bank (`C2..C6`, 4096-sample adaptive Hann window, theoretical Hann main-lobe skirt + Klapuri 2nd–6th overtone harmonic peeling, stability hysteresis) achieving **100% exact MIDI match across 8 jazz grips** in `0.29–0.53 ms`/frame.
+   - Feeds `xrayPolyphonicVoicing(midiNotesJson, contextChord, nextChord)` in `practice.html`'s 4th Studio Tab to identify Barry 6th-Dim scale, Diminished Parent ($D_0/D_1/D_2$), borrow order, Bipolar `{-1, 0, +1}^4` vector, voicing geometry (`Drop-2`, `Drop-3`, `Bill Evans Rootless A/B`, `Red Garland Locked-Hands`, `Upper-Structure Triad`, `Monk Cluster`, `Quartal`), and clickable minimal-`L1` resolution cards auditioned on Rhodes, Piano, or Hollowbody Guitar Bus `4`.
+2. **Idiomatic Two-Handed Piano Masters & Conversational Upright Bass (`barry-core/src/piano_masters.rs`)**:
+   - Four `PianoMasterStyle` realizations (`BudPowellShellLine`, `BillEvansConversational`, `RedGarlandBlockLock`, `BarryScaleOfChords`) and four `BassFeelMode` idioms (`FourWalk`, `TwoFeelToWalk`, `DominantPedalBuild`, `BrokenTimeConversational`) shared across full-chorus `generate_jam_chorus` and sub-10ms `generate_jam_bar_slice`.
+3. **Long-Range Multi-Chorus `MotifMemory` (`barry-core/src/motif_memory.rs`)**:
+   - Extracts a 4–6 note `MotifSeed` in Chorus 1 / Bar 0 and evolves it across bars and choruses via `ExactCallback`, `SixthDimTranspose`, `RhythmicDisplacement`, `MelodicInversion`, and `ShoutDiminutionClimax`, surfacing live `active_motif_badge` callouts in `radio.html`.
+
+- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), [`docs/roadmap-horizons-4-5.md`](./roadmap-horizons-4-5.md) for Waves 4C–4D & Horizon 5, and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.4.0` publishing.

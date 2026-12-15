@@ -1,6 +1,6 @@
 //! `barry-core` — Pure-Rust Barry Harris harmonic and melodic superset built atop `amadeus-core`.
 //!
-//! Covers both harmonic and melodic pillars in tandem across 30 public modules:
+//! Covers both harmonic and melodic pillars in tandem across 33 public modules:
 //! - Harmonic: Chromatic Genesis, 3 Diminished Parents, 16-vertex Q4 Hypercube,
 //!   Full Bipolar `{-1, 0, +1}^4` Lattice, Monk Retained-Borrow Universal Voicing X-Ray,
 //!   Four Brothers, 4 Scales of Chords, 4 Minors & 8 Upper-Structure Triads of a Dominant,
@@ -32,7 +32,9 @@ pub mod guitar;
 pub mod jam;
 pub mod lattice;
 pub mod melody;
+pub mod motif_memory;
 pub mod movement;
+pub mod piano_masters;
 pub mod practice;
 pub mod reharm;
 pub mod rosetta;
@@ -43,6 +45,7 @@ pub mod standards;
 pub mod taste;
 pub mod theory;
 pub mod trainer;
+pub mod voicing_xray;
 pub mod voicings;
 pub mod weimar;
 pub mod workshop;
@@ -101,10 +104,10 @@ pub use guitar::{
     GuitarStringSet, GUITAR_OPEN_MIDI, MAX_GUITAR_FRET,
 };
 pub use jam::{
-    generate_ballad_rubato, generate_concert_arrangement, generate_jam_chorus,
-    generate_jam_chorus_for_standard, midi_channel_for_voice, CompingStyle, ConcertArrangement,
-    ConcertSection, ConcertSectionKind, JamChorus, JamCue, JamNote, JamRequest,
-    MinorSixthDimFlavor, ProgressionBarInfo, SamplerPadInfo, SoloMode,
+    generate_ballad_rubato, generate_concert_arrangement, generate_jam_bar_slice,
+    generate_jam_chorus, generate_jam_chorus_for_standard, midi_channel_for_voice, BarSliceEvent,
+    CompingStyle, ConcertArrangement, ConcertSection, ConcertSectionKind, JamBarSlice, JamChorus,
+    JamCue, JamNote, JamRequest, MinorSixthDimFlavor, ProgressionBarInfo, SamplerPadInfo, SoloMode,
 };
 pub use lattice::{
     cross_parent_hops, dominant_eight_triads, dominant_four_minors, DiminishedTriad,
@@ -116,10 +119,19 @@ pub use melody::{
     pattern_5432, pivot_arpeggio, valid_half_step_rules, AnnotatedPitch, BebopLine, BebopPhrase,
     BebopScaleFamily, EnclosurePattern, HalfStepRuleSpec, ToneRole, TrioArrangement,
 };
+pub use motif_memory::{
+    choose_motif_transform, develop_motif_over_chord, extract_motif_seed, step_motif_memory,
+    DevelopedMotifNote, MotifBadge, MotifSeed, MotifState,
+    MotifTransform as MotifMemoryTransform,
+};
 pub use movement::{
     contrary_motion_cycle, eval_movement_pattern, guitar_drop_cycle, harmonize_melody,
     move_under_melody, move_voices, reduce_voices, step_contrary, step_parallel, HarmonizeConfig,
     HarmonizationResult, HarmonizedSlice, Texture,
+};
+pub use piano_masters::{
+    beats_to_rational, generate_bass_master_bar, generate_piano_master_bar, BassFeelMode,
+    MasterNote, PianoMasterStyle,
 };
 pub use practice::{
     respond_to_player_fours, PlayerNote, PlayerTakeAudit, ReactiveTradeResponse,
@@ -157,6 +169,7 @@ pub use theory::{
 pub use trainer::{
     generate_barry_drill, grade_barry_drill, BarryDrill, BarryDrillGrade, DrillChoice,
 };
+pub use voicing_xray::{xray_polyphonic_voicing, VoicingResolutionCard, VoicingXrayReport};
 pub use voicings::{
     voice_chord_style, voice_lead_progression_style, JazzVoicingStyle, VoicedChordSlice,
 };

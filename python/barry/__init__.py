@@ -44,6 +44,7 @@ from ._native import (
     generate_ballad_rubato_json,
     generate_barry_drill_json,
     generate_concert_arrangement_json,
+    generate_jam_bar_slice_json,
     generate_pcfg_solo_json,
     grade_barry_drill_json,
     guitar_barry_voicings_json,
@@ -74,6 +75,7 @@ from ._native import (
     under_melody,
     voice_lead_progression_json,
     weimar_standard_json,
+    xray_polyphonic_voicing_json,
 )
 
 __all__ = [
@@ -116,6 +118,7 @@ __all__ = [
     "generate_ballad_rubato_json",
     "generate_barry_drill_json",
     "generate_concert_arrangement_json",
+    "generate_jam_bar_slice_json",
     "generate_pcfg_solo_json",
     "grade_barry_drill_json",
     "guitar_barry_voicings_json",
@@ -150,4 +153,5 @@ __all__ = [
     "voice_lead",
     "voice_lead_progression_json",
     "weimar_standard_json",
+    "xray_polyphonic_voicing_json",
 ]

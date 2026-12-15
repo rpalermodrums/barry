@@ -547,6 +547,30 @@ enum Command {
         #[arg(long, default_value_t = 148.0)]
         bpm: f64,
     },
+    /// Polyphonic Voicing X-Ray Coach (accepts comma-separated MIDI numbers like `53,57,60,64`)
+    XrayVoicing {
+        /// Comma-separated MIDI note numbers (e.g. `53,57,60,64` or `59,62,65,68`)
+        midi: String,
+        #[arg(long)]
+        context: Option<String>,
+        #[arg(long)]
+        next: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Generate a single `<0.5 ms` 6-bus streaming bar slice (`amadeus-worklet` v2 buses 0..=5)
+    BarSlice {
+        #[arg(default_value = "autumn-leaves")]
+        slug: String,
+        #[arg(long, default_value_t = 0)]
+        bar: u32,
+        #[arg(long)]
+        piano_master: Option<String>,
+        #[arg(long, default_value = "four-walk")]
+        bass_feel: String,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn main() {
@@ -1606,6 +1630,76 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         } => {
             let adv = barry_core::compute_reactive_comping(density, syncopation, avg_midi, bpm);
             println!("{}", serde_json::to_string_pretty(&adv)?);
+        }
+        Command::XrayVoicing {
+            midi,
+            context,
+            next,
+            json,
+        } => {
+            let notes: Vec<u8> = midi
+                .split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|t| !t.is_empty())
+                .map(|t| t.parse::<u8>())
+                .collect::<Result<Vec<u8>, _>>()?;
+            let report = barry_core::xray_polyphonic_voicing(
+                &notes,
+                context.as_deref(),
+                next.as_deref(),
+            );
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!("{}", report.coach_headline);
+                println!("  Notes:   {}  |  Roles: [{}]", report.note_names.join(" "), report.roles.join(", "));
+                println!("  Parent:  {}  bipolar={:?}  borrow_order={}  drop={}", report.dim_parent, report.bipolar_vector, report.borrow_order, report.drop_kind);
+                println!("  Detail:  {}", report.coach_detail);
+                for r in &report.resolutions {
+                    println!(
+                        "  → {:<24} {:<10} [{}]  L1={} st  — {}",
+                        r.label,
+                        r.target_chord,
+                        r.note_names.join(" "),
+                        r.l1_distance,
+                        r.explanation
+                    );
+                }
+            }
+        }
+        Command::BarSlice {
+            slug,
+            bar,
+            piano_master,
+            bass_feel,
+            json,
+        } => {
+            let req = JamRequest {
+                song_slug: slug,
+                piano_master_style: piano_master
+                    .as_deref()
+                    .map(barry_core::PianoMasterStyle::from_str_loose),
+                bass_feel: barry_core::BassFeelMode::from_str_loose(&bass_feel),
+                ..JamRequest::default()
+            };
+            let mut slice = barry_core::generate_jam_bar_slice(&req, bar, None)?;
+            slice.motif_state_json = serde_json::to_string(&slice.motif_state)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&slice)?);
+            } else {
+                println!(
+                    "Bar {}/{} [{}] {} @ {:.0} BPM (swing {:.3}) · {} events across 6 buses",
+                    slice.bar_index + 1,
+                    slice.total_bars,
+                    slice.section_label,
+                    slice.chord_symbol,
+                    slice.bpm,
+                    slice.swing_ratio,
+                    slice.events.len()
+                );
+                if let Some(badge) = &slice.active_motif_badge {
+                    println!("  MotifMemory: {} — {}", badge.transform_label, badge.description);
+                }
+            }
         }
     }
     Ok(())

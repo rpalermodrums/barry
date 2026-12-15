@@ -1018,6 +1018,43 @@ fn export_jam_midi2_bytes(
     .map_err(to_py_err)
 }
 
+#[pyfunction]
+#[pyo3(signature = (midi_notes, context_chord=None, next_chord=None))]
+fn xray_polyphonic_voicing_json(
+    midi_notes: Vec<u8>,
+    context_chord: Option<&str>,
+    next_chord: Option<&str>,
+) -> PyResult<String> {
+    let report = barry_core::xray_polyphonic_voicing(&midi_notes, context_chord, next_chord);
+    serde_json::to_string(&report).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (slug="autumn-leaves", bar_index=0, piano_master=None, bass_feel="four-walk", motif_state_json=None, seed=1))]
+fn generate_jam_bar_slice_json(
+    slug: &str,
+    bar_index: u32,
+    piano_master: Option<&str>,
+    bass_feel: &str,
+    motif_state_json: Option<&str>,
+    seed: u64,
+) -> PyResult<String> {
+    let req = JamRequest {
+        song_slug: slug.into(),
+        piano_master_style: piano_master.map(barry_core::PianoMasterStyle::from_str_loose),
+        bass_feel: barry_core::BassFeelMode::from_str_loose(bass_feel),
+        seed,
+        ..JamRequest::default()
+    };
+    let prev: Option<barry_core::MotifState> = motif_state_json
+        .filter(|s| !s.trim().is_empty())
+        .and_then(|s| serde_json::from_str(s).ok());
+    let mut slice =
+        barry_core::generate_jam_bar_slice(&req, bar_index, prev.as_ref()).map_err(to_py_err)?;
+    slice.motif_state_json = serde_json::to_string(&slice.motif_state).map_err(to_py_err)?;
+    serde_json::to_string(&slice).map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -1081,5 +1118,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compute_reactive_band_advice_json, m)?)?;
     m.add_function(wrap_pyfunction!(adaptive_swing_profile_json, m)?)?;
     m.add_function(wrap_pyfunction!(export_jam_midi2_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(xray_polyphonic_voicing_json, m)?)?;
+    m.add_function(wrap_pyfunction!(generate_jam_bar_slice_json, m)?)?;
     Ok(())
 }

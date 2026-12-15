@@ -201,3 +201,16 @@ def export_jam_midi2_bytes(
     bpm: Optional[float] = ...,
     adaptive_swing: bool = ...,
 ) -> bytes: ...
+def xray_polyphonic_voicing_json(
+    midi_notes: Sequence[int],
+    context_chord: Optional[str] = ...,
+    next_chord: Optional[str] = ...,
+) -> str: ...
+def generate_jam_bar_slice_json(
+    slug: str = ...,
+    bar_index: int = ...,
+    piano_master: Optional[str] = ...,
+    bass_feel: str = ...,
+    motif_state_json: Optional[str] = ...,
+    seed: int = ...,
+) -> str: ...

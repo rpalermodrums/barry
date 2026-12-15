@@ -2492,3 +2492,165 @@ fn dual_geometry_tonnetz_spiral_and_q4_proof() {
     let custom = dual_geometry_progression("Dm7 | G7 | Cmaj6 | A7").unwrap();
     assert_eq!(custom.frames.len(), 4);
 }
+
+#[test]
+fn beat_lookahead_six_bus_bar_slice_streaming_proof() {
+    use std::time::Instant;
+    use barry_core::{
+        generate_jam_bar_slice, BassFeelMode, FrontlineMode, JamRequest, MotifState,
+        PianoMasterStyle,
+    };
+
+    let req = JamRequest {
+        song_slug: "autumn-leaves".into(),
+        piano_master_style: Some(PianoMasterStyle::BarryScaleOfChords),
+        bass_feel: BassFeelMode::BrokenTimeConversational,
+        frontline_mode: FrontlineMode::FiveHornSupersax,
+        seed: 7,
+        ..JamRequest::default()
+    };
+
+    let t0 = Instant::now();
+    let mut motif_state = MotifState::default();
+    let mut badges_seen = 0usize;
+    for bar in 0..32u32 {
+        let slice = generate_jam_bar_slice(&req, bar, Some(&motif_state)).unwrap();
+        assert_eq!(slice.bar_index, bar % slice.total_bars);
+        // Verify ALL 6 amadeus-worklet v2 buses (0..=5) are populated!
+        for bus in 0..=5u8 {
+            assert!(
+                slice.events.iter().any(|e| e.bus == bus),
+                "bar {bar} missing events for worklet bus {bus}"
+            );
+        }
+        // Verify all onsets fall inside [0.0, 4.0) and velocities in 1..=127
+        for ev in &slice.events {
+            assert!((0.0..4.0).contains(&ev.onset_beats));
+            assert!(ev.velocity >= 1 && ev.velocity <= 127);
+            assert!(ev.hz > 0.0 && ev.hz.is_finite());
+        }
+        if slice.active_motif_badge.is_some() {
+            badges_seen += 1;
+        }
+        motif_state = slice.motif_state;
+    }
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    assert!(badges_seen >= 8, "MotifMemory should fire across landmark/shout bars");
+    assert!(motif_state.seed.is_some());
+    assert!(
+        elapsed_ms / 32.0 < 5.0,
+        "bar-slice generation should stay fast (got {:.3} ms/bar in debug)",
+        elapsed_ms / 32.0
+    );
+}
+
+#[test]
+fn polyphonic_voicing_xray_coach_proof() {
+    use barry_core::xray_polyphonic_voicing;
+
+    // 1. G7b9 via Bm6 / Bdim7
+    let g7b9 = xray_polyphonic_voicing(&[59, 62, 65, 68], Some("G7"), Some("Cmaj6"));
+    assert_eq!(g7b9.dim_parent, "D2");
+    assert!(!g7b9.resolutions.is_empty());
+    assert_eq!(g7b9.resolutions[0].target_chord, "C6");
+
+    // 2. Bill Evans Rootless Dm9 (F3 A3 C4 E4)
+    let evans = xray_polyphonic_voicing(&[53, 57, 60, 64], Some("Dm7"), Some("G7"));
+    assert_eq!(evans.voicing_style, "Bill Evans Rootless A/B");
+    assert_eq!(evans.drop_kind, "Rootless");
+    assert_eq!(evans.pitch_classes.len(), 4);
+
+    // 3. Red Garland / Barry Locked-Hands Block (C4 E4 G4 A4 C5)
+    let block = xray_polyphonic_voicing(&[60, 64, 67, 69, 72], Some("C6"), None);
+    assert_eq!(block.drop_kind, "Locked-Hands");
+
+    // 4. Monk Retained-Borrow Semitone Rub Cluster (E4 F4 G4 B4)
+    let monk = xray_polyphonic_voicing(&[64, 65, 67, 71], Some("Cmaj7"), None);
+    assert!(monk.voicing_style.contains("Monk") || monk.tension_color.contains("Monk"));
+
+    // 5. Alan Kingstone Drop-2 (G3 C4 E4 A4 -> span 14 st)
+    let king = xray_polyphonic_voicing(&[55, 60, 64, 69], Some("C6"), None);
+    assert_eq!(king.drop_kind, "Drop-2");
+}
+
+#[test]
+fn piano_masters_and_conversational_bass_feel_proof() {
+    use barry_core::{
+        generate_bass_master_bar, generate_jam_chorus, generate_piano_master_bar, BassFeelMode,
+        JamRequest, PianoMasterStyle,
+    };
+
+    let c6: amadeus_core::Chord = "C6".parse().unwrap();
+    let g7: amadeus_core::Chord = "G7".parse().unwrap();
+
+    for style in [
+        PianoMasterStyle::BudPowellShellLine,
+        PianoMasterStyle::BillEvansConversational,
+        PianoMasterStyle::RedGarlandBlockLock,
+        PianoMasterStyle::BarryScaleOfChords,
+    ] {
+        let notes = generate_piano_master_bar(&c6, Some(&g7), style, 0, 1, 1);
+        assert!(!notes.is_empty(), "{style:?} must produce comping notes");
+    }
+
+    for feel in [
+        BassFeelMode::FourWalk,
+        BassFeelMode::TwoFeelToWalk,
+        BassFeelMode::DominantPedalBuild,
+        BassFeelMode::BrokenTimeConversational,
+    ] {
+        let b0 = generate_bass_master_bar(&c6, Some(&g7), feel, 0, 1, 1);
+        assert!(!b0.is_empty(), "{feel:?} must produce bass notes");
+        if feel == BassFeelMode::TwoFeelToWalk {
+            assert_eq!(b0.len(), 2, "TwoFeelToWalk starts in 2-feel on Chorus 1 Bar 0");
+            let b_solo = generate_bass_master_bar(&c6, Some(&g7), feel, 0, 2, 1);
+            assert_eq!(b_solo.len(), 4, "TwoFeelToWalk opens to 4-feel walk on Chorus 2");
+        }
+    }
+
+    // End-to-end inside generate_jam_chorus
+    let ch = generate_jam_chorus(&JamRequest {
+        song_slug: "autumn-leaves".into(),
+        piano_master_style: Some(PianoMasterStyle::BudPowellShellLine),
+        bass_feel: BassFeelMode::DominantPedalBuild,
+        chorus_index: 2,
+        ..JamRequest::default()
+    })
+    .unwrap();
+    assert!(!ch.notes.is_empty());
+    assert!(ch.active_motif_badge.is_some());
+}
+
+#[test]
+fn long_range_multi_chorus_motif_memory_proof() {
+    use barry_core::motif_memory::{
+        develop_motif_over_chord, extract_motif_seed, step_motif_memory, MotifState,
+        MotifTransform,
+    };
+
+    let cm7: amadeus_core::Chord = "Cm7".parse().unwrap();
+    let f7: amadeus_core::Chord = "F7".parse().unwrap();
+    let seed = extract_motif_seed(&cm7, 42);
+    assert!((4..=6).contains(&seed.degree_offsets.len()));
+
+    for tr in [
+        MotifTransform::ExactCallback,
+        MotifTransform::SixthDimTranspose,
+        MotifTransform::RhythmicDisplacement,
+        MotifTransform::MelodicInversion,
+        MotifTransform::ShoutDiminutionClimax,
+    ] {
+        let (notes, badge) = develop_motif_over_chord(&seed, &f7, tr, 8);
+        assert_eq!(notes.len(), seed.degree_offsets.len());
+        assert_eq!(badge.transform_label, tr.label());
+        assert_eq!(badge.origin_bar, 0);
+    }
+
+    let mut st = MotifState::default();
+    let first = step_motif_memory(&mut st, &cm7, 0, 1, false, 42).unwrap();
+    assert_eq!(first.1.transform_label, "Exact Callback");
+    assert!(step_motif_memory(&mut st, &f7, 1, 1, false, 42).is_none());
+    let shout = step_motif_memory(&mut st, &f7, 4, 4, true, 42).unwrap();
+    assert_eq!(shout.1.transform_label, "Shout Diminution Climax");
+    assert_eq!(st.development_count, 2);
+}
