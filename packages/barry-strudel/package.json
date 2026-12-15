@@ -1,0 +1,48 @@
+{
+  "name": "@barry-jazz/strudel",
+  "version": "0.3.0",
+  "description": "Official Barry Harris 6th-Diminished, Borrowing, 5-Horn Supersax & Neo-Riemannian Tonnetz live-coding combinators for Strudel",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  },
+  "keywords": [
+    "strudel",
+    "tidalcycles",
+    "barry-harris",
+    "jazz",
+    "music-theory",
+    "live-coding",
+    "tonnetz",
+    "supersax"
+  ],
+  "author": "Ryan Palermo <ryan@ryanpalermo.dev>",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rpalermodrums/barry.git",
+    "directory": "packages/barry-strudel"
+  },
+  "peerDependencies": {
+    "@strudel/core": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@strudel/core": {
+      "optional": true
+    }
+  }
+}

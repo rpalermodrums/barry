@@ -919,6 +919,105 @@ fn benchmark_corpus_markdown() -> String {
     barry_core::run_dual_lens_corpus_benchmark().to_markdown()
 }
 
+#[pyfunction]
+#[pyo3(signature = (chord_symbol, key_str="C major", prev_chord=None))]
+fn dual_geometry_frame_json(
+    chord_symbol: &str,
+    key_str: &str,
+    prev_chord: Option<&str>,
+) -> PyResult<String> {
+    let frame = barry_core::dual_geometry_frame(chord_symbol, key_str, prev_chord)
+        .map_err(to_py_err)?;
+    serde_json::to_string(&frame).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn dual_geometry_progression_json(chart_text: &str) -> PyResult<String> {
+    let prog = barry_core::dual_geometry_progression(chart_text).map_err(to_py_err)?;
+    serde_json::to_string(&prog).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (player_density=0.5, player_syncopation=0.4, player_avg_midi=68.0, tempo_bpm=148.0))]
+fn compute_reactive_band_advice_json(
+    player_density: f64,
+    player_syncopation: f64,
+    player_avg_midi: f64,
+    tempo_bpm: f64,
+) -> PyResult<String> {
+    let adv = barry_core::compute_reactive_comping(
+        player_density,
+        player_syncopation,
+        player_avg_midi,
+        tempo_bpm,
+    );
+    serde_json::to_string(&adv).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (tempo_bpm=148.0))]
+fn adaptive_swing_profile_json(tempo_bpm: f64) -> PyResult<String> {
+    let prof = barry_core::instrument_groove_profile(tempo_bpm);
+    serde_json::to_string(&prof).map_err(to_py_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (slug="autumn-leaves", comp="swing", solo="bebop", seed=1, bpm=None, adaptive_swing=true))]
+fn export_jam_midi2_bytes(
+    slug: &str,
+    comp: &str,
+    solo: &str,
+    seed: u64,
+    bpm: Option<f64>,
+    adaptive_swing: bool,
+) -> PyResult<Vec<u8>> {
+    let eff_swing = if adaptive_swing {
+        bpm.map(barry_core::empirical_swing_ratio)
+    } else {
+        None
+    };
+    let req = JamRequest {
+        song_slug: slug.into(),
+        comp_style: CompingStyle::from_str_loose(comp),
+        solo_mode: SoloMode::from_str_loose(solo),
+        seed,
+        bpm_override: bpm,
+        swing_override: eff_swing,
+        ..JamRequest::default()
+    };
+    let chorus = generate_jam_chorus(&req).map_err(to_py_err)?;
+    let swing_ratio = if adaptive_swing {
+        barry_core::empirical_swing_ratio(chorus.bpm)
+    } else {
+        chorus.swing_ratio
+    };
+    let evs: Vec<TimedEvent<NoteEvent>> = chorus
+        .notes
+        .iter()
+        .map(|n| {
+            let ch = barry_core::midi_channel_for_voice(n.voice_index, req.solo_mode);
+            TimedEvent::new(
+                n.onset,
+                n.duration,
+                NoteEvent::new(n.pitch, n.velocity)
+                    .with_voice(n.voice_index)
+                    .with_channel(ch),
+            )
+        })
+        .collect();
+    amadeus_io::encode_midi2_clip_bytes(
+        &Timeline::from_events(evs),
+        &EqualTemperament::default(),
+        &amadeus_io::Midi2Options {
+            bpm: chorus.bpm,
+            ppq: 480,
+            swing_ratio,
+            group: 0,
+        },
+    )
+    .map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Re-export the entire `amadeus` API inside the `barry` superset!
@@ -977,5 +1076,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(generate_ballad_rubato_json, m)?)?;
     m.add_function(wrap_pyfunction!(benchmark_corpus_json, m)?)?;
     m.add_function(wrap_pyfunction!(benchmark_corpus_markdown, m)?)?;
+    m.add_function(wrap_pyfunction!(dual_geometry_frame_json, m)?)?;
+    m.add_function(wrap_pyfunction!(dual_geometry_progression_json, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_reactive_band_advice_json, m)?)?;
+    m.add_function(wrap_pyfunction!(adaptive_swing_profile_json, m)?)?;
+    m.add_function(wrap_pyfunction!(export_jam_midi2_bytes, m)?)?;
     Ok(())
 }

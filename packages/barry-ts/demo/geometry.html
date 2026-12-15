@@ -1,0 +1,1459 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0c0b10" />
+  <title>barry · Dual-Geometry Studio (Tonnetz · Chew Spiral Array · 4D Q4 Hypercube)</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b10'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18'%3E%F0%9F%94%B7%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0c0b10;
+      --soft: #14121c;
+      --card: #191625;
+      --card-hi: #221e33;
+      --border: #2e2842;
+      --text: #f3f0ea;
+      --muted: #9e97b3;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.15);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.16);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --sky: #38bdf8;
+      --sky-soft: rgba(56, 189, 248, 0.15);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.16);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 75% 45% at 15% 0%, rgba(56, 189, 248, 0.11), transparent 60%),
+        radial-gradient(ellipse 75% 45% at 85% 0%, rgba(167, 139, 250, 0.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px); background: rgba(12, 11, 16, 0.90);
+      border-bottom: 1px solid var(--border); padding: 10px 20px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 850; flex-wrap: wrap; }
+    .brand span.logo { color: var(--sky); font-size: 1.12rem; }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; }
+    nav a {
+      color: var(--muted); text-decoration: none; font-size: 0.80rem; font-weight: 600;
+      padding: 5px 10px; border-radius: 999px; border: 1px solid transparent;
+    }
+    nav a:hover { color: var(--text); border-color: var(--border); background: var(--card); }
+    nav a.active { color: var(--sky); border-color: var(--sky); background: var(--sky-soft); }
+
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 18px 64px; display: flex; flex-direction: column; gap: 15px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 15px 17px; display: flex; flex-direction: column; gap: 11px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card-hi); color: var(--text); padding: 7px 12px; font-size: 0.82rem; font-weight: 650;
+      transition: 0.14s;
+    }
+    button:hover { border-color: var(--sky); transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, #38bdf8, #818cf8); color: #070b14; border-color: transparent; font-weight: 850; }
+    .btn-primary.playing { background: linear-gradient(135deg, #fb7185, #e11d48); color: #fff; }
+    .btn-gold { background: var(--gold-soft); border-color: var(--gold); color: #fde68a; }
+    input[type="text"], select {
+      background: var(--soft); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 0.82rem; font-family: inherit;
+    }
+    input[type="range"] { accent-color: var(--sky); cursor: pointer; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.mint { color: #a7f3d0; background: var(--mint-soft); border-color: rgba(52,211,153,0.45); }
+    .pill.rose { color: #fecdd3; background: var(--rose-soft); border-color: rgba(251,113,133,0.45); }
+    .pill.gold { color: #fde68a; background: var(--gold-soft); border-color: rgba(245,158,11,0.45); }
+    .pill.sky { color: #bae6fd; background: var(--sky-soft); border-color: rgba(56,189,248,0.45); }
+    .pill.violet { color: #ddd6fe; background: var(--violet-soft); border-color: rgba(167,139,250,0.45); }
+
+    /* Dual-Geometry Split Stage */
+    .dual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    @media (max-width: 980px) { .dual-grid { grid-template-columns: 1fr; } }
+
+    .viz-box {
+      background: #0f0d17; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; position: relative; overflow: hidden;
+    }
+    .viz-box canvas { display: block; width: 100%; height: auto; cursor: grab; touch-action: none; }
+    .viz-box canvas:active { cursor: grabbing; }
+
+    /* Progression Strip */
+    .prog-strip {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 7px;
+    }
+    .prog-cell {
+      background: var(--soft); border: 1.5px solid var(--border); border-radius: 9px;
+      padding: 7px 9px; cursor: pointer; transition: 0.14s; text-align: left;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .prog-cell:hover { border-color: var(--sky); }
+    .prog-cell.active { background: rgba(56, 189, 248, 0.16); border-color: var(--sky); box-shadow: 0 0 18px rgba(56,189,248,0.18); }
+
+    /* Metrics & Gauges */
+    .gauge-track {
+      width: 100%; height: 10px; border-radius: 999px; background: #0b0912;
+      border: 1px solid var(--border); overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--mint), var(--gold), var(--rose));
+      transition: width 0.25s ease;
+    }
+    .bipolar-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
+    }
+    .bipolar-cell {
+      background: var(--soft); border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 8px; text-align: center;
+    }
+    .bipolar-cell .delta { font-size: 1.05rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .bipolar-cell .lbl { font-size: 0.69rem; color: var(--muted); }
+    .scale-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">🔷 barry · Dual-Geometry Studio</span>
+      <span class="pill sky" id="enginePill">WASM Geometry Ready</span>
+      <span class="pill mint" id="workletPill">AudioWorklet Rhodes</span>
+      <span class="pill" id="pwaPill">Offline PWA Ready</span>
+      <button id="installPwaBtn" style="display:none; padding:4px 10px; font-size:0.74rem;" class="btn-gold">📲 Install Studio</button>
+    </div>
+    <nav>
+      <a href="./radio.html">📻 Radio</a>
+      <a href="./practice.html">🎹 Practice</a>
+      <a href="./geometry.html" class="active">🔷 Dual Geometry</a>
+      <a href="./dual-lens.html">⚖️ Dual Lens</a>
+      <a href="./rosetta.html">🌌 Rosetta</a>
+      <a href="./story.html">✨ Guided Tour</a>
+      <a href="./index.html">🎛️ Pro Studio</a>
+      <a href="./vision.html">🔭 Vision</a>
+      <a href="./questions.html">🧭 ADRs</a>
+      <a href="../../../../amadeus/packages/amadeus-ts/demo/lab.html">🔬 amadeus Lab</a>
+      <a href="../../../../amadeus/packages/amadeus-ts/demo/index.html">Core Theory (amadeus)</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- Controls & Preset Progression Picker -->
+    <section class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row">
+          <button id="playBtn" class="btn-primary">▶ Animate &amp; Audition Progression</button>
+          <button id="prevChordBtn" title="Previous chord">◀ Prev</button>
+          <button id="nextChordBtn" title="Next chord">Next ▶</button>
+          <button id="auditionCurBtn" class="btn-gold">🔊 Audition Active Chord</button>
+          <label style="font-size:0.78rem; color:var(--muted); display:inline-flex; align-items:center; gap:6px;">
+            Tempo: <input id="bpmRange" type="range" min="54" max="192" value="108" style="width:94px;" />
+            <strong id="bpmVal" style="color:var(--text); min-width:56px;">108 BPM</strong>
+          </label>
+        </div>
+        <div class="row">
+          <span class="pill gold" id="activeChordPill">Chord: —</span>
+          <span class="pill violet" id="activeTransformPill">PLR: —</span>
+          <span class="pill mint" id="activeParentPill">Parent: —</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <span style="font-size:0.76rem; color:var(--muted); font-weight:700;">Presets:</span>
+        <div class="row" id="presetBtns" style="gap:6px;"></div>
+      </div>
+
+      <div class="row">
+        <input id="chartInput" type="text" style="flex:1; min-width:260px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"
+          value="| Cm7 | F7 | Bbmaj7 | Ebmaj7 | Am7b5 | D7 | Gm6 | G7alt |"
+          placeholder="Enter chords separated by | (e.g. | Dm7 | G7 | Cmaj7 | A7alt |)" />
+        <label style="font-size:0.78rem; color:var(--muted);">Key:
+          <select id="keySel">
+            <option value="C">C</option>
+            <option value="G">G</option>
+            <option value="D">D</option>
+            <option value="A">A</option>
+            <option value="E">E</option>
+            <option value="B">B</option>
+            <option value="F">F</option>
+            <option value="Bb" selected>Bb</option>
+            <option value="Eb">Eb</option>
+            <option value="Ab">Ab</option>
+            <option value="Db">Db</option>
+            <option value="Gb">Gb</option>
+          </select>
+        </label>
+        <button id="loadChartBtn" class="btn-primary">Analyze Dual Geometry</button>
+      </div>
+
+      <div class="prog-strip" id="progStrip"></div>
+    </section>
+
+    <!-- Side-by-Side Live Dual-Geometry Canvas Stage -->
+    <section class="dual-grid">
+      <!-- LEFT: amadeus (Neo-Riemannian Tonnetz + Chew 3D Spiral Array Helix) -->
+      <div class="card" style="border-color:rgba(56,189,248,0.38);">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <strong style="font-size:1.0rem; color:var(--sky);">🎼 amadeus · Classical / Neo-Riemannian Geometry</strong>
+            <div style="font-size:0.75rem; color:var(--muted);">Click any Tonnetz triad triangle to audition on Rhodes &amp; inspect</div>
+          </div>
+          <span class="pill sky" id="tonnetzSummaryPill">Tonnetz · PLR</span>
+        </div>
+
+        <div class="viz-box" id="tonnetzHost" aria-label="Interactive Neo-Riemannian Tonnetz Grid"></div>
+
+        <div class="row" style="justify-content:space-between; margin-top:4px;">
+          <strong style="font-size:0.9rem; color:var(--violet);">🌀 Chew 3D Spiral Array Helix (r=1, h=√(2/15))</strong>
+          <div class="row" style="gap:6px; font-size:0.74rem; color:var(--muted);">
+            <label>Yaw <input id="spiralYaw" type="range" min="-180" max="180" value="32" style="width:70px;" /></label>
+            <label>Tilt <input id="spiralPitch" type="range" min="-70" max="70" value="22" style="width:62px;" /></label>
+          </div>
+        </div>
+
+        <div class="viz-box">
+          <canvas id="spiralCanvas" width="560" height="250"></canvas>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <div class="row" style="justify-content:space-between; font-size:0.76rem;">
+            <span style="color:var(--muted);">Tensile Strain (Chord CE → Key CE): <strong id="strainVal" style="color:var(--gold);">0.000</strong></span>
+            <span style="color:var(--muted);">Cloud Diameter: <strong id="diamVal" style="color:var(--sky);">0.000</strong></span>
+            <span style="color:var(--muted);">Spiral Key: <strong id="spiralKeyVal" style="color:var(--mint);">—</strong></span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill" id="strainFill"></div></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: barry (4D Q4 Diminished Hypercube + Bipolar {-1,0,+1}^4 Borrow Vectors) -->
+      <div class="card" style="border-color:rgba(245,158,11,0.38);">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <strong style="font-size:1.0rem; color:var(--gold);">🎹 barry · 4D Q₄ Diminished Hypercube &amp; Bipolar Space</strong>
+            <div style="font-size:0.75rem; color:var(--muted);">Drag to rotate 4D→3D→2D · Click any vertex to audition &amp; jump</div>
+          </div>
+          <div class="row" style="gap:5px;">
+            <span class="pill gold">● D₀ (C°7)</span>
+            <span class="pill mint">● D₁ (Db°7)</span>
+            <span class="pill rose">● D₂ (D°7)</span>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between; font-size:0.74rem; color:var(--muted);">
+          <label>4D XW Plane <input id="q4Xw" type="range" min="-180" max="180" value="28" style="width:92px;" /></label>
+          <label>3D Yaw <input id="q4Yaw" type="range" min="-180" max="180" value="38" style="width:86px;" /></label>
+          <label>3D Tilt <input id="q4Pitch" type="range" min="-70" max="70" value="18" style="width:74px;" /></label>
+          <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+            <input id="q4OrbitChk" type="checkbox" checked /> Auto-Orbit
+          </label>
+        </div>
+
+        <div class="viz-box">
+          <canvas id="q4Canvas" width="560" height="390"></canvas>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div class="row" style="justify-content:space-between; font-size:0.78rem;">
+            <strong style="color:var(--mint);" id="barryScaleLabel">6th-Dim Scale: —</strong>
+            <span class="pill gold" id="q4AddressPill">Vertex: 0000</span>
+          </div>
+
+          <div class="bipolar-grid" id="bipolarGrid"></div>
+
+          <div style="font-size:0.76rem; color:#fde68a; background:var(--gold-soft); border:1px solid rgba(245,158,11,0.34); padding:8px 10px; border-radius:9px;" id="borrowSummaryBox">
+            Select a chord or click any hypercube vertex to inspect its exact semitone borrow move from its Diminished Parent.
+          </div>
+
+          <div class="scale-pills" id="barryScalePills"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import init, * as barry from "../pkg/barry_wasm.js";
+    import { registerStudioPwa } from "./pwa-register.js";
+
+    await init();
+
+    // Register Offline-Capable PWA cleanly (zero console errors on HTTP/localhost)
+    const pwaPill = document.getElementById("pwaPill");
+    const installPwaBtn = document.getElementById("installPwaBtn");
+    const pwa = registerStudioPwa({
+      onStatus: (st) => {
+        if (st.state === "installed") {
+          pwaPill.textContent = "✓ App Installed";
+          pwaPill.className = "pill mint";
+        } else if (st.state === "registered") {
+          pwaPill.textContent = "✓ Offline PWA Cached";
+          pwaPill.className = "pill mint";
+        } else {
+          pwaPill.textContent = "PWA Standby";
+          pwaPill.className = "pill";
+        }
+      },
+      onInstallReady: (ready) => {
+        installPwaBtn.style.display = ready ? "inline-flex" : "none";
+      },
+    });
+    installPwaBtn.onclick = () => pwa.promptInstall();
+
+    // -------------------------------------------------------------------------
+    // AudioWorklet Rhodes Synth (reuses sibling amadeus_worklet.wasm seamlessly)
+    // -------------------------------------------------------------------------
+    const workletPill = document.getElementById("workletPill");
+    let audioCtx = null;
+    let rhodesNode = null;
+    let workletReady = false;
+    let workletInitPromise = null;
+    const fallbackOscs = new Map();
+    const activeAudioTimers = [];
+    const WORKLET_WASM_URL = "../../../../amadeus/packages/amadeus-ts/pkg/amadeus_worklet.wasm";
+
+    async function initWorkletGraph() {
+      if (workletInitPromise) return workletInitPromise;
+      workletInitPromise = (async () => {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+        }
+        if (audioCtx.audioWorklet && !rhodesNode) {
+          try {
+            await audioCtx.audioWorklet.addModule("./rhodes-worklet.js");
+            rhodesNode = new AudioWorkletNode(audioCtx, "rhodes-worklet-processor", {
+              numberOfInputs: 0,
+              numberOfOutputs: 1,
+              outputChannelCount: [2],
+            });
+            rhodesNode.connect(audioCtx.destination);
+            workletReady = true;
+            workletPill.textContent = "✓ AudioWorklet Rhodes";
+
+            rhodesNode.port.onmessage = (ev) => {
+              const msg = ev.data || {};
+              if (msg.type === "wasmReady" && msg.ok) {
+                workletPill.textContent = "✓ Rust/WASM Rhodes Live";
+              }
+            };
+            try {
+              const res = await fetch(WORKLET_WASM_URL);
+              if (res.ok) {
+                const wasmBytes = await res.arrayBuffer();
+                rhodesNode.port.postMessage({ type: "loadWasm", wasmBytes }, [wasmBytes]);
+              }
+            } catch {
+              // Seamless JS Rhodes fallback
+            }
+          } catch {
+            workletPill.textContent = "WebAudio Rhodes Fallback";
+          }
+        }
+      })();
+      return workletInitPromise;
+    }
+
+    async function ensureAudio() {
+      await initWorkletGraph();
+      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+    }
+
+    function synthNoteOn(midi, vel = 90) {
+      if (!audioCtx) return;
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "noteOn", midi, vel });
+        return;
+      }
+      const freq = 440 * Math.pow(2, (midi - 69) / 12);
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.14, audioCtx.currentTime + 0.015);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start();
+      fallbackOscs.set(midi, { osc, g });
+    }
+
+    function synthNoteOff(midi) {
+      if (workletReady && rhodesNode) {
+        rhodesNode.port.postMessage({ type: "noteOff", midi });
+        return;
+      }
+      const entry = fallbackOscs.get(midi);
+      if (entry && audioCtx) {
+        entry.g.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.07);
+        entry.osc.stop(audioCtx.currentTime + 0.25);
+        fallbackOscs.delete(midi);
+      }
+    }
+
+    async function auditionVoicing(midis, holdMs = 920) {
+      if (!Array.isArray(midis) || midis.length === 0) return;
+      await ensureAudio();
+      const sorted = [...midis].sort((a, b) => a - b);
+      sorted.forEach((m, i) => {
+        const t1 = setTimeout(() => synthNoteOn(m, 88), i * 26);
+        const t2 = setTimeout(() => synthNoteOff(m), i * 26 + holdMs);
+        activeAudioTimers.push(t1, t2);
+      });
+    }
+
+    initWorkletGraph();
+
+    // -------------------------------------------------------------------------
+    // Presets & Music-Theory Constants
+    // -------------------------------------------------------------------------
+    const NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    const FIFTHS_NAMES = ["F", "C", "G", "D", "A", "E", "B", "Gb", "Db", "Ab", "Eb", "Bb"];
+    const ROOT_PC = {
+      C: 0, "B#": 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, Fb: 4,
+      F: 5, "E#": 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11, Cb: 11,
+    };
+    const DIM_PARENTS = [
+      { idx: 0, name: "D₀ (C°7)", pcs: [0, 3, 6, 9], notes: ["C", "Eb", "Gb", "A"], color: "#f59e0b" },
+      { idx: 1, name: "D₁ (Db°7)", pcs: [1, 4, 7, 10], notes: ["Db", "E", "G", "Bb"], color: "#34d399" },
+      { idx: 2, name: "D₂ (D°7)", pcs: [2, 5, 8, 11], notes: ["D", "F", "Ab", "B"], color: "#fb7185" },
+    ];
+    const SPIRAL_H = Math.sqrt(2 / 15);
+    const FIFTH_INDEX_BY_PC = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5]; // C=0, G=1, D=2, ...
+
+    const PRESETS = [
+      { name: "Autumn Leaves", key: "Bb", chart: "| Cm7 | F7 | Bbmaj7 | Ebmaj7 | Am7b5 | D7 | Gm6 | G7alt |" },
+      { name: "Giant Steps", key: "B", chart: "| Bmaj7 | D7 | Gmaj7 | Bb7 | Ebmaj7 | Am7 | D7 | Gmaj7 |" },
+      { name: "All The Things You Are", key: "Ab", chart: "| Fm7 | Bbm7 | Eb7 | Abmaj7 | Dbmaj7 | G7 | Cmaj7 | Cmaj7 |" },
+      { name: "Rhythm Changes", key: "Bb", chart: "| Bbmaj6 | G7 | Cm7 | F7 | Dm7 | G7 | Cm7 | F7 |" },
+      { name: "Minor Blues", key: "C", chart: "| Cm6 | Cm6 | Fm6 | Fm6 | Cm6 | Ab7 | G7alt | Cm6 |" },
+      { name: "Chopin Chromatic", key: "E", chart: "| Em | B7 | Cmaj7 | Am6 | B7 | Em | Gmaj7 | B7 |" },
+    ];
+
+    function pcName(pc) {
+      return NOTE_NAMES[((pc % 12) + 12) % 12];
+    }
+
+    function parseChordBasic(symbol) {
+      const clean = String(symbol || "Cmaj6").trim();
+      const m = clean.match(/^([A-Ga-g])([#b]?)(.*)$/);
+      const rootStr = m ? `${m[1].toUpperCase()}${m[2]}` : "C";
+      const suffix = (m ? m[3] : "").toLowerCase();
+      const rootPc = ROOT_PC[rootStr] ?? 0;
+      const isDim = suffix.includes("dim") || suffix.includes("°") || suffix.includes("o7");
+      const isHalfDim = suffix.includes("m7b5") || suffix.includes("ø");
+      const isMinor = !isDim && !isHalfDim && (suffix.startsWith("m") && !suffix.startsWith("maj"));
+      const isDom = !isMinor && !isDim && !isHalfDim && (suffix.includes("7") && !suffix.includes("maj"));
+
+      let intervals;
+      if (isDim) intervals = [0, 3, 6, 9];
+      else if (isHalfDim) intervals = [0, 3, 6, 10];
+      else if (isMinor) intervals = suffix.includes("7") ? [0, 3, 7, 10] : [0, 3, 7, 9];
+      else if (isDom) intervals = suffix.includes("b5") || suffix.includes("alt") ? [0, 4, 6, 10] : [0, 4, 7, 10];
+      else intervals = suffix.includes("maj7") ? [0, 4, 7, 11] : [0, 4, 7, 9];
+
+      const pcs = intervals.map(iv => (rootPc + iv) % 12);
+      const midi = intervals.map(iv => 60 + rootPc + iv - (rootPc > 7 ? 12 : 0));
+      const triadIsMinor = isMinor || isHalfDim || isDim;
+      return { symbol: clean, rootStr, rootPc, suffix, isMinor, isDom, isDim, isHalfDim, triadIsMinor, pcs, midi };
+    }
+
+    function spiralPointForPc(pc) {
+      const k = FIFTH_INDEX_BY_PC[((pc % 12) + 12) % 12];
+      return { x: Math.sin((k * Math.PI) / 2), y: Math.cos((k * Math.PI) / 2), z: k * SPIRAL_H, k };
+    }
+
+    function spiralCentroid(pcs) {
+      if (!pcs.length) return { x: 0, y: 0, z: 0 };
+      const weights = [0.516, 0.315, 0.169, 0.12];
+      let sx = 0, sy = 0, sz = 0, sw = 0;
+      pcs.forEach((pc, idx) => {
+        const w = weights[idx] ?? 0.1;
+        const p = spiralPointForPc(pc);
+        sx += p.x * w; sy += p.y * w; sz += p.z * w; sw += w;
+      });
+      return { x: sx / sw, y: sy / sw, z: sz / sw };
+    }
+
+    function computePlrLabel(prevParsed, curParsed) {
+      if (!prevParsed) return "Anchor";
+      if (prevParsed.rootPc === curParsed.rootPc && prevParsed.triadIsMinor === curParsed.triadIsMinor) return "Identity";
+      if (prevParsed.rootPc === curParsed.rootPc && prevParsed.triadIsMinor !== curParsed.triadIsMinor) return "P (Parallel)";
+      if (!prevParsed.triadIsMinor && curParsed.triadIsMinor && (prevParsed.rootPc + 9) % 12 === curParsed.rootPc) return "R (Relative)";
+      if (prevParsed.triadIsMinor && !curParsed.triadIsMinor && (prevParsed.rootPc + 3) % 12 === curParsed.rootPc) return "R (Relative)";
+      if (!prevParsed.triadIsMinor && curParsed.triadIsMinor && (prevParsed.rootPc + 4) % 12 === curParsed.rootPc) return "L (Leittonwechsel)";
+      if (prevParsed.triadIsMinor && !curParsed.triadIsMinor && (prevParsed.rootPc + 8) % 12 === curParsed.rootPc) return "L (Leittonwechsel)";
+      const diff = (curParsed.rootPc - prevParsed.rootPc + 12) % 12;
+      if (diff === 5) return "V→I (5th Descent)";
+      if (diff === 7) return "I→V (5th Ascent)";
+      if (diff === 4 || diff === 8) return "LP / PL (Coltrane 3rd)";
+      if (diff === 3 || diff === 9) return "PR / RP (Minor 3rd)";
+      if (diff === 6) return "Tritone Sub (Hexatonic)";
+      return `Shift +${diff} st`;
+    }
+
+    // Fallback JS geometry synthesizer (used only if WASM exports aren't compiled yet)
+    function computeFallbackFrame(symbol, keyStr, prevSymbol) {
+      const cur = parseChordBasic(symbol);
+      const prev = prevSymbol ? parseChordBasic(prevSymbol) : null;
+      const keyPc = ROOT_PC[keyStr] ?? 0;
+
+      // Best Diminished Parent via minimum L1 semitone distance from parent dim7
+      let bestParent = DIM_PARENTS[0];
+      let bestDist = Infinity;
+      let bestBipolar = [0, 0, 0, 0];
+      for (const p of DIM_PARENTS) {
+        const deltas = p.pcs.map(pp => {
+          let bestD = 0;
+          let minAbs = 99;
+          for (const cp of cur.pcs) {
+            let d = (cp - pp + 12) % 12;
+            if (d > 6) d -= 12;
+            if (Math.abs(d) < minAbs) {
+              minAbs = Math.abs(d);
+              bestD = Math.max(-1, Math.min(1, d));
+            }
+          }
+          return bestD;
+        });
+        const dist = deltas.reduce((acc, d) => acc + Math.abs(d), 0);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestParent = p;
+          bestBipolar = deltas;
+        }
+      }
+
+      const bits = bestBipolar.map(d => (d !== 0 ? 1 : 0));
+      const vertexIndex = (bits[0] << 3) | (bits[1] << 2) | (bits[2] << 1) | bits[3];
+
+      const ce = spiralCentroid(cur.pcs);
+      const keyCe = spiralCentroid([keyPc, (keyPc + 4) % 12, (keyPc + 7) % 12]);
+      const strain = Math.hypot(ce.x - keyCe.x, ce.y - keyCe.y, ce.z - keyCe.z);
+      let diam = 0;
+      const pts = cur.pcs.map(spiralPointForPc);
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          diam = Math.max(diam, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z));
+        }
+      }
+
+      const scaleIntervals = cur.isMinor || cur.isHalfDim
+        ? [0, 2, 3, 5, 7, 8, 9, 11]
+        : cur.isDom
+        ? [0, 2, 4, 5, 7, 8, 10, 11]
+        : [0, 2, 4, 5, 7, 8, 9, 11];
+      const scaleFamily = cur.isMinor || cur.isHalfDim
+        ? `${cur.rootStr} Minor 6th-Dim`
+        : cur.isDom
+        ? `${cur.rootStr} Dominant 7th-Dim`
+        : `${cur.rootStr} Major 6th-Dim`;
+      const scaleNotes = scaleIntervals.map(iv => pcName(cur.rootPc + iv));
+
+      const borrowArrows = bestBipolar
+        .map((d, i) => d === 0 ? null : `${bestParent.notes[i]} ${d < 0 ? "↓1 st" : "↑1 st"} → ${pcName(bestParent.pcs[i] + d)}`)
+        .filter(Boolean);
+
+      return {
+        chord: cur.symbol,
+        key: keyStr,
+        rootPc: cur.rootPc,
+        triadIsMinor: cur.triadIsMinor,
+        midi: cur.midi,
+        pcs: cur.pcs,
+        plrLabel: computePlrLabel(prev, cur),
+        spiralChordCe: ce,
+        spiralKeyCe: keyCe,
+        tensileStrain: strain,
+        cloudDiameter: diam,
+        closestKey: `${keyStr} Major`,
+        parentIndex: bestParent.idx,
+        parentLabel: bestParent.name,
+        parentNotes: bestParent.notes,
+        vertexIndex,
+        vertexBits: bits.join(""),
+        bipolar: bestBipolar,
+        scaleName: scaleFamily,
+        scaleNotes,
+        borrowDescription: borrowArrows.length
+          ? `${bestParent.name} borrow move: ${borrowArrows.join(" · ")}`
+          : `Exact Diminished Parent symmetry (${bestParent.name})`,
+        _source: "js-fallback",
+      };
+    }
+
+    /**
+     * Normalizes either WASM `dualGeometryFrame` / `dualGeometryProgression` JSON (ref #77)
+     * or fallback frames into a single crisp rendering schema.
+     */
+    function toVec3(val, fallback) {
+      if (Array.isArray(val) && val.length >= 3) {
+        return { x: Number(val[0]) || 0, y: Number(val[1]) || 0, z: Number(val[2]) || 0 };
+      }
+      if (val && typeof val === "object") {
+        return { x: Number(val.x ?? fallback.x), y: Number(val.y ?? fallback.y), z: Number(val.z ?? fallback.z) };
+      }
+      return fallback;
+    }
+
+    function normalizeFrame(raw, fallbackKey = "C", prevSym = null) {
+      if (!raw || typeof raw !== "object") return computeFallbackFrame("Cmaj6", fallbackKey, prevSym);
+      const chordSym = raw.chord_symbol || raw.chord || raw.symbol || "Cmaj6";
+      const keyLbl = raw.key_label || raw.key || fallbackKey;
+      const fb = computeFallbackFrame(chordSym, keyLbl, prevSym);
+
+      const ton = raw.tonnetz || raw.amadeus || raw;
+      const spi = raw.spiral || raw.amadeus || raw;
+      const q4 = raw.q4 || raw.barry || raw;
+
+      const parentIdxRaw = q4.parent_dim_index ?? q4.parent_index ?? q4.parent_idx ?? fb.parentIndex;
+      const parentIndex = ((Number(parentIdxRaw) || 0) % 3 + 3) % 3;
+      const parentObj = DIM_PARENTS[parentIndex];
+
+      const bipolar = Array.isArray(q4.bipolar_vector) && q4.bipolar_vector.length === 4
+        ? q4.bipolar_vector
+        : Array.isArray(q4.bipolar) && q4.bipolar.length === 4
+        ? q4.bipolar
+        : fb.bipolar;
+
+      let vertexIndex = fb.vertexIndex;
+      if (Number.isFinite(q4.vertex_bits)) {
+        vertexIndex = Number(q4.vertex_bits) & 15;
+      } else if (typeof q4.vertex_bit_label === "string" && /^[01]{4}$/.test(q4.vertex_bit_label)) {
+        vertexIndex = parseInt(q4.vertex_bit_label, 2);
+      } else if (Number.isFinite(q4.vertex_index)) {
+        vertexIndex = Number(q4.vertex_index) & 15;
+      }
+      const vertexBits = (typeof q4.vertex_bit_label === "string" && /^[01]{4}$/.test(q4.vertex_bit_label))
+        ? q4.vertex_bit_label
+        : vertexIndex.toString(2).padStart(4, "0");
+
+      const borrowArrows = Array.isArray(q4.borrow_arrows) && q4.borrow_arrows.length > 0
+        ? q4.borrow_arrows.map(a => {
+            if (typeof a === "string") return a;
+            const d = a.delta_semitones ?? a.delta ?? 0;
+            const dir = a.direction || (d < 0 ? "↓" : d > 0 ? "↑" : "=");
+            return `${a.from_name || ""} ${dir} ${a.to_name || ""} (${d >= 0 ? "+" : ""}${d} st)`;
+          }).join(" · ")
+        : (raw.summary || q4.borrow_summary || fb.borrowDescription);
+
+      const scaleNotes = Array.isArray(q4.scale_degrees_names) && q4.scale_degrees_names.length > 0
+        ? q4.scale_degrees_names
+        : Array.isArray(q4.scale_notes) && q4.scale_notes.length > 0
+        ? q4.scale_notes
+        : fb.scaleNotes;
+
+      const midi = Array.isArray(raw.chord_midi) && raw.chord_midi.length > 0
+        ? raw.chord_midi
+        : Array.isArray(raw.midi_notes) && raw.midi_notes.length > 0
+        ? raw.midi_notes
+        : fb.midi;
+
+      const pcs = Array.isArray(raw.chord_pcs) && raw.chord_pcs.length > 0
+        ? raw.chord_pcs
+        : Array.isArray(raw.pcs) && raw.pcs.length > 0
+        ? raw.pcs
+        : fb.pcs;
+
+      const triadSym = ton.triad_symbol || "";
+      const triadIsMinor = triadSym ? (triadSym.toLowerCase().includes("m") && !triadSym.toLowerCase().includes("maj")) : fb.triadIsMinor;
+      const rootPc = Array.isArray(ton.triad_pcs) && ton.triad_pcs.length > 0 ? ton.triad_pcs[0] : fb.rootPc;
+
+      return {
+        chord: chordSym,
+        key: keyLbl,
+        rootPc,
+        triadIsMinor,
+        midi,
+        pcs,
+        plrLabel: ton.plr_transform || ton.plr_label || fb.plrLabel,
+        spiralChordCe: toVec3(spi.chord_ce || spi.spiral_chord_ce, fb.spiralChordCe),
+        spiralKeyCe: toVec3(spi.key_ce || spi.spiral_key_ce, fb.spiralKeyCe),
+        tensileStrain: Number(spi.tensile_strain ?? fb.tensileStrain),
+        cloudDiameter: Number(spi.cloud_diameter ?? fb.cloudDiameter),
+        closestKey: spi.closest_key || spi.closest_spiral_key || fb.closestKey,
+        parentIndex,
+        parentLabel: parentObj.name,
+        parentNotes: Array.isArray(q4.parent_dim_pcs) && q4.parent_dim_pcs.length === 4
+          ? q4.parent_dim_pcs.map(pcName)
+          : parentObj.notes,
+        vertexIndex,
+        vertexBits,
+        bipolar,
+        scaleName: q4.scale_family || q4.scale_name || fb.scaleName,
+        scaleNotes,
+        borrowDescription: borrowArrows,
+        q4Vertices: Array.isArray(q4.vertices) && q4.vertices.length === 16 ? q4.vertices : null,
+        _source: raw._source || "wasm",
+      };
+    }
+
+    function analyzeProgression(chartText, keyStr) {
+      let usingWasm = false;
+      let frames = [];
+
+      if (typeof barry.dualGeometryProgression === "function") {
+        try {
+          const raw = barry.dualGeometryProgression(chartText);
+          const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+          const list = Array.isArray(parsed) ? parsed : (parsed.frames || parsed.steps || []);
+          if (Array.isArray(list) && list.length > 0) {
+            frames = list.map((item, idx) =>
+              normalizeFrame(item, parsed.key || keyStr, idx > 0 ? (list[idx - 1].chord || list[idx - 1].chord_symbol) : null)
+            );
+            usingWasm = true;
+          }
+        } catch {
+          frames = [];
+        }
+      }
+
+      if (frames.length === 0) {
+        const tokens = String(chartText || "")
+          .split(/[|\n]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        const symbols = tokens.length ? tokens : ["Cmaj6", "G7", "Cmaj6"];
+        if (typeof barry.dualGeometryFrame === "function") {
+          try {
+            frames = symbols.map((sym, idx) => {
+              const raw = barry.dualGeometryFrame(sym, keyStr, idx > 0 ? symbols[idx - 1] : null);
+              const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+              return normalizeFrame(parsed, keyStr, idx > 0 ? symbols[idx - 1] : null);
+            });
+            usingWasm = true;
+          } catch {
+            frames = [];
+          }
+        }
+        if (frames.length === 0) {
+          frames = symbols.map((sym, idx) => computeFallbackFrame(sym, keyStr, idx > 0 ? symbols[idx - 1] : null));
+          usingWasm = false;
+        }
+      }
+
+      enginePill.textContent = usingWasm ? "✓ Rust/WASM Dual-Geometry" : "JS Geometry Preview";
+      enginePill.className = usingWasm ? "pill mint" : "pill gold";
+      return frames;
+    }
+
+    // -------------------------------------------------------------------------
+    // DOM References & State
+    // -------------------------------------------------------------------------
+    const enginePill = document.getElementById("enginePill");
+    const playBtn = document.getElementById("playBtn");
+    const prevChordBtn = document.getElementById("prevChordBtn");
+    const nextChordBtn = document.getElementById("nextChordBtn");
+    const auditionCurBtn = document.getElementById("auditionCurBtn");
+    const bpmRange = document.getElementById("bpmRange");
+    const bpmVal = document.getElementById("bpmVal");
+    const presetBtns = document.getElementById("presetBtns");
+    const chartInput = document.getElementById("chartInput");
+    const keySel = document.getElementById("keySel");
+    const loadChartBtn = document.getElementById("loadChartBtn");
+    const progStrip = document.getElementById("progStrip");
+    const activeChordPill = document.getElementById("activeChordPill");
+    const activeTransformPill = document.getElementById("activeTransformPill");
+    const activeParentPill = document.getElementById("activeParentPill");
+    const tonnetzHost = document.getElementById("tonnetzHost");
+    const tonnetzSummaryPill = document.getElementById("tonnetzSummaryPill");
+    const spiralCanvas = document.getElementById("spiralCanvas");
+    const spiralYawInput = document.getElementById("spiralYaw");
+    const spiralPitchInput = document.getElementById("spiralPitch");
+    const strainVal = document.getElementById("strainVal");
+    const diamVal = document.getElementById("diamVal");
+    const spiralKeyVal = document.getElementById("spiralKeyVal");
+    const strainFill = document.getElementById("strainFill");
+    const q4Canvas = document.getElementById("q4Canvas");
+    const q4XwInput = document.getElementById("q4Xw");
+    const q4YawInput = document.getElementById("q4Yaw");
+    const q4PitchInput = document.getElementById("q4Pitch");
+    const q4OrbitChk = document.getElementById("q4OrbitChk");
+    const barryScaleLabel = document.getElementById("barryScaleLabel");
+    const q4AddressPill = document.getElementById("q4AddressPill");
+    const bipolarGrid = document.getElementById("bipolarGrid");
+    const borrowSummaryBox = document.getElementById("borrowSummaryBox");
+    const barryScalePills = document.getElementById("barryScalePills");
+
+    let frames = [];
+    let activeIdx = 0;
+    let customOverrideFrame = null;
+    let playing = false;
+    let playTimer = null;
+    let animRaf = null;
+    let orbitAngle = 0;
+
+    // -------------------------------------------------------------------------
+    // 1. Neo-Riemannian Tonnetz Interactive SVG Renderer
+    // -------------------------------------------------------------------------
+    function renderTonnetzSvg(curFrame, prevFrame) {
+      const W = 560, H = 224;
+      const cols = 7, rows = 4;
+      const dx = 72, dy = 48;
+      const ox = 46, oy = 32;
+
+      const nodePos = (r, c) => ({
+        x: ox + c * dx + (r % 2) * (dx * 0.5),
+        y: oy + r * dy,
+        pc: ((c * 7 + r * 4) % 12 + 12) % 12,
+      });
+
+      const triangles = [];
+      for (let r = 0; r < rows - 1; r++) {
+        for (let c = 0; c < cols - 1; c++) {
+          const pA = nodePos(r, c);
+          const pB = nodePos(r, c + 1);
+          const pC = nodePos(r + 1, c + (r % 2 === 0 ? 0 : 1));
+          const pD = nodePos(r + 1, c + (r % 2 === 0 ? 1 : 0));
+
+          // Major triad (root = pA, fifth = pB, major 3rd = pC if r even else pD)
+          const majThird = r % 2 === 0 ? pC : pD;
+          if (majThird) {
+            const rootPc = pA.pc;
+            const cx = (pA.x + pB.x + majThird.x) / 3;
+            const cy = (pA.y + pB.y + majThird.y) / 3;
+            triangles.push({
+              pts: [pA, pB, majThird],
+              cx, cy,
+              rootPc,
+              isMinor: false,
+              symbol: `${pcName(rootPc)}maj`,
+              midi: [60 + rootPc, 64 + rootPc, 67 + rootPc],
+            });
+          }
+
+          // Minor triad (root = pC/pD? A minor triad has fifths pC-pD and minor 3rd from upper right)
+          const mBotL = nodePos(r + 1, c);
+          const mBotR = nodePos(r + 1, c + 1);
+          const mTop = r % 2 === 0 ? pB : pA;
+          if (mTop && mBotL && mBotR) {
+            // Pitch classes: mBotL.pc -> mTop.pc (+3 semitones if r odd, else mBotL->mBotR=+7, mTop=mBotL+3)
+            const rootPc = mBotL.pc;
+            const cx = (mBotL.x + mBotR.x + mTop.x) / 3;
+            const cy = (mBotL.y + mBotR.y + mTop.y) / 3;
+            triangles.push({
+              pts: [mBotL, mBotR, mTop],
+              cx, cy,
+              rootPc,
+              isMinor: true,
+              symbol: `${pcName(rootPc)}m`,
+              midi: [60 + rootPc, 63 + rootPc, 67 + rootPc],
+            });
+          }
+        }
+      }
+
+      // Find best matching central triangle for active & previous chord
+      const findBestTri = (fr) => {
+        if (!fr) return null;
+        const matches = triangles.filter(t => t.rootPc === fr.rootPc && t.isMinor === fr.triadIsMinor);
+        if (!matches.length) return null;
+        matches.sort((a, b) => Math.hypot(a.cx - W / 2, a.cy - H / 2) - Math.hypot(b.cx - W / 2, b.cy - H / 2));
+        return matches[0];
+      };
+      const curTri = findBestTri(curFrame);
+      const prevTri = findBestTri(prevFrame);
+
+      const parts = [];
+      parts.push(`<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block; height:auto; user-select:none;">`);
+      parts.push(`<defs><marker id="plrArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker></defs>`);
+
+      for (const t of triangles) {
+        const isActive = curTri === t;
+        const isPrev = prevTri === t && prevTri !== curTri;
+        const fill = isActive
+          ? (t.isMinor ? "rgba(167,139,250,0.42)" : "rgba(56,189,248,0.40)")
+          : isPrev
+          ? "rgba(245,158,11,0.18)"
+          : (t.isMinor ? "rgba(167,139,250,0.06)" : "rgba(56,189,248,0.05)");
+        const stroke = isActive ? "#38bdf8" : isPrev ? "#f59e0b" : "#2d2745";
+        const sw = isActive ? 2.2 : 1;
+        const ptStr = t.pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+        parts.push(`
+          <g class="tonnetz-tri" data-sym="${t.symbol}" data-midi="${t.midi.join(",")}" style="cursor:pointer;">
+            <polygon points="${ptStr}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
+            <text x="${t.cx.toFixed(1)}" y="${(t.cy + 3.5).toFixed(1)}" text-anchor="middle" fill="${isActive ? "#fff" : "#7e7699"}" font-size="${isActive ? 10.5 : 8.5}" font-weight="${isActive ? 900 : 650}">${t.symbol}</text>
+          </g>
+        `);
+      }
+
+      // Animated PLR transition arrow between previous and active triad
+      if (prevTri && curTri && prevTri !== curTri) {
+        const mx = (prevTri.cx + curTri.cx) / 2;
+        const my = (prevTri.cy + curTri.cy) / 2 - 18;
+        parts.push(`<path d="M ${prevTri.cx.toFixed(1)} ${prevTri.cy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${curTri.cx.toFixed(1)} ${curTri.cy.toFixed(1)}" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#plrArrow)"/>`);
+        const shortPlr = String(curFrame.plrLabel || "PLR").split(" ")[0].slice(0, 8);
+        parts.push(`<rect x="${(mx - 28).toFixed(1)}" y="${(my - 10).toFixed(1)}" width="56" height="16" rx="8" fill="#191625" stroke="#f59e0b" stroke-width="1"/>`);
+        parts.push(`<text x="${mx.toFixed(1)}" y="${(my + 1.5).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="8.8" font-weight="850">${shortPlr}</text>`);
+      }
+
+      // Lattice pitch-class nodes
+      const activePcs = new Set(curFrame ? curFrame.pcs : []);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const p = nodePos(r, c);
+          if (p.x > W - 12) continue;
+          const on = activePcs.has(p.pc);
+          parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${on ? 10.5 : 8.5}" fill="${on ? "#38bdf8" : "#181526"}" stroke="${on ? "#fff" : "#443c62"}" stroke-width="${on ? 1.8 : 1.1}"/>`);
+          parts.push(`<text x="${p.x.toFixed(1)}" y="${(p.y + 3.3).toFixed(1)}" text-anchor="middle" fill="${on ? "#090c14" : "#b9b2cf"}" font-size="8.6" font-weight="800">${pcName(p.pc)}</text>`);
+        }
+      }
+
+      parts.push(`</svg>`);
+      tonnetzHost.innerHTML = parts.join("");
+
+      tonnetzHost.querySelectorAll(".tonnetz-tri").forEach(el => {
+        el.addEventListener("click", () => {
+          const sym = el.dataset.sym;
+          const midis = (el.dataset.midi || "").split(",").map(Number).filter(Number.isFinite);
+          auditionVoicing(midis, 780);
+          const prevF = getCurrentFrame();
+          if (typeof barry.dualGeometryFrame === "function") {
+            try {
+              const raw = barry.dualGeometryFrame(sym, keySel.value, prevF ? prevF.chord : null);
+              customOverrideFrame = normalizeFrame(typeof raw === "string" ? JSON.parse(raw) : raw, keySel.value, prevF ? prevF.chord : null);
+            } catch {
+              customOverrideFrame = computeFallbackFrame(sym, keySel.value, prevF ? prevF.chord : null);
+            }
+          } else {
+            customOverrideFrame = computeFallbackFrame(sym, keySel.value, prevF ? prevF.chord : null);
+          }
+          updateViews();
+        });
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Chew 3D Spiral Array Helix Canvas Renderer
+    // -------------------------------------------------------------------------
+    function project3D(pt, yawRad, pitchRad, cx, cy, scale) {
+      const cosY = Math.cos(yawRad), sinY = Math.sin(yawRad);
+      const cosP = Math.cos(pitchRad), sinP = Math.sin(pitchRad);
+      const x1 = pt.x * cosY - pt.y * sinY;
+      const y1 = pt.x * sinY + pt.y * cosY;
+      const z1 = pt.z;
+      const y2 = y1 * cosP - z1 * sinP;
+      const z2 = y1 * sinP + z1 * cosP;
+      const persp = 4.6 / (4.6 - y2 * 0.45);
+      return { x: cx + x1 * scale * persp, y: cy - z2 * scale * persp, depth: y2, persp };
+    }
+
+    function drawSpiralCanvas() {
+      const ctx = spiralCanvas.getContext("2d");
+      const W = spiralCanvas.width, H = spiralCanvas.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#0e0c16";
+      ctx.fillRect(0, 0, W, H);
+
+      const yaw = (Number(spiralYawInput.value) * Math.PI) / 180 + (q4OrbitChk.checked ? orbitAngle * 0.45 : 0);
+      const pitch = (Number(spiralPitchInput.value) * Math.PI) / 180;
+      const cx = W * 0.5, cy = H * 0.52, scale = 58;
+
+      // Draw continuous Chew helix curve for k in [-5..+6]
+      ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const k = -5.5 + (i / 140) * 12;
+        const p = project3D({ x: Math.sin((k * Math.PI) / 2), y: Math.cos((k * Math.PI) / 2), z: k * SPIRAL_H * 0.72 }, yaw, pitch, cx, cy, scale);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = "rgba(167, 139, 250, 0.34)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const cur = getCurrentFrame();
+      const activePcs = new Set(cur ? cur.pcs : []);
+
+      // Draw 12 pitch-class nodes along the spiral
+      const nodes = [];
+      for (let pc = 0; pc < 12; pc++) {
+        const sp = spiralPointForPc(pc);
+        const proj = project3D({ x: sp.x, y: sp.y, z: sp.z * 0.72 }, yaw, pitch, cx, cy, scale);
+        nodes.push({ pc, ...proj });
+      }
+      nodes.sort((a, b) => a.depth - b.depth);
+      for (const n of nodes) {
+        const on = activePcs.has(n.pc);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, on ? 10 : 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = on ? "#38bdf8" : "#1f1b30";
+        ctx.fill();
+        ctx.strokeStyle = on ? "#fff" : "#564d78";
+        ctx.lineWidth = on ? 1.8 : 1;
+        ctx.stroke();
+        ctx.fillStyle = on ? "#080b12" : "#b8b1cf";
+        ctx.font = `bold ${on ? 10 : 8.5}px -apple-system, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pcName(n.pc), n.x, n.y);
+      }
+
+      // Draw progression Center-of-Effect path
+      if (frames.length > 0) {
+        ctx.beginPath();
+        frames.forEach((f, idx) => {
+          const p = project3D({ x: f.spiralChordCe.x, y: f.spiralChordCe.y, z: f.spiralChordCe.z * 0.72 }, yaw, pitch, cx, cy, scale);
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+
+      // Draw Key CE anchor & Active Chord CE + Tensile Strain vector
+      if (cur) {
+        const pKey = project3D({ x: cur.spiralKeyCe.x, y: cur.spiralKeyCe.y, z: cur.spiralKeyCe.z * 0.72 }, yaw, pitch, cx, cy, scale);
+        const pChord = project3D({ x: cur.spiralChordCe.x, y: cur.spiralChordCe.y, z: cur.spiralChordCe.z * 0.72 }, yaw, pitch, cx, cy, scale);
+
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.moveTo(pKey.x, pKey.y);
+        ctx.lineTo(pChord.x, pChord.y);
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Key CE diamond
+        ctx.fillStyle = "#34d399";
+        ctx.beginPath();
+        ctx.arc(pKey.x, pKey.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#a7f3d0";
+        ctx.font = "bold 10px -apple-system, sans-serif";
+        ctx.fillText(`Key ${cur.key}`, pKey.x, pKey.y - 13);
+
+        // Active Chord CE glow
+        ctx.beginPath();
+        ctx.arc(pChord.x, pChord.y, 14, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(245, 158, 11, 0.24)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pChord.x, pChord.y, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#f59e0b";
+        ctx.fill();
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "bold 10.5px -apple-system, sans-serif";
+        ctx.fillText(cur.chord, pChord.x, pChord.y - 14);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. 4D -> 3D -> 2D Q4 Diminished Hypercube Interactive Canvas Renderer
+    // -------------------------------------------------------------------------
+    const Q4_VERTICES = [];
+    for (let v = 0; v < 16; v++) {
+      Q4_VERTICES.push({
+        idx: v,
+        bits: v.toString(2).padStart(4, "0"),
+        x: (v & 8) ? 1 : -1,
+        y: (v & 4) ? 1 : -1,
+        z: (v & 2) ? 1 : -1,
+        w: (v & 1) ? 1 : -1,
+        weight: ((v >> 3) & 1) + ((v >> 2) & 1) + ((v >> 1) & 1) + (v & 1),
+      });
+    }
+    const Q4_EDGES = [];
+    for (let i = 0; i < 16; i++) {
+      for (let b = 0; b < 4; b++) {
+        const j = i ^ (1 << b);
+        if (i < j) Q4_EDGES.push([i, j, b]);
+      }
+    }
+
+    let lastQ4HitTargets = [];
+
+    function project4DVertex(v, xwRad, yawRad, pitchRad, cx, cy, scale) {
+      // 4D rotation in XW and YZ planes
+      const cxw = Math.cos(xwRad), sxw = Math.sin(xwRad);
+      const x1 = v.x * cxw - v.w * sxw;
+      const w1 = v.x * sxw + v.w * cxw;
+      const cyz = Math.cos(xwRad * 0.5), syz = Math.sin(xwRad * 0.5);
+      const y1 = v.y * cyz - v.z * syz;
+      const z1 = v.y * syz + v.z * cyz;
+
+      // Stereographic 4D -> 3D projection
+      const d4 = 3.2 / (3.2 - w1);
+      const p3 = { x: x1 * d4, y: y1 * d4, z: z1 * d4 };
+      return project3D(p3, yawRad, pitchRad, cx, cy, scale);
+    }
+
+    function vertexMidiForParent(parentIdx, vertexIdx) {
+      const parent = DIM_PARENTS[parentIdx] || DIM_PARENTS[0];
+      // Lowering a bit drops that diminished tone by 1 semitone (classic Barry Harris dominant/6th birth!)
+      return parent.pcs.map((pc, i) => {
+        const bit = (vertexIdx >> (3 - i)) & 1;
+        return 60 + pc - bit;
+      });
+    }
+
+    function drawQ4Canvas() {
+      const ctx = q4Canvas.getContext("2d");
+      const W = q4Canvas.width, H = q4Canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#0e0c16";
+      ctx.fillRect(0, 0, W, H);
+
+      const cur = getCurrentFrame();
+      const parentIdx = cur ? cur.parentIndex : 0;
+      const activeVert = cur ? cur.vertexIndex : 0;
+      const parentObj = DIM_PARENTS[parentIdx] || DIM_PARENTS[0];
+
+      const xwRad = (Number(q4XwInput.value) * Math.PI) / 180 + (q4OrbitChk.checked ? orbitAngle * 0.55 : 0);
+      const yawRad = (Number(q4YawInput.value) * Math.PI) / 180 + (q4OrbitChk.checked ? orbitAngle * 0.35 : 0);
+      const pitchRad = (Number(q4PitchInput.value) * Math.PI) / 180;
+      const cx = W * 0.5, cy = H * 0.5, scale = 88;
+
+      const proj = Q4_VERTICES.map(v => ({
+        v,
+        ...project4DVertex(v, xwRad, yawRad, pitchRad, cx, cy, scale),
+      }));
+
+      // Draw all 32 hypercube edges
+      for (const [a, b] of Q4_EDGES) {
+        const pa = proj[a], pb = proj[b];
+        const touchesActive = a === activeVert || b === activeVert;
+        const touchesAnchor = a === 0 || b === 0;
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.strokeStyle = touchesActive
+          ? parentObj.color
+          : touchesAnchor
+          ? "rgba(243, 240, 234, 0.25)"
+          : "rgba(158, 151, 179, 0.17)";
+        ctx.lineWidth = touchesActive ? 2.2 : 1.05;
+        ctx.stroke();
+      }
+
+      // Draw highlighted Borrow Vector from Diminished Anchor (0000) to Active Vertex
+      if (activeVert !== 0) {
+        const p0 = proj[0];
+        const pA = proj[activeVert];
+        ctx.beginPath();
+        ctx.setLineDash([6, 4]);
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(pA.x, pA.y);
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Draw 16 hypercube vertices back-to-front
+      const sorted = [...proj].sort((a, b) => a.depth - b.depth);
+      lastQ4HitTargets = [];
+      for (const item of sorted) {
+        const isActive = item.v.idx === activeVert;
+        const isAnchor = item.v.idx === 0;
+        const ringColor = DIM_PARENTS[(parentIdx + item.v.weight) % 3].color;
+        const radius = isActive ? 14 : isAnchor ? 10.5 : 7.2;
+
+        if (isActive) {
+          ctx.beginPath();
+          ctx.arc(item.x, item.y, 24, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = isActive ? parentObj.color : isAnchor ? "#f3f0ea" : "#1d192e";
+        ctx.fill();
+        ctx.strokeStyle = isActive ? "#fff" : ringColor;
+        ctx.lineWidth = isActive ? 2.4 : 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = isActive || isAnchor ? "#0c0b10" : "#cfc9e2";
+        ctx.font = `bold ${isActive ? 9.5 : 8}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isAnchor ? "°7" : item.v.bits, item.x, item.y);
+
+        if (isActive && cur) {
+          ctx.fillStyle = "#fde68a";
+          ctx.font = "bold 11.5px -apple-system, sans-serif";
+          ctx.fillText(`${cur.chord} · ${parentObj.name}`, item.x, item.y - 22);
+        }
+
+        lastQ4HitTargets.push({ x: item.x, y: item.y, r: Math.max(14, radius + 5), v: item.v });
+      }
+    }
+
+    // Drag rotation + click-to-audition vertex on Q4 Hypercube
+    let q4Drag = null;
+    q4Canvas.addEventListener("pointerdown", (ev) => {
+      const rect = q4Canvas.getBoundingClientRect();
+      const sx = ((ev.clientX - rect.left) / rect.width) * q4Canvas.width;
+      const sy = ((ev.clientY - rect.top) / rect.height) * q4Canvas.height;
+      q4Drag = { startX: ev.clientX, startY: ev.clientY, sx, sy, moved: false, yaw0: Number(q4YawInput.value), pitch0: Number(q4PitchInput.value) };
+      q4Canvas.setPointerCapture(ev.pointerId);
+    });
+    q4Canvas.addEventListener("pointermove", (ev) => {
+      if (!q4Drag) return;
+      const dx = ev.clientX - q4Drag.startX;
+      const dy = ev.clientY - q4Drag.startY;
+      if (Math.hypot(dx, dy) > 4) q4Drag.moved = true;
+      if (q4Drag.moved) {
+        q4YawInput.value = String(Math.max(-180, Math.min(180, Math.round(q4Drag.yaw0 + dx * 0.6))));
+        q4PitchInput.value = String(Math.max(-70, Math.min(70, Math.round(q4Drag.pitch0 + dy * 0.45))));
+      }
+    });
+    q4Canvas.addEventListener("pointerup", (ev) => {
+      if (!q4Drag) return;
+      const wasClick = !q4Drag.moved;
+      const { sx, sy } = q4Drag;
+      q4Drag = null;
+      if (wasClick) {
+        let hit = null;
+        let bestD = Infinity;
+        for (const t of lastQ4HitTargets) {
+          const d = Math.hypot(t.x - sx, t.y - sy);
+          if (d <= t.r && d < bestD) {
+            bestD = d;
+            hit = t;
+          }
+        }
+        if (hit) {
+          const cur = getCurrentFrame();
+          const pIdx = cur ? cur.parentIndex : 0;
+          const wasmV = cur && Array.isArray(cur.q4Vertices) ? cur.q4Vertices.find(v => Number(v.bits) === hit.v.idx) : null;
+          const midis = (wasmV && Array.isArray(wasmV.midi) && wasmV.midi.length)
+            ? wasmV.midi
+            : vertexMidiForParent(pIdx, hit.v.idx);
+          auditionVoicing(midis, 820);
+          const bipolar = [0, 1, 2, 3].map(i => ((hit.v.idx >> (3 - i)) & 1) ? -1 : 0);
+          const pObj = DIM_PARENTS[pIdx];
+          const symLabel = (wasmV && wasmV.symbol)
+            ? wasmV.symbol
+            : (hit.v.idx === 0 ? `${pObj.notes[0]}°7` : `Q₄[${hit.v.bits}] (${pcName(midis[0] % 12)}7)`);
+          customOverrideFrame = {
+            ...(cur || computeFallbackFrame("Cmaj6", keySel.value, null)),
+            chord: symLabel,
+            midi: midis,
+            pcs: (wasmV && Array.isArray(wasmV.pcs) && wasmV.pcs.length) ? wasmV.pcs : midis.map(m => m % 12),
+            vertexIndex: hit.v.idx,
+            vertexBits: (wasmV && wasmV.bit_label) || hit.v.bits,
+            bipolar,
+            borrowDescription: hit.v.idx === 0
+              ? `Anchor Diminished Parent ${pObj.name} (0 voices displaced)`
+              : `${(wasmV && wasmV.class_name) || "Q₄ Borrow"}: lowered ${hit.v.weight} voice(s) from ${pObj.name} → ${symLabel} [${midis.map(m => pcName(m % 12)).join("–")}]`,
+          };
+          updateViews();
+        }
+      }
+    });
+
+    // Drag rotation on Chew Spiral Array canvas
+    let spDrag = null;
+    spiralCanvas.addEventListener("pointerdown", (ev) => {
+      spDrag = { x0: ev.clientX, y0: ev.clientY, yaw0: Number(spiralYawInput.value), pitch0: Number(spiralPitchInput.value) };
+      spiralCanvas.setPointerCapture(ev.pointerId);
+    });
+    spiralCanvas.addEventListener("pointermove", (ev) => {
+      if (!spDrag) return;
+      spiralYawInput.value = String(Math.max(-180, Math.min(180, Math.round(spDrag.yaw0 + (ev.clientX - spDrag.x0) * 0.6))));
+      spiralPitchInput.value = String(Math.max(-70, Math.min(70, Math.round(spDrag.pitch0 + (ev.clientY - spDrag.y0) * 0.45))));
+    });
+    spiralCanvas.addEventListener("pointerup", () => { spDrag = null; });
+
+    // -------------------------------------------------------------------------
+    // State Sync & View Updates
+    // -------------------------------------------------------------------------
+    function getCurrentFrame() {
+      return customOverrideFrame || frames[activeIdx] || null;
+    }
+
+    function renderProgressionStrip() {
+      progStrip.innerHTML = frames
+        .map((f, idx) => {
+          const p = DIM_PARENTS[f.parentIndex] || DIM_PARENTS[0];
+          return `
+            <button class="prog-cell ${idx === activeIdx && !customOverrideFrame ? "active" : ""}" data-idx="${idx}">
+              <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+                <strong style="font-size:0.86rem; color:var(--text);">${f.chord}</strong>
+                <span style="font-size:0.68rem; font-weight:800; color:${p.color};">D${f.parentIndex}</span>
+              </div>
+              <div style="font-size:0.68rem; color:var(--sky);">${f.plrLabel}</div>
+            </button>
+          `;
+        })
+        .join("");
+
+      progStrip.querySelectorAll(".prog-cell").forEach(btn => {
+        btn.addEventListener("click", () => {
+          customOverrideFrame = null;
+          activeIdx = Number(btn.dataset.idx);
+          updateViews();
+          const cur = getCurrentFrame();
+          if (cur) auditionVoicing(cur.midi, 860);
+        });
+      });
+    }
+
+    function updateViews() {
+      const cur = getCurrentFrame();
+      const prev = !customOverrideFrame && activeIdx > 0 ? frames[activeIdx - 1] : null;
+      renderProgressionStrip();
+      if (!cur) return;
+
+      activeChordPill.textContent = `Chord: ${cur.chord}`;
+      activeTransformPill.textContent = `PLR: ${cur.plrLabel}`;
+      activeParentPill.textContent = `Parent: ${cur.parentLabel}`;
+      tonnetzSummaryPill.textContent = `${cur.chord} · ${cur.plrLabel}`;
+
+      renderTonnetzSvg(cur, prev);
+
+      strainVal.textContent = Number(cur.tensileStrain || 0).toFixed(3);
+      diamVal.textContent = Number(cur.cloudDiameter || 0).toFixed(3);
+      spiralKeyVal.textContent = cur.closestKey || cur.key;
+      const strainPct = Math.max(4, Math.min(100, Math.round((Number(cur.tensileStrain || 0) / 1.8) * 100)));
+      strainFill.style.width = `${strainPct}%`;
+
+      barryScaleLabel.textContent = `6th-Dim Scale: ${cur.scaleName}`;
+      q4AddressPill.textContent = `Q₄ Vertex: ${cur.vertexBits}`;
+      borrowSummaryBox.textContent = cur.borrowDescription;
+
+      bipolarGrid.innerHTML = (cur.bipolar || [0, 0, 0, 0])
+        .map((d, idx) => {
+          const color = d < 0 ? "var(--rose)" : d > 0 ? "var(--mint)" : "var(--muted)";
+          const sym = d > 0 ? "+1 ↑" : d < 0 ? "-1 ↓" : "0 ·";
+          const anchorNote = (cur.parentNotes && cur.parentNotes[idx]) || `V${idx + 1}`;
+          return `
+            <div class="bipolar-cell">
+              <div class="delta" style="color:${color};">${sym}</div>
+              <div class="lbl">Voice ${idx + 1} (${anchorNote})</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      barryScalePills.innerHTML = (cur.scaleNotes || [])
+        .map((n, idx) => `<span class="pill ${idx % 2 === 0 ? "mint" : "rose"}">${idx + 1}. ${n}</span>`)
+        .join("");
+    }
+
+    function loadProgression(chartText, keyStr) {
+      stopPlayback();
+      customOverrideFrame = null;
+      chartInput.value = chartText;
+      keySel.value = keyStr;
+      frames = analyzeProgression(chartText, keyStr);
+      activeIdx = 0;
+      updateViews();
+    }
+
+    // Preset Buttons
+    presetBtns.innerHTML = PRESETS
+      .map((p, idx) => `<button class="preset-btn" data-idx="${idx}" style="padding:5px 10px; font-size:0.76rem;">${p.name}</button>`)
+      .join("");
+    presetBtns.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = PRESETS[Number(btn.dataset.idx)];
+        if (p) loadProgression(p.chart, p.key);
+      });
+    });
+
+    // Transport Controls
+    function stopPlayback() {
+      playing = false;
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      playBtn.textContent = "▶ Animate & Audition Progression";
+      playBtn.classList.remove("playing");
+    }
+
+    async function startPlayback() {
+      if (!frames.length) return;
+      await ensureAudio();
+      stopPlayback();
+      customOverrideFrame = null;
+      playing = true;
+      playBtn.textContent = "■ Pause Progression";
+      playBtn.classList.add("playing");
+
+      const stepMs = Math.max(420, Math.round((60000 / Number(bpmRange.value || 108)) * 2));
+      const playCurrent = () => {
+        if (!playing) return;
+        updateViews();
+        const cur = getCurrentFrame();
+        if (cur) auditionVoicing(cur.midi, Math.max(380, stepMs - 80));
+        activeIdx = (activeIdx + 1) % frames.length;
+      };
+      playCurrent();
+      playTimer = setInterval(playCurrent, stepMs);
+    }
+
+    playBtn.onclick = () => (playing ? stopPlayback() : startPlayback());
+    prevChordBtn.onclick = () => {
+      stopPlayback();
+      customOverrideFrame = null;
+      if (!frames.length) return;
+      activeIdx = (activeIdx - 1 + frames.length) % frames.length;
+      updateViews();
+      auditionVoicing(getCurrentFrame().midi, 820);
+    };
+    nextChordBtn.onclick = () => {
+      stopPlayback();
+      customOverrideFrame = null;
+      if (!frames.length) return;
+      activeIdx = (activeIdx + 1) % frames.length;
+      updateViews();
+      auditionVoicing(getCurrentFrame().midi, 820);
+    };
+    auditionCurBtn.onclick = () => {
+      const cur = getCurrentFrame();
+      if (cur) auditionVoicing(cur.midi, 960);
+    };
+    bpmRange.oninput = () => {
+      bpmVal.textContent = `${bpmRange.value} BPM`;
+      if (playing) startPlayback();
+    };
+    loadChartBtn.onclick = () => loadProgression(chartInput.value, keySel.value);
+    chartInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        loadProgression(chartInput.value, keySel.value);
+      }
+    });
+
+    // Continuous 60fps 3D/4D animation loop
+    function renderLoop() {
+      orbitAngle += 0.009;
+      drawSpiralCanvas();
+      drawQ4Canvas();
+      animRaf = requestAnimationFrame(renderLoop);
+    }
+
+    window.addEventListener("pagehide", () => {
+      stopPlayback();
+      if (animRaf) cancelAnimationFrame(animRaf);
+      for (const t of activeAudioTimers) clearTimeout(t);
+      activeAudioTimers.length = 0;
+      if (audioCtx && audioCtx.state !== "closed") {
+        audioCtx.close().catch(() => {});
+      }
+    });
+
+    loadProgression(PRESETS[0].chart, PRESETS[0].key);
+    animRaf = requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>

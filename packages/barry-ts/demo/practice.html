@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0c0b10" />
   <title>barry · Live Web MIDI Trading-4s Practice Partner &amp; Coach</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b10'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18'%3E%F0%9F%8E%B9%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
@@ -208,10 +210,13 @@
     <div class="brand">
       <span class="logo">🎹 barry · Practice Partner</span>
       <span class="pill mint" id="workletPill">AudioWorklet Rhodes Ready</span>
+      <span class="pill" id="pwaPill">Offline PWA Ready</span>
+      <button id="installPwaBtn" style="display:none; padding:4px 10px; font-size:0.74rem;" class="btn-gold">📲 Install App</button>
     </div>
     <nav>
       <a href="./radio.html">📻 Radio</a>
       <a href="./practice.html" class="active">🎹 Practice</a>
+      <a href="./geometry.html">🔷 Dual Geometry</a>
       <a href="./dual-lens.html">⚖️ Dual Lens</a>
       <a href="./rosetta.html">🌌 Rosetta</a>
       <a href="./story.html">✨ Guided Tour</a>
@@ -358,6 +363,29 @@
       <div class="piano-wrap" id="pianoWrap"></div>
     </section>
 
+    <!-- ReaLJam-Style Reactive Band Accompaniment HUD (Horizon 3) -->
+    <section class="card" id="bandReactivityHud" style="border-color:rgba(167,139,250,0.38);">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" style="gap:8px;">
+          <strong style="font-size:0.94rem; color:var(--violet);">🥁 Band Reactivity · ReaLJam Adaptive Comping &amp; Micro-Pocket</strong>
+          <span class="pill sky" id="reactivityEnginePill">ReaLJam Ready</span>
+          <span class="pill gold" id="reactivityModePill">Mode: —</span>
+        </div>
+        <label style="font-size:0.76rem; color:var(--muted); display:inline-flex; align-items:center; gap:5px; cursor:pointer;" title="Automatically adapt swing ratio and comping density to your live phrasing">
+          <input type="checkbox" id="autoAdaptBandChk" checked /> Auto-Adapt Swing &amp; Comping
+        </label>
+      </div>
+      <div class="stat-row">
+        <div class="st"><div class="v" style="color:var(--gold); font-size:1.05rem;" id="rPocketSwing">—</div><div class="l">Pocket Swing Ratio</div></div>
+        <div class="st"><div class="v" style="color:var(--mint); font-size:1.05rem;" id="rSparsity">—</div><div class="l">Comping Sparsity</div></div>
+        <div class="st"><div class="v" style="color:var(--rose); font-size:1.05rem;" id="rAnswerDens">—</div><div class="l">Answer Density</div></div>
+        <div class="st"><div class="v" style="color:var(--sky); font-size:1.05rem;" id="rRegShift">—</div><div class="l">Register Shift / Layback</div></div>
+      </div>
+      <div style="font-size:0.78rem; color:#ddd6fe; background:rgba(167,139,250,0.10); border:1px solid rgba(167,139,250,0.32); padding:7px 10px; border-radius:8px;" id="reactivityAdviceText">
+        Play on MIDI, Mic, or QWERTY (or click <strong>🎭 Demo Trade</strong>) to watch the rhythm section adapt pocket swing, comping sparsity, and register spacing in real time.
+      </div>
+    </section>
+
     <!-- Live Barry Coach Scorecard & Reactive Answer Breakdown -->
     <section class="coach-grid">
       <div class="card">
@@ -498,6 +526,7 @@
     import { createMicPitchEngine, midiToNoteName } from "./mic-pitch.js";
     import { createGuitarFretboard } from "./guitar-fretboard.js";
     import { createSyncBridge } from "./sync-bridge.js";
+    import { registerStudioPwa } from "./pwa-register.js";
 
     const {
       chartTemplates,
@@ -716,6 +745,9 @@
     let syncBridge = null;
     let guitarExplorer = null;
     let trainerRecordMidi = () => {};
+    let recordLiveReactivityNote = () => {};
+    let updateBandReactivity = () => null;
+    let lastBandAdvice = null;
     const trainerAudioTimers = [];
 
     window.addEventListener("pagehide", () => {
@@ -779,6 +811,7 @@
       activeUserMidis.add(midi);
       synthNoteOn(midi, vel);
       repaintPiano();
+      recordLiveReactivityNote(midi);
       if (activeTab === "trainer") {
         trainerRecordMidi(midi);
       }
@@ -856,6 +889,10 @@
       takeCounterPill.textContent = "Barry answering your motif now!";
 
       const userStartBar = blockIdx * 4;
+      const advice = updateBandReactivity(notes, cur.data.bpm);
+      const adaptiveSwing = (document.getElementById("autoAdaptBandChk")?.checked && advice && Number.isFinite(advice.pocket_swing_ratio))
+        ? advice.pocket_swing_ratio
+        : (cur.data.swingRatio || 0.62);
       const resp = tradeFoursRespond(
         cur.data.songSlug,
         cur.data.songSlug === "__custom__" ? activeCustomChart : "",
@@ -863,7 +900,7 @@
         userStartBar,
         4,
         cur.data.bpm,
-        cur.data.swingRatio || 0.62,
+        adaptiveSwing,
         instSel.value,
         (seed += 17)
       );
@@ -1006,7 +1043,9 @@
           seed: seed + chorusCounter * 13,
           transposeSemitones: 0,
           tempoScale: Number(tempoSel.value),
-          swingOverride: 0,
+          swingOverride: (document.getElementById("autoAdaptBandChk")?.checked && lastBandAdvice && Number.isFinite(lastBandAdvice.pocket_swing_ratio))
+            ? lastBandAdvice.pocket_swing_ratio
+            : 0,
           patchMode: "auto",
           drumsEnabled: true,
           bassEnabled: true,
@@ -1161,6 +1200,10 @@
         { onset_beat: 12.0, duration_beats: 2.0, midi: 67, velocity: 92 },
       ];
       const bpm = currentPreview ? currentPreview.bpm : 148;
+      const demoAdvice = updateBandReactivity(simNotes, bpm);
+      const demoSwing = (document.getElementById("autoAdaptBandChk")?.checked && demoAdvice && Number.isFinite(demoAdvice.pocket_swing_ratio))
+        ? demoAdvice.pocket_swing_ratio
+        : 0.62;
       const resp = tradeFoursRespond(
         songSel.value,
         songSel.value === "__custom__" ? activeCustomChart : "",
@@ -1168,7 +1211,7 @@
         0,
         4,
         bpm,
-        0.62,
+        demoSwing,
         instSel.value,
         (seed += 19)
       );
@@ -1916,6 +1959,167 @@
         }
       },
     });
+
+    // =========================================================================
+    // HORIZON 3: ReaLJam Reactive Accompaniment HUD + Offline-Capable PWA
+    // =========================================================================
+    const reactivityEnginePill = document.getElementById("reactivityEnginePill");
+    const reactivityModePill = document.getElementById("reactivityModePill");
+    const rPocketSwing = document.getElementById("rPocketSwing");
+    const rSparsity = document.getElementById("rSparsity");
+    const rAnswerDens = document.getElementById("rAnswerDens");
+    const rRegShift = document.getElementById("rRegShift");
+    const reactivityAdviceText = document.getElementById("reactivityAdviceText");
+
+    const liveNoteWindow = []; // { tsMs, midi }
+
+    function fallbackReactiveBandAdvice(density, syncopation, avgMidi, tempoBpm) {
+      const bpm = Math.max(60, Math.min(320, Number(tempoBpm) || 132));
+      // Empirical swing curve: relaxed ballads ~0.68 -> medium ~0.62 -> burning bebop ~0.53
+      const t = Math.max(0, Math.min(1, (bpm - 72) / 208));
+      const swing = Number((0.68 - t * 0.15).toFixed(3));
+      const ratioStr = `${Math.round(swing * 100)}% (${(swing / (1 - swing)).toFixed(2)}:1)`;
+      const sparsity = Math.max(0.25, Math.min(0.92, Number((0.35 + density * 0.14).toFixed(2))));
+      const answerDens = Math.max(0.35, Math.min(0.95, Number((0.88 - density * 0.11).toFixed(2))));
+      const regShift = avgMidi > 72 ? -7 : avgMidi < 56 ? 7 : 0;
+      const mode = density > 2.2 ? "Spacious Support" : density < 0.7 ? "Active Call-Response" : "Locked-In Swing Pocket";
+      const laybackMs = Math.round(Math.max(4, 18 - t * 11));
+      return {
+        comping_sparsity: sparsity,
+        answer_density: answerDens,
+        register_shift: regShift,
+        pocket_swing_ratio: swing,
+        swing_ratio_display: ratioStr,
+        mode_label: mode,
+        advice_text: density > 2.2
+          ? "High solo density detected — rhythm section opens space with sparse rootless shells."
+          : density < 0.7
+          ? "Breathing space detected — band steps forward with interactive comping fills."
+          : "Balanced bebop phrasing — rhythm section locks into empirical medium-swing pocket.",
+        groove: {
+          tempo_bpm: bpm,
+          swing_ratio: swing,
+          swing_ratio_label: ratioStr,
+          ride_ms: 0,
+          bass_ms: -4,
+          comping_layback_ms: laybackMs,
+          soloist_layback_ms: laybackMs + 4,
+        },
+        _source: "js-fallback",
+      };
+    }
+
+    function computeMetricsFromNotes(notes, bpm) {
+      if (!Array.isArray(notes) || notes.length === 0) {
+        return { density: 0.9, syncopation: 0.35, avgMidi: 65 };
+      }
+      const avgMidi = notes.reduce((a, n) => a + (Number(n.midi) || 65), 0) / notes.length;
+      if (typeof notes[0].onset_beat === "number") {
+        const density = notes.length / 16.0; // notes per beat in a 4-bar turn
+        let offbeats = 0;
+        for (const n of notes) {
+          const frac = ((n.onset_beat % 1) + 1) % 1;
+          if (frac > 0.2 && frac < 0.85) offbeats++;
+        }
+        return { density, syncopation: offbeats / notes.length, avgMidi };
+      }
+      // Timestamped live notes window (rolling 4-second capture)
+      const spb = 60.0 / Math.max(60, bpm || 132);
+      const beatsSpan = Math.max(2.0, 4.0 / spb);
+      const density = notes.length / beatsSpan;
+      let offbeats = 0;
+      for (const n of notes) {
+        const beatFrac = (((n.tsMs / 1000) / spb) % 1 + 1) % 1;
+        if (beatFrac > 0.22 && beatFrac < 0.82) offbeats++;
+      }
+      return { density, syncopation: offbeats / notes.length, avgMidi };
+    }
+
+    updateBandReactivity = (notesOrMetrics = null, bpmOverride = null) => {
+      const baseBpm = bpmOverride ?? (currentPreview ? currentPreview.bpm : 138);
+      const bpm = Math.max(54, Math.min(320, Number(baseBpm) * (bpmOverride ? 1 : Number(tempoSel.value || 1))));
+      const m = Array.isArray(notesOrMetrics)
+        ? computeMetricsFromNotes(notesOrMetrics, bpm)
+        : (notesOrMetrics && typeof notesOrMetrics === "object")
+        ? notesOrMetrics
+        : computeMetricsFromNotes(liveNoteWindow, bpm);
+
+      let advice = null;
+      let usingWasm = false;
+      if (typeof barry.computeReactiveBandAdvice === "function") {
+        try {
+          const raw = barry.computeReactiveBandAdvice(
+            Number(m.density || 0),
+            Number(m.syncopation || 0),
+            Number(m.avgMidi || 65),
+            Number(bpm)
+          );
+          advice = typeof raw === "string" ? JSON.parse(raw) : raw;
+          usingWasm = Boolean(advice && typeof advice === "object");
+        } catch {
+          advice = null;
+        }
+      }
+      if (!advice) {
+        advice = fallbackReactiveBandAdvice(m.density, m.syncopation, m.avgMidi, bpm);
+        usingWasm = false;
+      }
+
+      lastBandAdvice = advice;
+      reactivityEnginePill.textContent = usingWasm ? "✓ Rust/WASM ReaLJam" : "JS ReaLJam Preview";
+      reactivityEnginePill.className = usingWasm ? "pill mint" : "pill gold";
+      reactivityModePill.textContent = `Mode: ${advice.mode_label || "Adaptive"}`;
+      rPocketSwing.textContent = advice.swing_ratio_display
+        || (advice.groove && advice.groove.swing_ratio_label)
+        || `${Math.round((advice.pocket_swing_ratio || 0.62) * 100)}%`;
+      rSparsity.textContent = `${Math.round((advice.comping_sparsity ?? 0.5) * 100)}%`;
+      rAnswerDens.textContent = `${Math.round((advice.answer_density ?? 0.65) * 100)}%`;
+      const shift = Number(advice.register_shift || 0);
+      const layback = advice.groove && Number.isFinite(advice.groove.comping_layback_ms)
+        ? `${Math.round(advice.groove.comping_layback_ms)}ms`
+        : "—";
+      rRegShift.textContent = `${shift >= 0 ? "+" : ""}${shift} st · ${layback}`;
+      reactivityAdviceText.textContent = advice.advice_text || "Band pocket synced to your live phrasing.";
+      return advice;
+    };
+
+    recordLiveReactivityNote = (midi) => {
+      const nowMs = performance.now();
+      liveNoteWindow.push({ tsMs: nowMs, midi });
+      while (liveNoteWindow.length > 0 && nowMs - liveNoteWindow[0].tsMs > 4200) {
+        liveNoteWindow.shift();
+      }
+      updateBandReactivity(liveNoteWindow);
+    };
+
+    tempoSel.addEventListener("change", () => {
+      refreshPreview();
+      updateBandReactivity();
+    });
+    songSel.addEventListener("change", () => updateBandReactivity());
+    updateBandReactivity();
+
+    // Register Offline-Capable Studio PWA (zero console errors on HTTP/localhost)
+    const pwaPill = document.getElementById("pwaPill");
+    const installPwaBtn = document.getElementById("installPwaBtn");
+    const pwa = registerStudioPwa({
+      onStatus: (st) => {
+        if (st.state === "installed") {
+          pwaPill.textContent = "✓ App Installed";
+          pwaPill.className = "pill mint";
+        } else if (st.state === "registered") {
+          pwaPill.textContent = "✓ Offline PWA Cached";
+          pwaPill.className = "pill mint";
+        } else {
+          pwaPill.textContent = "PWA Standby";
+          pwaPill.className = "pill";
+        }
+      },
+      onInstallReady: (ready) => {
+        installPwaBtn.style.display = ready ? "inline-flex" : "none";
+      },
+    });
+    installPwaBtn.onclick = () => pwa.promptInstall();
   </script>
 </body>
 </html>

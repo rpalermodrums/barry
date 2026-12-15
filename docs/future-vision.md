@@ -1,8 +1,8 @@
 # Future Vision: `amadeus` + `barry` Dual-Engine Architecture
 
-> **Status: Horizon 1 + Hardening + Horizon 2 (`v0.2.0`) SHIPPED & VERIFIED** — **117 / 117 Rust tests** (`74` `amadeus` + `43` `barry`; `-D warnings` clippy & rustdoc clean), **14 / 14 locked ADRs** ([`docs/decisions.md`](./decisions.md)), **10 interactive web studio pages** (`8` `barry` + `2` `amadeus`), **2 native `nih-plug` CLAP/VST3 MIDI-FX plugins** with `.clap`/`.vst3` bundlers, a **30 KB zero-allocation Rust→WASM `AudioWorklet`**, **1.81× empirical Dual-Lens parsimony** ([`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md)), and **up to 11.5× verified engine speedups**.  
-> **Interactive Companion:** Open [`packages/barry-ts/demo/vision.html`](../packages/barry-ts/demo/vision.html) for the updated clickable Architecture Diagram, Horizon 1 & 2 Shipped ledger, Empirical Dual-Lens Benchmark summary, filterable Landscape Matrix, and Horizon 3 Roadmap.  
-> **Docs Hub & ADRs:** [`docs/README.md`](./README.md) · [`docs/architecture.md`](./architecture.md) · [`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md) · [`docs/release-checklist.md`](./release-checklist.md) · [`docs/decisions.md`](./decisions.md) · [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) · [`packages/barry-ts/demo/questions.html`](../packages/barry-ts/demo/questions.html)
+> **Status: Horizons 1, 2 & 3 (`v0.3.0` Lockstep) COMPLETE & VERIFIED** — **127 / 127 Rust tests** (`81` `amadeus` + `46` `barry`; `-D warnings` clippy & rustdoc clean), **all 14 / 14 locked ADRs implemented end-to-end** ([`docs/decisions.md`](./decisions.md)), **11 interactive web studio pages + Offline PWA** (`9` `barry` incl. `geometry.html` + `2` `amadeus`), **6 Open Educator Curriculum Kits** ([`docs/curriculum/README.md`](./curriculum/README.md)), **Official `@barry-jazz/strudel`**, **`amadeus-xenharmonic`**, **native MIDI 2.0 UMP (`.midi2`)**, **2 native `nih-plug` CLAP/VST3 plugins**, a **30 KB zero-alloc `AudioWorklet`**, and **1.81× empirical Dual-Lens parsimony** ([`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md)).  
+> **Interactive Companion:** Open [`packages/barry-ts/demo/vision.html`](../packages/barry-ts/demo/vision.html) for the updated clickable Architecture Diagram, complete Horizon 1–3 Shipped ledger, Empirical Dual-Lens Benchmark table, and 32-system Landscape Matrix.  
+> **Docs Hub, Curriculum & ADRs:** [`docs/README.md`](./README.md) · [`docs/curriculum/README.md`](./curriculum/README.md) · [`docs/architecture.md`](./architecture.md) · [`docs/dual-lens-benchmark.md`](./dual-lens-benchmark.md) · [`docs/release-checklist.md`](./release-checklist.md) · [`docs/decisions.md`](./decisions.md) · [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) · [`packages/barry-ts/demo/questions.html`](../packages/barry-ts/demo/questions.html)
 
 ---
 
@@ -128,21 +128,23 @@ Every major Horizon 2 craft, pedagogy, studio, tuning, and empirical-science pil
 
 ---
 
-## 5. Next Wave — Horizon 3 & Beyond (The Long Arc)
+## 5. Horizon 3 (`v0.3.0`) — SHIPPED & VERIFIED: The Complete Open Symbolic Substrate
 
-With Horizon 1 & Horizon 2 (`v0.2.0`) built and verified, Horizon 3 focuses on **public distribution, next-gen protocols, optional out-of-core AI sidecars, and growing an open symbolic music substrate**:
+All 5 Horizon 3 pillars are now built and passing **127 / 127 Rust tests** (`81` `amadeus` + `46` `barry`, `0` clippy/rustdoc warnings under `-D warnings`) plus `6/6` `@barry-jazz/strudel` smoke tests:
 
-1. **Public Registry Publishing & Native Plugin GUIs (ADR-013 & ADR-007)**
-   - Execute the lockstep `v0.2.0` release checklist ([`docs/release-checklist.md`](./release-checklist.md)) to `crates.io`, PyPI (`amadeus-music`, `barry-harmony`), and npm (`@rpalermodrums/amadeus`, `@rpalermodrums/barry`), and add compact native GUIs (`nih_plug_egui` / `vizia`) + macOS notarization for `.clap`/`.vst3` releases.
-2. **MIDI 2.0 UMP & Optional Out-of-Core Neural Sidecars (ADR-008 & ADR-010)**
-   - Add native **MIDI 2.0 Universal MIDI Packet (UMP)** 32-bit per-note pitch, timbre, and articulation output alongside MIDI 1.0, MPE, and MTS/MTS-ESP.
-   - Support strictly **out-of-core optional neural sidecars** (`amadeus-ml` / `barry-ml` via compact local `Candle` or `ONNX` runtimes) for subtle swing micro-timing, ReaLJam-style concurrent turn-taking anticipation, or noisy audio-to-MIDI inference — while our deterministic pure-Rust core remains the zero-weight **hard symbolic verifier, constrained decoder, and musical explanation layer**.
-3. **`amadeus-xenharmonic` Optional Crate (ADR-005)**
-   - Incubate a dedicated optional crate for general **N-EDO pitch-class set theory**, **Moment of Symmetry (MOS)** scales, **Wilson lattices**, and **Regular Temperament** generators/commas — keeping `amadeus-core`'s 12-bit `u16` `PCSet` lean and nanosecond-fast while empowering xenharmonic research.
-4. **Shared Open Symbolic Music Substrate (ADR-003 & ADR-014)**
-   - Ship an official **`@strudel/core` npm integration package** bringing `barry` 6th-dim voice-leading and `amadeus` counterpoint straight into live-coding sets worldwide.
-   - Package a **standalone iPad / desktop Companion app**, **Dual-Geometry Interactive Canvas** (Tonnetz × 4D $Q_4$ Diminished Hypercube), and **open educator curriculum kits** for university theory & jazz improv classrooms.
-   - Maintain **clean optional bridges to external DAW and recording-evidence workflows** via standard MIDI/MPE, MusicXML 4.0, MTS `.syx`, OSC 1.0, JSON, and PyO3 contracts — keeping `amadeus` and `barry` (`MIT OR Apache-2.0`) **strictly decoupled from `pocket`** with zero reverse dependencies.
+1. **Optional `crates/amadeus-xenharmonic` (ADR-005)**
+   - Ships `u128` `EdoSet` (`5..=128`-EDO), Erv Wilson **Moment of Symmetry (`MOS`)** generator + 7 presets (`12`/`19`/`22`/`31`/`53`-EDO), **Wilson CPS** (`Hexany` 6 pitches / 12 edges, `Eikosany` 20 pitches / 90 edges), and rank-2 **Regular Temperaments** (`Meantone`, `Porcupine`, `Miracle`, `Blackwood`) with live interactive explorer in `amadeus/lab.html` — leaving `amadeus-core`'s 12-bit `u16` `PCSet` untouched.
+2. **Native MIDI 2.0 UMP & `SMF2CLIP` (`.midi2`) Engine (ADR-008)**
+   - Ships `crates/amadeus-io/src/midi2.rs` encoding/decoding 64-bit UMP Channel Voice Messages (`MT=0x4`) with 16-bit velocity, Pitch 7.9, and Per-Note Pitch Management **Pitch 7.25** (`<0.0001¢` accuracy, simultaneous 31-EDO diesis roundtrip), exposed via **↓ `.midi2`** downloads in both `amadeus/lab.html` and `barry/radio.html` (`exportJamMidi2Clip`) plus `export-midi2` in both CLIs.
+3. **Adaptive Empirical Swing (`<50 KB`), ReaLJam Band Reactivity & Out-of-Core Sidecar Protocol (ADR-010)**
+   - Ships `crates/barry-core/src/expressive.rs` (`60..=320 BPM` empirical swing ratio curve, instrument laybacks, `compute_reactive_comping` live in `practice.html`'s Band Reactivity HUD, and `ExpressiveSidecarRequest`/`Response` + `validate_sidecar_output` symbolic verifier).
+4. **Dual-Geometry Interactive Canvas (`geometry.html`) & Offline-Capable PWA (ADR-011)**
+   - Ships the **11th interactive studio** (`barry/packages/barry-ts/demo/geometry.html`) synchronizing clickable Neo-Riemannian Tonnetz + rotatable 3D Chew Spiral Array Helix (`amadeus`) with the rotatable 4D $Q_4$ Diminished Hypercube + Bipolar borrow vectors (`barry`) over live Rhodes audio, plus `manifest.webmanifest`, `sw.js`, and `pwa-register.js` for offline iPad/desktop rehearsal.
+5. **Official `@barry-jazz/strudel` & 6 Open Educator Curriculum Kits (ADR-003 & ADR-014)**
+   - Ships `packages/barry-strudel/` (`v0.3.0`, `6/6` smoke tests passing) and **6 complete Open Educator Curriculum Kits** under [`docs/curriculum/`](./curriculum/README.md) covering Barry 6th-Dim, Bebop Parity, Alan Kingstone Guitar, Fux 5-Species Counterpoint, Dual Geometry, and Xenharmonic MOS/MIDI 2.0 — keeping `amadeus` & `barry` (`MIT OR Apache-2.0`) strictly decoupled from `pocket`.
+
+### Post-`v0.3.0` Stewardship & Public Ecosystem Launch
+With every technical milestone across Horizons 1–3 complete in code, the next phase shifts to public ecosystem rollout: executing [`docs/release-checklist.md`](./release-checklist.md) to publish `v0.3.0` to `crates.io`, PyPI, and npm (`@rpalermodrums/*` + `@barry-jazz/strudel`), adding compact native plugin GUIs (`nih_plug_egui`/`vizia`) + macOS notarization for `.clap`/`.vst3` releases, and gathering real-world educator and musician feedback.
 
 ---
 

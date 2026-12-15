@@ -9,8 +9,8 @@ use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
 use amadeus_io::{
-    decode_midi_pitched, decode_musicxml, encode_midi_bytes, encode_musicxml_score, MidiOptions,
-    NoteEvent,
+    decode_midi_pitched, decode_musicxml, encode_midi2_clip_bytes, encode_midi_bytes,
+    encode_musicxml_score, Midi2Options, MidiOptions, NoteEvent,
 };
 use amadeus_score::{Score, ScoreNote};
 use barry_core::{
@@ -19,25 +19,28 @@ use barry_core::{
     bipolar_morph, build_trio_arrangement, builtin_bebop_cells, builtin_chart_templates,
     builtin_dual_lens_benchmarks, builtin_jazz_grammars, builtin_solo_pieces, builtin_standards,
     chromatic_scale_rule, classical_rosetta_catalog, collapse_ii_v_to_dominant,
-    compare_chart_dual_lens, compare_notes_dual_lens, contrary_motion_cycle, contrary_split_cycle,
-    cross_parent_hops, descend_with_half_steps, descend_with_metric_start, dominant_eight_triads,
-    dominant_four_minors, double_diminished_scale, essential_scale_arpeggios,
-    eval_movement_pattern, explain_any_voicing, export_improvisor_ls, export_ireal_url,
-    four_brothers, four_resolutions_to_tonic, generate_ballad_rubato, generate_barry_drill,
-    generate_bebop_line, generate_concert_arrangement, generate_jam_chorus, generate_pcfg_solo,
+    compare_chart_dual_lens, compare_notes_dual_lens, compute_reactive_comping,
+    contrary_motion_cycle, contrary_split_cycle, cross_parent_hops, descend_with_half_steps,
+    descend_with_metric_start, dominant_eight_triads, dominant_four_minors,
+    double_diminished_scale, dual_geometry_frame, dual_geometry_progression,
+    empirical_swing_ratio, essential_scale_arpeggios, eval_movement_pattern, explain_any_voicing,
+    export_improvisor_ls, export_ireal_url, four_brothers, four_resolutions_to_tonic,
+    generate_ballad_rubato, generate_barry_drill, generate_bebop_line,
+    generate_concert_arrangement, generate_jam_chorus, generate_pcfg_solo,
     generate_phrased_bebop_line, grade_barry_drill, guitar_drop_cycle,
     harmonize_line_locked_hands, improvise_barry_solo_with_taste, insert_diminished_bridges,
-    learn_grammar_from_notes, lookup_solo_piece, lookup_standard, map_chord_to_scales,
-    midi_channel_for_voice, modal_rosetta_catalog, monk_voicing_corpus, move_under_melody,
-    parse_custom_chart, parse_improvisor_ls, parse_ireal_url, pretty_chord_waterfall,
-    put_minor_in_front_of_dominants, realize_cell_over_chord, reharmonize_progression,
-    respond_to_player_fours, rhythm_before_notes_demo, run_dual_lens_corpus_benchmark,
-    sixth_dim_triads, sixth_dim_two_voice, solve_barry_guitar_voicings,
-    voice_lead_progression_style, AugmentedParent, BarryDrill, BebopScaleFamily, BipolarMove,
-    ChromaticSkipStyle, CompingStyle, ContrarySplit, DiminishedParent, FrontlineMode,
-    GuitarDropType, GuitarStringSet, JamChorus, JamRequest, JazzVoicingStyle, MetricStart,
-    MinorSixthDimFlavor, MotionMode, PlayerNote, RhythmLabMode, SixthDimKind, SixthDimScale,
-    SoloMode, SoloStretch, SoloStyle, SoloistStyle, SpreadKind, TasteProfile, TwoVoiceMode,
+    instrument_groove_profile, learn_grammar_from_notes, lookup_solo_piece, lookup_standard,
+    map_chord_to_scales, midi_channel_for_voice, modal_rosetta_catalog, monk_voicing_corpus,
+    move_under_melody, parse_custom_chart, parse_improvisor_ls, parse_ireal_url,
+    pretty_chord_waterfall, put_minor_in_front_of_dominants, realize_cell_over_chord,
+    reharmonize_progression, respond_to_player_fours, rhythm_before_notes_demo,
+    run_dual_lens_corpus_benchmark, sixth_dim_triads, sixth_dim_two_voice,
+    solve_barry_guitar_voicings, voice_lead_progression_style, AugmentedParent, BarryDrill,
+    BebopScaleFamily, BipolarMove, ChromaticSkipStyle, CompingStyle, ContrarySplit,
+    DiminishedParent, FrontlineMode, GuitarDropType, GuitarStringSet, JamChorus, JamRequest,
+    JazzVoicingStyle, MetricStart, MinorSixthDimFlavor, MotionMode, PlayerNote, RhythmLabMode,
+    SixthDimKind, SixthDimScale, SoloMode, SoloStretch, SoloStyle, SoloistStyle, SpreadKind,
+    TasteProfile, TwoVoiceMode,
 };
 use wasm_bindgen::prelude::*;
 
@@ -4808,4 +4811,164 @@ pub fn benchmark_corpus_json_js() -> Result<String, JsValue> {
 #[wasm_bindgen(js_name = "benchmarkCorpusMarkdown")]
 pub fn benchmark_corpus_markdown_js() -> String {
     run_dual_lens_corpus_benchmark().to_markdown()
+}
+
+// ============================================================================
+// Horizon 3: Dual-Geometry Snapshot Engine, Adaptive Swing, Reactive Band & MIDI 2.0 UMP
+// ============================================================================
+
+/// Compute a synchronized Dual-Geometry snapshot (`amadeus` Tonnetz + Chew 3D Spiral Array ↔
+/// `barry` 4D `Q4` Diminished Hypercube + Bipolar Borrow Vectors) for a single chord.
+#[wasm_bindgen(js_name = "dualGeometryFrame")]
+pub fn dual_geometry_frame_js(
+    chord_symbol: &str,
+    key_str: &str,
+    prev_chord: Option<String>,
+) -> Result<String, JsValue> {
+    let frame =
+        dual_geometry_frame(chord_symbol, key_str, prev_chord.as_deref()).map_err(to_js_err)?;
+    serde_json::to_string(&frame).map_err(to_js_err)
+}
+
+/// Compute a synchronized Dual-Geometry progression across a built-in standard ID or custom chord chart.
+#[wasm_bindgen(js_name = "dualGeometryProgression")]
+pub fn dual_geometry_progression_js(chart_text: &str) -> Result<String, JsValue> {
+    let prog = dual_geometry_progression(chart_text).map_err(to_js_err)?;
+    serde_json::to_string(&prog).map_err(to_js_err)
+}
+
+/// ReaLJam-style reactive accompaniment solver returning live pocket swing ratio, comping sparsity,
+/// answer density, register shift, mode label, advice text, and instrument micro-groove offsets.
+#[wasm_bindgen(js_name = "computeReactiveBandAdvice")]
+pub fn compute_reactive_band_advice_js(
+    player_density: f64,
+    player_syncopation: f64,
+    player_avg_midi: f64,
+    tempo_bpm: f64,
+) -> String {
+    let advice = compute_reactive_comping(
+        player_density,
+        player_syncopation,
+        player_avg_midi,
+        tempo_bpm,
+    );
+    serde_json::to_string(&advice).unwrap_or_else(|_| "{}".to_string())
+}
+
+/// Empirical tempo-adaptive swing ratio & instrument-role micro-groove offsets (`<50 KB` lookup curve).
+#[wasm_bindgen(js_name = "adaptiveSwingProfile")]
+pub fn adaptive_swing_profile_js(tempo_bpm: f64) -> String {
+    let profile = instrument_groove_profile(tempo_bpm);
+    serde_json::to_string(&profile).unwrap_or_else(|_| "{}".to_string())
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct Midi2JamSpec {
+    #[serde(alias = "songSlug", alias = "slug")]
+    song_slug: Option<String>,
+    #[serde(alias = "compStyle", alias = "comp")]
+    comp_style: Option<String>,
+    #[serde(alias = "soloMode", alias = "solo")]
+    solo_mode: Option<String>,
+    #[serde(alias = "chorusIndex", alias = "chorus")]
+    chorus_index: Option<u32>,
+    seed: Option<u64>,
+    #[serde(alias = "transposeSemitones")]
+    transpose: Option<i8>,
+    #[serde(alias = "bpmOverride")]
+    bpm: Option<f64>,
+    #[serde(alias = "swingOverride")]
+    swing: Option<f64>,
+    #[serde(alias = "adaptiveSwing")]
+    adaptive_swing: Option<bool>,
+    #[serde(alias = "customChart")]
+    custom_chart: Option<String>,
+    #[serde(alias = "minorFlavor")]
+    minor_flavor: Option<String>,
+}
+
+/// Export a Barry Harris jam chorus directly as a native MIDI 2.0 UMP Clip (`SMF2CLIP` / `.midi2`)
+/// with 16-bit velocity, Pitch 7.25 microtonal precision, and optional adaptive empirical swing.
+#[wasm_bindgen(js_name = "exportJamMidi2Clip")]
+pub fn export_jam_midi2_clip_js(spec_json: &str) -> Result<Vec<u8>, JsValue> {
+    let spec: Midi2JamSpec = if spec_json.trim().is_empty() {
+        Midi2JamSpec::default()
+    } else {
+        serde_json::from_str(spec_json).map_err(to_js_err)?
+    };
+    let song_slug = spec
+        .song_slug
+        .unwrap_or_else(|| "autumn-leaves".to_string());
+    let adaptive = spec.adaptive_swing.unwrap_or(true);
+    let eff_swing = if let Some(sw) = spec.swing {
+        Some(sw)
+    } else if adaptive {
+        spec.bpm.map(empirical_swing_ratio)
+    } else {
+        current_jam_swing_override()
+    };
+
+    let req = JamRequest {
+        song_slug: song_slug.clone(),
+        comp_style: spec
+            .comp_style
+            .as_deref()
+            .map(CompingStyle::from_str_loose)
+            .unwrap_or(CompingStyle::SwingSyncopated),
+        solo_mode: spec
+            .solo_mode
+            .as_deref()
+            .map(SoloMode::from_str_loose)
+            .unwrap_or(SoloMode::BebopSolo),
+        solo_stretch: current_jam_solo_stretch(),
+        solo_taste: current_jam_solo_taste(),
+        frontline_mode: current_jam_frontline(),
+        chorus_index: spec.chorus_index.unwrap_or(1).max(1),
+        seed: spec.seed.unwrap_or(1),
+        transpose_semitones: spec.transpose.unwrap_or(0).clamp(-6, 6),
+        bpm_override: spec.bpm,
+        swing_override: eff_swing,
+        bass_enabled: true,
+        comp_enabled: true,
+        solo_enabled: true,
+        custom_chart: spec
+            .custom_chart
+            .or_else(|| active_custom_chart_for(&song_slug)),
+        minor_sixth_dim_flavor: spec
+            .minor_flavor
+            .as_deref()
+            .map(MinorSixthDimFlavor::from_str_loose)
+            .unwrap_or_else(current_jam_minor_flavor),
+    };
+
+    let chorus = generate_jam_chorus(&req).map_err(to_js_err)?;
+    let swing_ratio = if adaptive && spec.swing.is_none() {
+        empirical_swing_ratio(chorus.bpm)
+    } else {
+        chorus.swing_ratio
+    };
+
+    let evs: Vec<TimedEvent<NoteEvent>> = chorus
+        .notes
+        .iter()
+        .map(|n| {
+            let ch = midi_channel_for_voice(n.voice_index, req.solo_mode);
+            TimedEvent::new(
+                n.onset,
+                n.duration,
+                NoteEvent::new(n.pitch, n.velocity)
+                    .with_voice(n.voice_index)
+                    .with_channel(ch),
+            )
+        })
+        .collect();
+    let tl = Timeline::from_events(evs);
+    let opts = Midi2Options {
+        bpm: chorus.bpm,
+        ppq: 480,
+        swing_ratio,
+        group: 0,
+    };
+    encode_midi2_clip_bytes(&tl, &EqualTemperament::default(), &opts).map_err(to_js_err)
 }

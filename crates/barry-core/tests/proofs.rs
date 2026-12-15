@@ -2363,3 +2363,132 @@ fn empirical_dual_lens_corpus_benchmark_proof() {
     assert!(md.contains("Post-Bop Coltrane"));
     assert!(md.contains("Monk Quartal"));
 }
+
+#[test]
+fn adaptive_swing_micro_timing_and_reactive_comping_proof() {
+    use barry_core::{
+        apply_adaptive_swing_to_beat, compute_reactive_comping, empirical_swing_ratio,
+        instrument_groove_profile, GrooveRole, EMPIRICAL_SWING_CURVE,
+    };
+
+    // Curve footprint check (<50 KB easily; strictly monotonic decreasing from 60 to 320 BPM)
+    assert!(std::mem::size_of_val(EMPIRICAL_SWING_CURVE) < 1024);
+    let r60 = empirical_swing_ratio(60.0);
+    let r120 = empirical_swing_ratio(120.0);
+    let r200 = empirical_swing_ratio(200.0);
+    let r300 = empirical_swing_ratio(300.0);
+    assert!(r60 > r120 && r120 > r200 && r200 > r300);
+    assert!((r120 - 0.667).abs() < 0.005);
+
+    // Groove roles: bass slightly ahead, comping laid back, attenuated at burning tempos
+    let g120 = instrument_groove_profile(120.0);
+    let g280 = instrument_groove_profile(280.0);
+    assert!(g120.bass_ms < 0.0);
+    assert!(g120.comping_layback_ms > 0.0);
+    assert!(g120.comping_layback_ms > g280.comping_layback_ms);
+
+    // Beat warping places offbeat 0.5 near empirical swing ratio
+    let warped = apply_adaptive_swing_to_beat(0.5, 120.0, GrooveRole::Ride);
+    assert!((warped - 0.667).abs() < 0.02);
+
+    // ReaLJam reactive accompaniment: dense high solo -> Leave Space + lower register shift
+    let dense_high = compute_reactive_comping(0.88, 0.40, 80.0, 145.0);
+    let sparse_low = compute_reactive_comping(0.15, 0.25, 52.0, 145.0);
+    assert_eq!(dense_high.mode_label, "Leave Space");
+    assert_eq!(sparse_low.mode_label, "Call & Response");
+    assert!(dense_high.comping_sparsity > sparse_low.comping_sparsity);
+    assert!(sparse_low.answer_density > dense_high.answer_density);
+    assert!(dense_high.register_shift < 0);
+    assert!(sparse_low.register_shift > 0);
+}
+
+#[test]
+fn pluggable_expressive_sidecar_symbolic_guard_proof() {
+    use barry_core::{
+        validate_sidecar_output, DeterministicFallbackEngine, ExpressiveEngine,
+        ExpressiveSidecarRequest, SidecarNoteEvent,
+    };
+
+    let req = ExpressiveSidecarRequest {
+        protocol_version: "barry-expressive/1.0".into(),
+        tempo_bpm: 152.0,
+        style: "bebop".into(),
+        chord_symbols: vec!["Dm7".into(), "G7".into(), "Cmaj6".into()],
+        notes: vec![
+            SidecarNoteEvent {
+                pitch_midi: 62,
+                start_beat: 0.0,
+                duration_beats: 0.5,
+                velocity: 84,
+                micro_offset_ms: 0.0,
+            },
+            SidecarNoteEvent {
+                pitch_midi: 65,
+                start_beat: 0.5,
+                duration_beats: 0.5,
+                velocity: 80,
+                micro_offset_ms: 0.0,
+            },
+            SidecarNoteEvent {
+                pitch_midi: 69,
+                start_beat: 1.0,
+                duration_beats: 0.5,
+                velocity: 88,
+                micro_offset_ms: 0.0,
+            },
+        ],
+    };
+
+    let fallback = DeterministicFallbackEngine::default().render_expressive(&req);
+    let good = validate_sidecar_output(&req, &fallback);
+    assert!(good.accepted, "deterministic engine must always pass guard: {:?}", good.violations);
+    assert_eq!(good.sanitized_notes.len(), 3);
+
+    // Adversarial sidecar attempting to hallucinate a pitch & drift beat wildly -> MUST be rejected!
+    let mut bad_resp = fallback.clone();
+    bad_resp.notes[1].pitch_midi = 66;
+    bad_resp.notes[2].start_beat = 5.0;
+    bad_resp.notes[0].micro_offset_ms = 120.0;
+    let verdict = validate_sidecar_output(&req, &bad_resp);
+    assert!(!verdict.accepted);
+    assert!(verdict.violations.len() >= 3);
+    assert_eq!(
+        verdict.sanitized_notes[1].pitch_midi, 65,
+        "guard must restore exact symbolic pitch via deterministic fallback"
+    );
+}
+
+#[test]
+fn dual_geometry_tonnetz_spiral_and_q4_proof() {
+    use barry_core::{dual_geometry_frame, dual_geometry_progression};
+
+    // Single frame: G7 -> Cmaj6 in C major
+    let f = dual_geometry_frame("Cmaj6", "C major", Some("G7")).unwrap();
+    assert_eq!(f.tonnetz.vertices.len(), 3);
+    assert!(f.tonnetz.plr_transform.is_some());
+    assert!(f.spiral.tensile_strain.is_finite());
+    assert!(f.spiral.cloud_diameter > 0.0);
+    assert_eq!(f.q4.vertices.len(), 16, "Q4 hypercube has exactly 16 vertices");
+    assert_eq!(f.q4.edges.len(), 32, "Q4 hypercube has exactly 32 Hamming-1 edges");
+    assert_eq!(f.q4.vertices.iter().filter(|v| v.is_active).count(), 1);
+    assert_eq!(f.q4.scale_degrees_pcs.len(), 8);
+    assert_eq!(f.q4.borrow_arrows.len(), 4);
+
+    // Progression: Giant Steps has higher Spiral Array tensile strain than Autumn Leaves
+    let autumn = dual_geometry_progression("autumn-leaves").unwrap();
+    let giant = dual_geometry_progression("giant-steps").unwrap();
+    assert!(!autumn.frames.is_empty());
+    assert!(!giant.frames.is_empty());
+    assert!(giant.total_plr_steps > 0);
+    assert!(giant.parent_switches > 0);
+    assert!(
+        giant.mean_tensile_strain > autumn.mean_tensile_strain,
+        "Giant Steps ({:.3}) should show higher Spiral Tensile Strain than Autumn Leaves ({:.3})",
+        giant.mean_tensile_strain,
+        autumn.mean_tensile_strain
+    );
+
+    // Custom chord text works cleanly too
+    let custom = dual_geometry_progression("Dm7 | G7 | Cmaj6 | A7").unwrap();
+    assert_eq!(custom.frames.len(), 4);
+}

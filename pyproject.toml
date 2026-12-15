@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "barry-harmony"
-version = "0.2.0"
+version = "0.3.0"
 description = "Barry Harris harmonic and melodic superset built atop amadeus"
 requires-python = ">=3.11"
 license = { text = "MIT OR Apache-2.0" }

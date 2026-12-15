@@ -13,34 +13,38 @@ Both repositories share one strict rule: **`amadeus` never depends on `barry`**,
 ```mermaid
 flowchart TD
   subgraph Targets["Delivery Targets & Interactive Studios"]
-    WEB["10 Web Studios\n(barry-ts 8 pages + amadeus-ts 2 pages)"]
+    WEB["11 Web Studios + Offline PWA\n(barry-ts 9 pages + amadeus-ts 2 pages)"]
+    STRUDEL["@barry-jazz/strudel (ADR-003)\nOfficial Strudel Combinators"]
     CLI["CLIs\n(amadeus-cli & barry-cli)"]
     PY["Python MIR\n(amadeus-py & barry-py · PyO3 abi3-py311)"]
     PLUG["Native DAW Plugins\n(amadeus-plug & barry-plug · nih-plug CLAP+VST3)"]
   end
 
-  subgraph Barry["barry Workspace v0.2.0 (MIT OR Apache-2.0)"]
-    BC["barry-core (28 modules)\nGenesis · Q4 · 6 Scales of Chords · Monk X-Ray\nWeimar MLU · PCFG · Concert Arc · Ballad/Rubato\nGuitar Solver · SM-2 Trainer · Benchmark · DSL"]
-    BW["barry-wasm (104 exports)\nwasm-bindgen + opt-in sf2"]
+  subgraph Barry["barry Workspace v0.3.0 (MIT OR Apache-2.0)"]
+    BC["barry-core (30 modules)\nGenesis · Q4 · 6 Scales · Monk X-Ray · Weimar MLU · PCFG\nConcert Arc · Ballad/Rubato · Guitar · SM-2 · Benchmark\nDual-Geometry (geometry.rs) · Adaptive Swing & Sidecar (expressive.rs)"]
+    BW["barry-wasm (109 exports · 1,677 KB)\nwasm-bindgen + opt-in sf2 + MIDI 2.0"]
   end
 
-  subgraph Amadeus["amadeus Workspace v0.2.0 (MIT OR Apache-2.0)"]
+  subgraph Amadeus["amadeus Workspace v0.3.0 (MIT OR Apache-2.0)"]
     AC["amadeus-core\nSL2(Z) Pitch · Rational Time · PS13s1 · 224 Forte/ToneRow\nFux 1st-5th Florid · Chew Spiral Array · VoSA · Dialect · Tuning"]
+    AX["amadeus-xenharmonic (ADR-005)\n128-bit EdoSet · Erv Wilson MOS · CPS · Regular Temperaments"]
     AS["amadeus-score (ADR-001)\nHierarchical Score→Part→Measure→Voice DOM"]
-    AIO["amadeus-io\nMIDI/MPE · MTS .syx · OSC 1.0 · MusicXML 4.0 · .rntxt · **kern · Ly · WAV"]
+    AIO["amadeus-io\nMIDI/MPE · MIDI 2.0 UMP .midi2 · MTS .syx · OSC 1.0 · MXML 4 · .rntxt · **kern"]
     AA["amadeus-audio\nZero-Asset Rhodes/Piano + opt-in rustysynth SF2"]
     AWK["amadeus-worklet (ADR-002)\n30 KB Zero-Alloc C-ABI WASM Synth"]
-    AW["amadeus-wasm\nwasm-bindgen"]
+    AW["amadeus-wasm (937 KB)\nwasm-bindgen"]
   end
 
   WEB --> BW
   WEB --> AW
   WEB --> AWK
+  STRUDEL --> BW
   CLI --> BC
   CLI --> AIO
   CLI --> AA
   PY --> BC
   PY --> AC
+  PY --> AX
   PLUG --> BC
   PLUG --> AC
 
@@ -49,6 +53,7 @@ flowchart TD
   BW --> AIO
   BW --> AA
   AW --> AC
+  AW --> AX
   AW --> AS
   AW --> AIO
   AW --> AA
@@ -185,7 +190,14 @@ Horizon 2 (`v0.2.0`) extends browser and DAW performance with zero external npm/
 
 ---
 
-## 8. Live-Coding & External Interop Contracts (ADR-003 & ADR-014)
+## 8. Horizon 3 (`v0.3.0`) Subsystems: MIDI 2.0 UMP, Xenharmonics, Sidecar Protocol & Offline PWA
 
-- **`@strudel/core` Bridge (`packages/barry-ts/src/strudel-bridge.ts`)**: Pure zero-dep TypeScript converters translating Barry movement patterns (`eval_movement_pattern`), voice-led progressions, 6th-dim scales, and voicings into valid Strudel mini-notation (`movementDslToStrudel`, `voicingSequenceToStrudel`, `sixthDimScaleToStrudel`, `progressionToStrudel`), surfaced via a 1-click **📋 Copy Strudel Pattern** button in `radio.html`.
-- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.2.0` publishing.
+Horizon 3 completes all 14 ADRs while preserving a zero-weight deterministic Rust core:
+
+1. **Optional `crates/amadeus-xenharmonic` (ADR-005)**: Keeps `amadeus-core`'s 12-bit `u16` `PCSet` untouched while providing `u128` `EdoSet` (`5..=128`-EDO), Erv Wilson **Moment of Symmetry (`MOS`)** generators & 7 presets (`12`/`19`/`22`/`31`/`53`-EDO), **Wilson CPS** (`Hexany` 6 pitches / 12 edges, `Eikosany` 20 pitches / 90 edges), and rank-2 **Regular Temperament** comma-vanishing proofs (`Meantone`, `Porcupine`, `Miracle`, `Blackwood`).
+2. **Native MIDI 2.0 UMP & `SMF2CLIP` (`.midi2`) Engine (`amadeus-io/src/midi2.rs`, ADR-008)**: Encodes & decodes 64-bit UMP Channel Voice Messages (`MT=0x4`) with 16-bit velocity, Attribute `0x03` Pitch 7.9, and Per-Note Pitch Management (`0x6`) **Pitch 7.25** (`<0.0001¢` verified accuracy, supporting simultaneous 31-EDO enharmonic diesis pitches) — wired to **↓ `.midi2`** downloads in both `amadeus/lab.html` and `barry/radio.html` (`exportJamMidi2Clip`).
+3. **Adaptive Empirical Swing, ReaLJam Band Reactivity & Out-of-Core Sidecar Protocol (`barry-core/src/expressive.rs`, ADR-010)**: Ships a `<50 KB` tempo-vs-swing curve (`60..=320 BPM`), role micro-groove laybacks, `compute_reactive_comping` driving the live Band Reactivity HUD in `practice.html`, and an `ExpressiveSidecarRequest`/`Response` + `validate_sidecar_output` symbolic guardrail so optional out-of-core neural models can never violate harmonic/register invariants.
+4. **Dual-Geometry Interactive Canvas (`geometry.rs` + `demo/geometry.html`) & Offline PWA (`manifest.webmanifest`, `sw.js`, `pwa-register.js`)**: Synchronizes `amadeus` Neo-Riemannian Tonnetz + rotatable 3D Chew Spiral Array Helix alongside `barry`'s rotatable 4D $Q_4$ Diminished Hypercube + Bipolar borrow vectors on a single animated canvas, backed by a network-first Service Worker caching all 11 studios, JS modules, and WASM files for offline iPad/desktop rehearsal.
+5. **Official `@barry-jazz/strudel` (`packages/barry-strudel/`, ADR-003)**: Publishable ESM + TS package exposing `barry6dim`, `borrow`, `supersax`, `tonnetzWalk`, `movementPattern`, and `registerBarryCombinators` for `@strudel/core`.
+
+- **Clean-Room & Decoupling Boundary**: See [`docs/copyright-and-boundaries.md`](./copyright-and-boundaries.md) for full provenance guarantees (`MIT OR Apache-2.0`, CC0 contrafacts, BYO user runtime importers, and zero reverse dependencies to `pocket`), and [`docs/release-checklist.md`](./release-checklist.md) for lockstep `v0.3.0` publishing.

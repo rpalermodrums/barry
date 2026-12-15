@@ -622,6 +622,7 @@
     <nav class="nav-links">
       <a class="nav-link active" href="./radio.html">📻 Radio</a>
       <a class="nav-link" href="./practice.html">🎹 Practice</a>
+      <a class="nav-link" href="./geometry.html">🔷 Dual Geometry</a>
       <a class="nav-link" href="./dual-lens.html">⚖️ Dual Lens</a>
       <a class="nav-link" href="./rosetta.html">🌌 Rosetta</a>
       <a class="nav-link" href="./story.html">✨ Guided Tour</a>
@@ -649,6 +650,7 @@
       <button id="skipNowBtn" class="btn-sec">⏭ Next Tune</button>
       <button id="flipSeedBtn" class="btn-sec">🎲 New Solo Idea</button>
       <button id="saveMidiBtn" class="btn-sec" title="Exports 10-channel Pro Mode Standard MIDI: Ch1 Bass · Ch2 Comp · Ch3-7 5-Horn Supersax · Ch8 Pad · Ch9 Chops · Ch10 Drums">↓ 10-Ch MIDI</button>
+      <button id="saveMidi2Btn" class="btn-sec" title="Exports native MIDI 2.0 UMP Clip (SMF2CLIP / .midi2) with 16-bit velocity, Pitch 7.25 precision, and Adaptive Empirical Swing!">↓ .midi2 (MIDI 2.0 UMP)</button>
       <button id="engraveScoreBtn" class="btn-sec" title="Engrave the active Barry Harris ensemble chorus as a multi-system Grand Staff + MusicXML 4.0 + opt-in Verovio WASM!">🎼 Engrave Full Score</button>
       <button id="copyStrudelBtn" class="btn-sec" title="Copy the current tune's voice-led Barry Harris progression as a ready-to-paste @strudel/core mini-notation pattern!">📋 Copy Strudel Pattern</button>
       <button id="toggleChartDrawerBtn" class="btn-sec" title="Paste ANY jazz progression (Real Book, irealb:// URL, or Impro-Visor .ls) and jam with Barry's full ensemble + Harmonic X-Ray!">📝 Custom Chart</button>
@@ -749,6 +751,8 @@
       <span class="sp-lbl" style="color:var(--gold)">🎭 Concert &amp; Feel:</span>
       <button id="concertArcBtn" class="btn-sec" style="padding:5px 11px; font-size:0.77rem;" title="Sequence a full 6-section jazz concert form: Intro → Head → Solo Build → Trading 4s → 5-Horn Shout → Tag Ending!">🎭 Concert Arc: OFF</button>
       <button id="balladRubatoBtn" class="btn-sec" style="padding:5px 11px; font-size:0.77rem;" title="One-click Ballad &amp; Rubato Solo Piano: open-10th stride spreads, Bill Evans inner voices &amp; Barry locked-hands!">🌙 Ballad &amp; Rubato Solo</button>
+      <button id="adaptiveSwingBtn" class="btn-sec on" style="padding:5px 11px; font-size:0.77rem;" title="Tempo-adaptive empirical swing micro-timing curve (60–320 BPM) + instrument-role micro-groove offsets (ADR-010)">🌊 Adaptive Swing: ON</button>
+      <span id="adaptiveSwingInfo" style="font-size:0.73rem; color:var(--mint); font-weight:650;"></span>
       <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.75rem; color:var(--sky); font-weight:650;">
         Minor 6th-Dim:
         <select id="minorFlavorSel" style="width:auto; padding:4px 8px; font-size:0.75rem; border-radius:7px; background:var(--panel-2); color:var(--ink); border:1px solid var(--border);">
@@ -1110,8 +1114,10 @@
 
   <script type="module">
     import init, {
+      adaptiveSwingProfile,
       chartTemplates,
       clearJamSoundFont,
+      exportJamMidi2Clip,
       exportJamMusicXml,
       generateConcertArrangement,
       jamCatalog,
@@ -1522,6 +1528,7 @@
       modeIdx: 0,
       keyShift: 0,
       tempoScale: 1.0,
+      adaptiveSwing: true,
       customChartText: "",
       customChartTitle: "Custom Chart",
       concertArcMode: false,
@@ -1663,6 +1670,21 @@
           modeSel.value = stCfg.modes[state.modeIdx];
         }
       }
+      const manualSwing = Number(swingSel.value || 0);
+      let effectiveSwing = manualSwing;
+      if (state.adaptiveSwing && manualSwing === 0) {
+        try {
+          const songMeta = (catalog.songs || []).find(s => s.slug === songSel.value);
+          const baseBpm = (songMeta && songMeta.defaultBpm) ? songMeta.defaultBpm : (state.currentDisplay?.bpm || 145);
+          const scaledBpm = Math.max(50, Math.min(320, baseBpm * Number(tempoRng.value || 1)));
+          const prof = JSON.parse(adaptiveSwingProfile(scaledBpm));
+          if (prof && Number.isFinite(prof.swing_ratio)) {
+            effectiveSwing = prof.swing_ratio;
+          }
+        } catch {
+          // fallback to catalog default
+        }
+      }
       return {
         songSlug: songSel.value,
         compStyle: styleSel.value,
@@ -1675,7 +1697,7 @@
         seed: state.seed,
         transposeSemitones: Number(transposeRng.value),
         tempoScale: Number(tempoRng.value),
-        swingOverride: Number(swingSel.value || 0),
+        swingOverride: effectiveSwing,
         patchMode: patchSel.value,
         drumsEnabled: state.drums,
         bassEnabled: state.bass,
@@ -2402,6 +2424,67 @@
       }
     };
 
+    const saveMidi2Btn = document.getElementById("saveMidi2Btn");
+    const adaptiveSwingBtn = document.getElementById("adaptiveSwingBtn");
+    const adaptiveSwingInfo = document.getElementById("adaptiveSwingInfo");
+
+    function refreshAdaptiveSwingHud() {
+      const songMeta = (catalog.songs || []).find(s => s.slug === songSel.value);
+      const baseBpm = (state.currentDisplay && Number.isFinite(state.currentDisplay.bpm))
+        ? state.currentDisplay.bpm
+        : ((songMeta && songMeta.defaultBpm) ? songMeta.defaultBpm * Number(tempoRng.value || 1) : 145);
+      adaptiveSwingBtn.classList.toggle("on", state.adaptiveSwing);
+      adaptiveSwingBtn.textContent = state.adaptiveSwing ? "🌊 Adaptive Swing: ON" : "🌊 Adaptive Swing: OFF";
+      try {
+        const prof = JSON.parse(adaptiveSwingProfile(baseBpm));
+        adaptiveSwingInfo.textContent = state.adaptiveSwing
+          ? `${prof.swing_ratio_label} · comp +${prof.comping_layback_ms}ms · bass ${prof.bass_ms}ms`
+          : `Fixed / Catalog swing (${Math.round(baseBpm)} BPM)`;
+      } catch {
+        adaptiveSwingInfo.textContent = "";
+      }
+    }
+
+    adaptiveSwingBtn.onclick = () => {
+      state.adaptiveSwing = !state.adaptiveSwing;
+      refreshAdaptiveSwingHud();
+      applyControlChange(false);
+    };
+
+    saveMidi2Btn.onclick = () => {
+      try {
+        const spec = computeNextSpec(false);
+        const curBpm = (state.currentDisplay && Number.isFinite(state.currentDisplay.bpm))
+          ? state.currentDisplay.bpm
+          : undefined;
+        const payload = {
+          songSlug: spec.songSlug,
+          compStyle: spec.compStyle,
+          soloMode: spec.soloMode,
+          chorusIndex: spec.chorusIndex,
+          seed: spec.seed,
+          transpose: spec.transposeSemitones,
+          bpm: curBpm,
+          adaptiveSwing: state.adaptiveSwing,
+          customChart: spec.customChart || undefined,
+          minorFlavor: state.minorFlavor || "minor6",
+        };
+        const bytes = exportJamMidi2Clip(JSON.stringify(payload));
+        const blob = new Blob([bytes], { type: "application/octet-stream" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `barry-${spec.songSlug}-c${spec.chorusIndex}-s${spec.seed}.midi2`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const prevTxt = saveMidi2Btn.textContent;
+        saveMidi2Btn.textContent = `✓ Saved .midi2 (${bytes.length} B)`;
+        setTimeout(() => { saveMidi2Btn.textContent = prevTxt; }, 1800);
+      } catch (err) {
+        clockInfo.textContent = `MIDI 2.0 UMP export error: ${err}`;
+      }
+    };
+
     transposeRng.oninput = updateLabels;
     transposeRng.onchange = () => applyControlChange(false);
     tempoRng.oninput = updateLabels;
@@ -2857,7 +2940,8 @@
                 linkOscBtn.classList.add("on");
                 linkOscBtn.textContent = "🔗 Link/OSC: Connected";
                 if (typeof syncBridgeClient.sendTempo === "function") {
-                  syncBridgeClient.sendTempo(Number(tempoEl.value) || 140);
+                  const activeBpm = (window.__barryLastBpm || 140);
+                  syncBridgeClient.sendTempo(activeBpm);
                 }
               } else if (state === "connecting") {
                 linkOscBtn.classList.remove("on");
@@ -2872,9 +2956,8 @@
             },
             onTempo: (msg) => {
               if (msg && Number.isFinite(msg.bpm)) {
-                const clamped = Math.max(50, Math.min(260, Math.round(msg.bpm)));
-                tempoEl.value = String(clamped);
-                updateLabels();
+                window.__barryLastBpm = msg.bpm;
+                refreshAdaptiveSwingHud();
               }
             },
           });
@@ -2896,6 +2979,9 @@
     // Boot initial preview (opens in 2-Voice Counterpoint Duet — immediately showcases Taste Critic + Stereo Bandstand!)
     updateLabels();
     applyStation("counterpoint-duet", false);
+    refreshAdaptiveSwingHud();
+    tempoRng.addEventListener("input", refreshAdaptiveSwingHud);
+    songSel.addEventListener("change", refreshAdaptiveSwingHud);
   </script>
 </body>
 </html>

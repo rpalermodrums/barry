@@ -1,6 +1,6 @@
 //! `barry-core` — Pure-Rust Barry Harris harmonic and melodic superset built atop `amadeus-core`.
 //!
-//! Covers both harmonic and melodic pillars in tandem across 28 public modules:
+//! Covers both harmonic and melodic pillars in tandem across 30 public modules:
 //! - Harmonic: Chromatic Genesis, 3 Diminished Parents, 16-vertex Q4 Hypercube,
 //!   Full Bipolar `{-1, 0, +1}^4` Lattice, Monk Retained-Borrow Universal Voicing X-Ray,
 //!   Four Brothers, 4 Scales of Chords, 4 Minors & 8 Upper-Structure Triads of a Dominant,
@@ -24,7 +24,9 @@ pub mod chart_interop;
 pub mod dual_lens;
 pub mod ensemble;
 pub mod error;
+pub mod expressive;
 pub mod genesis;
+pub mod geometry;
 pub mod grammar;
 pub mod guitar;
 pub mod jam;
@@ -73,9 +75,21 @@ pub use ensemble::{
     FrontlineArrangement, FrontlineMode,
 };
 pub use error::BarryError;
+pub use expressive::{
+    apply_adaptive_swing_to_beat, compute_reactive_comping, empirical_swing_ratio,
+    format_swing_ratio, instrument_groove_profile, validate_sidecar_output,
+    DeterministicFallbackEngine, ExpressiveEngine, ExpressiveSidecarRequest,
+    ExpressiveSidecarResponse, GrooveRole, InstrumentGrooveProfile, ReactiveBandAdvice,
+    SidecarGuardReport, SidecarNoteEvent, EMPIRICAL_SWING_CURVE,
+};
 pub use genesis::{
     are_brothers, diminished_parent_of, four_brothers, DiminishedHypercube, DiminishedParent,
     HypercubeVertexClass, WholeToneFamily,
+};
+pub use geometry::{
+    dual_geometry_frame, dual_geometry_progression, BorrowArrow, DualGeometryFrame,
+    DualGeometryProgression, Q4HypercubeGeometry, Q4VertexSummary, SpiralArrayGeometry,
+    SpiralPitchPoint, TonnetzGeometry, TonnetzPoint,
 };
 pub use grammar::{
     builtin_bebop_cells, builtin_jazz_grammars, generate_pcfg_solo, learn_grammar_from_notes,

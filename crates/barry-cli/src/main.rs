@@ -5,8 +5,9 @@ use amadeus_core::{
     Chord, EqualTemperament, Meter, Pitch, Rational, SpelledPitchClass, TimedEvent, Timeline,
 };
 use amadeus_io::{
-    decode_midi_pitched, decode_musicxml, encode_lilypond, encode_midi_bytes, encode_musicxml,
-    encode_musicxml_score, write_wav_file, MidiOptions, NoteEvent,
+    decode_midi_pitched, decode_musicxml, encode_lilypond, encode_midi2_clip_bytes,
+    encode_midi_bytes, encode_musicxml, encode_musicxml_score, write_wav_file, Midi2Options,
+    MidiOptions, NoteEvent,
 };
 use amadeus_score::{Score, ScoreNote};
 use barry_core::{
@@ -503,6 +504,48 @@ enum Command {
         seed: u64,
         #[arg(long, default_value_t = 0)]
         transpose: i8,
+    },
+    /// Dual-Geometry Snapshot Engine (amadeus Tonnetz + Chew 3D Spiral Array <-> barry Q4 Hypercube)
+    Geometry {
+        /// Standard slug (e.g. `autumn-leaves`, `giant-steps`), chord symbol (e.g. `Cmaj6`), or progression text
+        input: String,
+        /// Optional tonal key for single-chord inspection (e.g. `"C major"`)
+        #[arg(long)]
+        key: Option<String>,
+        /// Optional previous chord symbol for Neo-Riemannian P/L/R computation
+        #[arg(long)]
+        prev: Option<String>,
+        /// Emit raw JSON instead of human-readable table
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export a Barry Harris jam chorus as a native MIDI 2.0 UMP Clip (`SMF2CLIP` / `.midi2`)
+    ExportMidi2 {
+        #[arg(default_value = "autumn-leaves")]
+        slug: String,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "swing")]
+        comp: String,
+        #[arg(long, default_value = "bebop")]
+        solo: String,
+        #[arg(long)]
+        bpm: Option<f64>,
+        #[arg(long, default_value_t = true)]
+        adaptive_swing: bool,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
+    /// Compute ReaLJam-style reactive accompaniment advice & adaptive swing micro-groove
+    Reactive {
+        #[arg(long, default_value_t = 0.5)]
+        density: f64,
+        #[arg(long, default_value_t = 0.4)]
+        syncopation: f64,
+        #[arg(long, default_value_t = 68.0)]
+        avg_midi: f64,
+        #[arg(long, default_value_t = 148.0)]
+        bpm: f64,
     },
 }
 
@@ -1422,6 +1465,147 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     sec.frontline_mode
                 );
             }
+        }
+        Command::Geometry {
+            input,
+            key,
+            prev,
+            json,
+        } => {
+            if let Some(k) = key {
+                let frame = barry_core::dual_geometry_frame(&input, &k, prev.as_deref())?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&frame)?);
+                } else {
+                    println!("{}", frame.summary);
+                    println!(
+                        "  Tonnetz: {}  centroid=({:.2}, {:.2})  PLR={}",
+                        frame.tonnetz.triad_symbol,
+                        frame.tonnetz.centroid[0],
+                        frame.tonnetz.centroid[1],
+                        frame.tonnetz.plr_transform.as_deref().unwrap_or("Origin")
+                    );
+                    println!(
+                        "  Spiral:  CE=({:.3}, {:.3}, {:.3})  Strain={:.3}  CloudDiam={:.3}  Nearest={}",
+                        frame.spiral.chord_ce[0],
+                        frame.spiral.chord_ce[1],
+                        frame.spiral.chord_ce[2],
+                        frame.spiral.tensile_strain,
+                        frame.spiral.cloud_diameter,
+                        frame.spiral.closest_key
+                    );
+                    println!(
+                        "  Barry Q4: bits={} ({})  parent={}  bipolar={:?}  scale={}",
+                        frame.q4.vertex_bit_label,
+                        frame.q4.vertex_class,
+                        frame.q4.parent_dim,
+                        frame.q4.bipolar_vector,
+                        frame.q4.scale_family
+                    );
+                }
+            } else {
+                let prog = barry_core::dual_geometry_progression(&input)?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&prog)?);
+                } else {
+                    println!(
+                        "Dual-Geometry Progression: {} ({}) · {} chords · mean Spiral Strain={:.3} · PLR steps={} · Barry parent switches={}",
+                        prog.title,
+                        prog.key_label,
+                        prog.frames.len(),
+                        prog.mean_tensile_strain,
+                        prog.total_plr_steps,
+                        prog.parent_switches
+                    );
+                    for (i, f) in prog.frames.iter().enumerate() {
+                        println!(
+                            "  {:>2}. {:<9} | Tonnetz {:<4} PLR:{:<10} | Spiral Strain:{:.3} | Q4[{}] {} parent={} bipolar={:?}",
+                            i + 1,
+                            f.chord_symbol,
+                            f.tonnetz.triad_symbol,
+                            f.tonnetz.plr_transform.as_deref().unwrap_or("—"),
+                            f.spiral.tensile_strain,
+                            f.q4.vertex_bit_label,
+                            f.q4.vertex_class,
+                            f.q4.parent_dim,
+                            f.q4.bipolar_vector
+                        );
+                    }
+                }
+            }
+        }
+        Command::ExportMidi2 {
+            slug,
+            out,
+            comp,
+            solo,
+            bpm,
+            adaptive_swing,
+            seed,
+        } => {
+            let eff_swing = if adaptive_swing {
+                bpm.map(barry_core::empirical_swing_ratio)
+            } else {
+                None
+            };
+            let req = JamRequest {
+                song_slug: slug,
+                comp_style: CompingStyle::from_str_loose(&comp),
+                solo_mode: SoloMode::from_str_loose(&solo),
+                bpm_override: bpm,
+                swing_override: eff_swing,
+                seed,
+                ..JamRequest::default()
+            };
+            let chorus = generate_jam_chorus(&req)?;
+            let swing_ratio = if adaptive_swing {
+                barry_core::empirical_swing_ratio(chorus.bpm)
+            } else {
+                chorus.swing_ratio
+            };
+            let evs: Vec<TimedEvent<NoteEvent>> = chorus
+                .notes
+                .iter()
+                .map(|n| {
+                    let ch = barry_core::midi_channel_for_voice(n.voice_index, req.solo_mode);
+                    TimedEvent::new(
+                        n.onset,
+                        n.duration,
+                        NoteEvent::new(n.pitch, n.velocity)
+                            .with_voice(n.voice_index)
+                            .with_channel(ch),
+                    )
+                })
+                .collect();
+            let tl = Timeline::from_events(evs);
+            let bytes = encode_midi2_clip_bytes(
+                &tl,
+                &EqualTemperament::default(),
+                &Midi2Options {
+                    bpm: chorus.bpm,
+                    ppq: 480,
+                    swing_ratio,
+                    group: 0,
+                },
+            )?;
+            std::fs::write(&out, &bytes)?;
+            println!(
+                "Wrote MIDI 2.0 UMP Clip (.midi2): {} ({} bytes, {} notes, {:.0} BPM, swing={})",
+                out.display(),
+                bytes.len(),
+                chorus.notes.len(),
+                chorus.bpm,
+                barry_core::format_swing_ratio(swing_ratio)
+            );
+        }
+        Command::Reactive {
+            density,
+            syncopation,
+            avg_midi,
+            bpm,
+        } => {
+            let adv = barry_core::compute_reactive_comping(density, syncopation, avg_midi, bpm);
+            println!("{}", serde_json::to_string_pretty(&adv)?);
         }
     }
     Ok(())
