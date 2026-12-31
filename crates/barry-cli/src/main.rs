@@ -21,7 +21,9 @@ use barry_core::{
     guitar_drop_cycle, harmonize_melody, improvise_barry_solo_with_taste, lookup_solo_piece,
     lookup_standard, map_chord_to_scales, modal_rosetta_catalog, monk_voicing_corpus,
     move_under_melody, parse_custom_chart, parse_ireal_url, realize_cell_over_chord,
-    reharmonize_progression, voice_lead_progression_style, BebopScaleFamily, CompingStyle,
+    nocturnal_reharm, reharmonize_progression, voice_lead_progression_style, BassNote,
+    BebopScaleFamily, ClashSeverity, CompingStyle, LeadMelodyNote, NocturnalMood,
+    NocturnalReharmRequest, PluckPattern,
     FrontlineMode, HarmonizeConfig, JamRequest, JazzVoicingStyle, LensRelation, SixthDimKind,
     SixthDimScale, SoloMode, SoloStretch, SoloStyle, SoloistStyle, SpreadKind, TasteProfile,
 };
@@ -594,6 +596,30 @@ enum Command {
         file: PathBuf,
         #[arg(long)]
         musicxml: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Melody-led nocturnal reharmonization: clash-audited sixth-diminished / Phrygian / extended-dominant voicings over a fixed melody (and optional bassline), vocal-pocket scoring and `ee-and-ah` / `two-step` pluck patterns
+    Nocturnal {
+        /// Melody as `onset:duration:midi` triples, comma-separated; suffix `p` marks a passing tone (e.g. `0:2:69,2:2:72,3.75:0.25:68p`)
+        #[arg(long)]
+        melody: Option<String>,
+        /// Read a full JSON request (same schema as the `barry_nocturnal_reharm` MCP tool) from a file
+        #[arg(long)]
+        request: Option<PathBuf>,
+        #[arg(long, default_value = "A")]
+        tonic: String,
+        /// nocturnal_minor | minor_sixth_dim | phrygian_turnaround | extended_dominant | major
+        #[arg(long, default_value = "nocturnal_minor")]
+        mood: String,
+        #[arg(long, default_value_t = 4.0)]
+        window_beats: f64,
+        /// Fixed bassline as `onset:midi` pairs, comma-separated (e.g. `0:33,4:35,8:36`)
+        #[arg(long)]
+        bass: Option<String>,
+        /// ee-and-ah | two-step
+        #[arg(long)]
+        pattern: Option<String>,
         #[arg(long)]
         json: bool,
     },
@@ -1852,6 +1878,74 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        Command::Nocturnal {
+            melody,
+            request,
+            tonic,
+            mood,
+            window_beats,
+            bass,
+            pattern,
+            json,
+        } => {
+            let req: NocturnalReharmRequest = if let Some(path) = request {
+                serde_json::from_str(&std::fs::read_to_string(&path)?)?
+            } else {
+                let text = melody.ok_or("provide `--melody` or `--request <file>`")?;
+                let mood = NocturnalMood::from_str_loose(&mood)
+                    .ok_or_else(|| format!("unknown mood `{mood}`"))?;
+                let mut req = NocturnalReharmRequest::new(parse_nocturnal_melody(&text)?, tonic, mood);
+                req.window_beats = window_beats;
+                if let Some(b) = bass {
+                    req.bass = parse_nocturnal_bass(&b)?;
+                }
+                if let Some(p) = pattern {
+                    req.pattern = Some(
+                        PluckPattern::from_str_loose(&p)
+                            .ok_or_else(|| format!("unknown pattern `{p}` (ee-and-ah | two-step)"))?,
+                    );
+                }
+                req
+            };
+            let report = nocturnal_reharm(&req)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "Nocturnal reharm in {} ({}): {}",
+                    report.tonic,
+                    report.mood.label(),
+                    report.chord_chart
+                );
+                for w in &report.windows {
+                    match &w.selected {
+                        Some(s) => println!(
+                            "  beat {:>5.2} +{:<4} {:<28} voicing {:?}  pocket {:>5.1}  clashes {}",
+                            w.start_beats,
+                            w.duration_beats,
+                            s.label,
+                            s.voicing,
+                            s.pocket.score,
+                            s.clash_findings
+                                .iter()
+                                .filter(|f| f.severity == ClashSeverity::Hard)
+                                .count()
+                        ),
+                        None => println!(
+                            "  beat {:>5.2} +{:<4} UNRESOLVED: all {} candidates rubbed the melody",
+                            w.start_beats, w.duration_beats, w.rejected_count
+                        ),
+                    }
+                }
+                println!(
+                    "  hard clashes: {} · unresolved windows: {} · mean vocal-pocket clarity: {:.1}",
+                    report.hard_clash_count, report.unresolved_windows, report.mean_pocket_clarity
+                );
+                if !report.pluck_events.is_empty() {
+                    println!("  {} pluck events (use --json for the full list)", report.pluck_events.len());
+                }
+            }
+        }
         Command::McpCall { request, args } => {
             let rpc = if request.trim().starts_with('{') {
                 request
@@ -1885,6 +1979,39 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     Ok(())
+}
+
+fn parse_nocturnal_melody(text: &str) -> Result<Vec<LeadMelodyNote>, Box<dyn std::error::Error>> {
+    let mut out = Vec::new();
+    for tok in text.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+        let (body, passing) = match tok.strip_suffix('p') {
+            Some(b) => (b, true),
+            None => (tok, false),
+        };
+        let parts: Vec<&str> = body.split(':').collect();
+        if parts.len() != 3 {
+            return Err(format!("melody note `{tok}` must be `onset:duration:midi`").into());
+        }
+        let mut n = LeadMelodyNote::new(parts[0].parse()?, parts[1].parse()?, parts[2].parse()?);
+        n.passing = passing;
+        out.push(n);
+    }
+    Ok(out)
+}
+
+fn parse_nocturnal_bass(text: &str) -> Result<Vec<BassNote>, Box<dyn std::error::Error>> {
+    let mut out = Vec::new();
+    for tok in text.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+        let parts: Vec<&str> = tok.split(':').collect();
+        if parts.len() != 2 {
+            return Err(format!("bass note `{tok}` must be `onset:midi`").into());
+        }
+        out.push(BassNote {
+            onset_beats: parts[0].parse()?,
+            midi_pitch: parts[1].parse()?,
+        });
+    }
+    Ok(out)
 }
 
 fn run_jam_request(

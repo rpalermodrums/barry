@@ -149,7 +149,7 @@ Both servers are also callable directly from the CLI (`cargo run -p amadeus-cli 
 #### `amadeus-mcp` Built-In Resources & Prompts
 - **3 Music Theory Resources (`resources/list`, `resources/read`)** and **3 Musicology Prompts (`prompts/list`, `prompts/get`)** built into `amadeus-mcp`, accessible over `stdio`, `amadeus-cli mcp-call`, `amadeus-py` (`call_amadeus_mcp_json`), and browser WASM (`callAmadeusMcpJson` / `listAmadeusMcpToolsJson` in **LAB 9** of [`lab.html`](../../amadeus/packages/amadeus-ts/demo/lab.html)).
 
-### B. `barry-mcp` — 10 Deterministic Barry Harris & Jazz Tools
+### B. `barry-mcp` — 11 Deterministic Barry Harris & Jazz Tools
 
 | # | Tool Name | Underlying Engine | What It Verifies or Generates |
 |---:|---|---|---|
@@ -163,6 +163,7 @@ Both servers are also callable directly from the CLI (`cargo run -p amadeus-cli 
 | 8 | `barry_import_convert_chart` | `barry-core::chart_interop` + `amadeus-io` | Imports and converts **`irealb://`**, **Impro-Visor `.ls`**, **`.abc` 2.1**, or custom chord charts into normalized Barry progressions + MusicXML. |
 | 9 | `barry_generate_drill` | `barry-core::trainer` | Generates targeted **SM-2 spaced-repetition** practice drills across diminished parents, 6th-dim borrowing, bebop rules, and Drop-2 cycles. |
 | 10 | `barry_transcribe_wav_xray` | `amadeus-ml` + `barry-core::voicing_xray` | Decodes base64 **`.wav`** PCM audio via `amadeus-ml` into `PS13s1`-spelled `VoSA` voices, then runs **Barry Voicing X-Ray**, **Dual-Lens comparison**, and **MusicXML 4.0** export! |
+| 11 | `barry_nocturnal_reharm` | `barry-core::nocturnal` | Melody-led **nocturnal / triadic-over-bass reharmonization**: clash-audited sixth-diminished, Phrygian `bII/V` and extended-dominant voicings that never put a semitone or `b9` under a held melody note, honor an optional fixed bassline, score **vocal-pocket clarity**, and realize `ee-and-ah` / `two-step` pluck patterns. See [nocturnal-reharm.md](./nocturnal-reharm.md). |
 
 #### `barry-mcp` Built-In Resources & Prompts
 - **MCP Resources (`resources/list`, `resources/read`):**
