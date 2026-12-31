@@ -1,6 +1,6 @@
 //! `barry-mcp` — Official Model Context Protocol (MCP `2024-11-05`) JSON-RPC 2.0 Server (Wave 5A).
 //!
-//! Exposes 10 deterministic Barry Harris & Dual-Lens tools, 3 curated MCP resources
+//! Exposes 11 deterministic Barry Harris & Dual-Lens tools, 3 curated MCP resources
 //! (`barry://adrs/summary`, `barry://benchmark/dual-lens`, `barry://curriculum/overview`),
 //! and 2 pedagogical prompts (`barry_harmonize_standard`, `barry_coach_voicing`).
 //!
@@ -29,6 +29,7 @@ use barry_core::{
     GuitarDropType, GuitarStringSet, JamRequest, JazzVoicingStyle, SoloStretch, SoloistStyle,
     TasteProfile, VoicingXrayReport,
 };
+use barry_core::{nocturnal_reharm, NocturnalReharmRequest};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -275,7 +276,7 @@ pub fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Complete catalog of all 10 deterministic `barry-mcp` tool definitions with JSON Schemas.
+/// Complete catalog of all 11 deterministic `barry-mcp` tool definitions with JSON Schemas.
 pub fn barry_mcp_tool_definitions() -> Value {
     json!([
         {
@@ -391,6 +392,39 @@ pub fn barry_mcp_tool_definitions() -> Value {
                     "difficulty": { "type": "integer", "default": 1 },
                     "seed": { "type": "integer", "default": 42 }
                 }
+            }
+        },
+        {
+            "name": "barry_nocturnal_reharm",
+            "description": "Melody-led nocturnal / triadic-over-bass reharmonization: Barry Harris sixth-diminished, borrowed-diminished, Phrygian bII/V and extended-dominant upper structures per harmonic window, each voiced as sub bass + chest anchor + open upper triad. Voicings that put a semitone or b9 (13 semitones) under a sustained/strong-beat melody note are rejected (notes marked `passing` are allowed). Honors an optional fixed bass per window, scores vocal-pocket clarity (300-2500 Hz), and can realize the result as `ee_and_ah` (+0.25/+0.50/+0.75 16ths, downbeat silent except phrase beat 0) or `two_step` (+0.0/+1.5/+3.0) pluck events.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "melody": {
+                        "type": "array",
+                        "description": "Lead melody notes.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "onset_beats": { "type": "number" },
+                                "duration_beats": { "type": "number" },
+                                "midi_pitch": { "type": "integer" },
+                                "passing": { "type": "boolean", "default": false }
+                            },
+                            "required": ["onset_beats", "duration_beats", "midi_pitch"]
+                        }
+                    },
+                    "tonic": { "type": "string", "description": "Key tonic, e.g. A, F#, Bb" },
+                    "mood": { "type": "string", "enum": ["nocturnal_minor", "minor_sixth_dim", "phrygian_turnaround", "extended_dominant", "major"], "default": "nocturnal_minor" },
+                    "window_beats": { "type": "number", "default": 4.0 },
+                    "windows": { "type": "array", "description": "Optional explicit windows {start_beats, duration_beats, bass_pitch?}", "items": { "type": "object" } },
+                    "total_beats": { "type": "number" },
+                    "bass": { "type": "array", "description": "Optional fixed bassline [{onset_beats, midi_pitch}]", "items": { "type": "object" } },
+                    "vocal_midi_range": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 },
+                    "pattern": { "type": "string", "enum": ["ee_and_ah", "two_step"] },
+                    "pluck": { "type": "object", "description": "{phrase_anchor, phrase_length_beats, gate_beats}" }
+                },
+                "required": ["melody", "tonic"]
             }
         },
         {
@@ -633,6 +667,12 @@ fn execute_tool(name: &str, args: &Value, wav_hook: Option<WavTranscribeHook>) -
             let seed = args.get("seed").and_then(|v| v.as_u64()).unwrap_or(42) as u32;
             let drill = generate_barry_drill(cat, diff, seed);
             serde_json::to_value(drill).map_err(|e| e.to_string())
+        }
+        "barry_nocturnal_reharm" => {
+            let req: NocturnalReharmRequest = serde_json::from_value(args.clone())
+                .map_err(|e| format!("invalid nocturnal reharm request: {e}"))?;
+            let report = nocturnal_reharm(&req).map_err(|e| e.to_string())?;
+            serde_json::to_value(report).map_err(|e| e.to_string())
         }
         "barry_transcribe_wav_xray" => {
             let b64 = args
@@ -1071,11 +1111,11 @@ mod tests {
         )
         .is_none());
 
-        // tools/list returns all 10 deterministic tools
+        // tools/list returns all 11 deterministic tools
         let tools_raw =
             handle_barry_mcp_jsonrpc(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).unwrap();
         let tools: Value = serde_json::from_str(&tools_raw).unwrap();
-        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 10);
+        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 11);
 
         // resources/list & resources/read
         let res_raw = handle_barry_mcp_jsonrpc(
@@ -1157,6 +1197,51 @@ mod tests {
                 "tool `{name}` returned error: {v}"
             );
         }
+    }
+
+    fn call_tool(name: &str, args: Value) -> Value {
+        let req = json!({
+            "jsonrpc": "2.0", "id": 77, "method": "tools/call",
+            "params": { "name": name, "arguments": args }
+        })
+        .to_string();
+        serde_json::from_str(&handle_barry_mcp_jsonrpc(&req).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn nocturnal_reharm_tool_is_listed_and_returns_clash_free_plan() {
+        let tools_raw =
+            handle_barry_mcp_jsonrpc(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).unwrap();
+        assert!(tools_raw.contains("barry_nocturnal_reharm"));
+
+        let v = call_tool(
+            "barry_nocturnal_reharm",
+            json!({
+                "melody": [
+                    {"onset_beats": 0.0, "duration_beats": 4.0, "midi_pitch": 69},
+                    {"onset_beats": 4.0, "duration_beats": 4.0, "midi_pitch": 72}
+                ],
+                "tonic": "A",
+                "mood": "nocturnal_minor",
+                "bass": [
+                    {"onset_beats": 0.0, "midi_pitch": 33},
+                    {"onset_beats": 4.0, "midi_pitch": 35}
+                ],
+                "pattern": "ee_and_ah"
+            }),
+        );
+        assert_eq!(v["result"]["isError"], Value::Bool(false), "{v}");
+        let text = v["result"]["content"][0]["text"].as_str().unwrap();
+        let report: Value = serde_json::from_str(text).unwrap();
+        assert_eq!(report["hard_clash_count"], 0);
+        assert_eq!(report["bass_constraints_satisfied"], Value::Bool(true));
+        assert!(!report["pluck_events"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn nocturnal_reharm_tool_reports_invalid_input_as_tool_error() {
+        let v = call_tool("barry_nocturnal_reharm", json!({"tonic": "A"}));
+        assert_eq!(v["result"]["isError"], Value::Bool(true), "{v}");
     }
 
     #[test]

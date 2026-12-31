@@ -1,6 +1,6 @@
 //! `barry-core` — Pure-Rust Barry Harris harmonic and melodic superset built atop `amadeus-core`.
 //!
-//! Covers both harmonic and melodic pillars in tandem across 37 public modules:
+//! Covers both harmonic and melodic pillars in tandem across 38 public modules:
 //! - Harmonic: Chromatic Genesis, 3 Diminished Parents, 16-vertex Q4 Hypercube,
 //!   Full Bipolar `{-1, 0, +1}^4` Lattice, Monk Retained-Borrow Universal Voicing X-Ray,
 //!   Four Brothers, 4 Scales of Chords, 4 Minors & 8 Upper-Structure Triads of a Dominant,
@@ -36,6 +36,7 @@ pub mod melody;
 pub mod monograph;
 pub mod motif_memory;
 pub mod movement;
+pub mod nocturnal;
 pub mod piano_masters;
 pub mod plug_gui;
 pub mod practice;
@@ -137,6 +138,14 @@ pub use movement::{
     contrary_motion_cycle, eval_movement_pattern, guitar_drop_cycle, harmonize_melody,
     move_under_melody, move_voices, reduce_voices, step_contrary, step_parallel, HarmonizeConfig,
     HarmonizationResult, HarmonizedSlice, Texture,
+};
+pub use nocturnal::{
+    audit_melody_clashes, default_vocal_midi_range, hz_to_midi, nocturnal_reharm,
+    realize_pluck_pattern, score_vocal_pocket_clarity, BassNote, CandidateFamily,
+    CandidateReport, ClashFinding, ClashKind, ClashSeverity, HarmonicWindow,
+    MelodyNote as LeadMelodyNote, MelodyWeight, NocturnalMood, NocturnalReharmReport,
+    NocturnalReharmRequest, PluckEvent, PluckOptions, PluckPattern, PluckRole, VocalPocketScore,
+    VoicedWindow, WindowReport,
 };
 pub use piano_masters::{
     beats_to_rational, generate_bass_master_bar, generate_piano_master_bar, BassFeelMode,

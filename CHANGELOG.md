@@ -2,6 +2,15 @@
 
 All notable changes to **Barry** are documented in this file.
 
+## Unreleased
+
+### Added
+
+- **Melody-led nocturnal reharmonization (`barry-core::nocturnal`, `barry nocturnal`, MCP `barry_nocturnal_reharm`):** per-window sixth-diminished, borrowed-diminished, Phrygian `bII/V` and extended-dominant upper-structure candidates that are voiced and audited against the lead melody; any voicing placing a semitone or `b9` (13 semitones) under a sustained or strong-beat melody note is rejected (explicit `passing` notes excepted). Honors an optional fixed bass pitch per window.
+- **Vocal-pocket scorer (`score_vocal_pocket_clarity`):** penalizes dense `C3..C4` clusters and voices crowding the active melody inside the `300–2500 Hz` vocal register, and rewards `sub bass + chest anchor (110–250 Hz) + open upper` voicings with smooth voice leading.
+- **Syncopated pluck realizer (`realize_pluck_pattern`):** `EeAndAhOffbeat` (`+0.25/+0.50/+0.75` 16ths, silent downbeat except phrase-start anchors) and `TwoStepPluck` (`+0.0/+1.5/+3.0` per bar, `+0.0/+1.25` per half-bar).
+- `barry-mcp` now exposes 11 tools.
+
 ## 1.0.0
 
 General Availability release (`v1.0.0`) of **Barry** (`MIT OR Apache-2.0`): a formally verified Rust, WebAssembly, Python, Strudel, Desktop, and DAW MIDI-FX superset built cleanly atop `amadeus-core` formalizing Barry Harris's sixth-diminished harmonic and melodic system.
